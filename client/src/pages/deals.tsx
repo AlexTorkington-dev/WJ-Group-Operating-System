@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Plus, TrendingUp, DollarSign, Calendar } from "lucide-react";
+import { Plus, TrendingUp, DollarSign, Calendar, LayoutGrid, List } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import type { Deal, Company, Contact, User, InsertDeal } from "@shared/schema";
@@ -38,6 +38,23 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { format } from "date-fns";
+import {
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+  pointerWithin,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  closestCenter,
+  CollisionDetection,
+  rectIntersection,
+} from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 const DEAL_STAGES = [
   { value: "lead", label: "Lead" },
@@ -48,11 +65,120 @@ const DEAL_STAGES = [
   { value: "lost", label: "Lost" },
 ];
 
+function DraggableDealCard({ 
+  deal, 
+  companyName, 
+  ownerName 
+}: { 
+  deal: Deal; 
+  companyName: string | null; 
+  ownerName: string | null;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: deal.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <Card 
+      ref={setNodeRef} 
+      style={style} 
+      {...attributes} 
+      {...listeners}
+      className="hover-elevate cursor-move" 
+      data-testid={`deal-card-${deal.id}`}
+    >
+      <CardContent className="p-4">
+        <h4 className="font-medium text-sm mb-2 truncate" data-testid={`deal-title-${deal.id}`}>
+          {deal.title}
+        </h4>
+        {companyName && (
+          <p className="text-xs text-muted-foreground mb-2 truncate">
+            {companyName}
+          </p>
+        )}
+        <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1">
+            <DollarSign className="h-3 w-3 text-muted-foreground" />
+            <span className="font-medium">{deal.value.toLocaleString()}</span>
+          </div>
+          {ownerName && (
+            <span className="text-muted-foreground truncate max-w-[100px]">
+              {ownerName}
+            </span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DroppableStageColumn({ 
+  stage, 
+  children 
+}: { 
+  stage: string; 
+  children: React.ReactNode;
+}) {
+  const { setNodeRef } = useDroppable({
+    id: stage,
+  });
+
+  return (
+    <div 
+      ref={setNodeRef}
+      className="space-y-3 min-h-[350px] p-2"
+      data-testid={`drop-zone-${stage}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+
 export default function Deals() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
-  const { toast } = useToast();
+  const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
+  const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
+  const { toast} = useToast();
   const { user } = useAuth();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  );
+
+  // Custom collision detection: prioritize droppable columns over sortable items
+  const customCollisionDetection: CollisionDetection = (args) => {
+    // First check droppable columns using pointerWithin
+    const droppableCollisions = pointerWithin({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((container) => 
+        DEAL_STAGES.some((stage) => stage.value === container.id)
+      ),
+    });
+    
+    if (droppableCollisions.length > 0) {
+      return droppableCollisions;
+    }
+    
+    // Fall back to checking sortable items
+    return closestCenter(args);
+  };
 
   const { data: deals, isLoading } = useQuery<Deal[]>({
     queryKey: ["/api/deals"],
@@ -106,6 +232,26 @@ export default function Deals() {
     },
   });
 
+  const updateStageMutation = useMutation({
+    mutationFn: async ({ id, stage }: { id: string; stage: string }) => {
+      return await apiRequest("PUT", `/api/deals/${id}`, { stage });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
+      toast({
+        title: "Success",
+        description: "Deal stage updated",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const getStageDeals = (stage: string) => {
     return deals?.filter((deal) => deal.stage === stage) || [];
   };
@@ -131,6 +277,55 @@ export default function Deals() {
     createMutation.mutate(submitData);
   };
 
+  const handleDragStart = (event: DragStartEvent) => {
+    const deal = deals?.find((d) => d.id === event.active.id);
+    if (deal) {
+      setActiveDeal(deal);
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    console.log('[DND] handleDragEnd called', { active: active.id, over: over?.id });
+    setActiveDeal(null);
+
+    if (!over) {
+      console.log('[DND] No over target');
+      return;
+    }
+
+    const dealId = active.id as string;
+    const activeDeal = deals?.find((d) => d.id === dealId);
+    
+    if (!activeDeal) {
+      console.log('[DND] Active deal not found');
+      return;
+    }
+    
+    // Get target stage - check droppable first, then sortable container
+    let targetStage: string | null = null;
+    
+    // If over.id is a stage value (from droppable), use it directly
+    if (DEAL_STAGES.some((s) => s.value === over.id)) {
+      targetStage = over.id as string;
+      console.log('[DND] Target from droppable:', targetStage);
+    }
+    // Otherwise, try to get from sortable container ID
+    else if (over.data?.current?.sortable?.containerId) {
+      targetStage = over.data.current.sortable.containerId as string;
+      console.log('[DND] Target from sortable container:', targetStage);
+    }
+    
+    console.log('[DND] Source stage:', activeDeal.stage, 'Target stage:', targetStage);
+    
+    if (targetStage && activeDeal.stage !== targetStage) {
+      console.log('[DND] Calling mutation to update stage');
+      updateStageMutation.mutate({ id: dealId, stage: targetStage });
+    } else {
+      console.log('[DND] No update needed or target invalid');
+    }
+  };
+
   const filteredDeals = selectedStage 
     ? deals?.filter((deal) => deal.stage === selectedStage) 
     : deals;
@@ -144,33 +339,55 @@ export default function Deals() {
             Track and manage your sales opportunities
           </p>
         </div>
-        <Button onClick={() => setIsCreateDialogOpen(true)} data-testid="button-create-deal">
-          <Plus className="mr-2 h-4 w-4" />
-          Add Deal
-        </Button>
+        <div className="flex gap-2">
+          <div className="flex items-center gap-1 border rounded-md">
+            <Button
+              variant={viewMode === "kanban" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("kanban")}
+              data-testid="button-view-kanban"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === "list" ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("list")}
+              data-testid="button-view-list"
+            >
+              <List className="h-4 w-4" />
+            </Button>
+          </div>
+          <Button onClick={() => setIsCreateDialogOpen(true)} data-testid="button-create-deal">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Deal
+          </Button>
+        </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        <Button
-          variant={selectedStage === null ? "default" : "outline"}
-          size="sm"
-          onClick={() => setSelectedStage(null)}
-          data-testid="filter-all"
-        >
-          All
-        </Button>
-        {DEAL_STAGES.map((stage) => (
+      {viewMode === "list" && (
+        <div className="flex gap-2 overflow-x-auto pb-2">
           <Button
-            key={stage.value}
-            variant={selectedStage === stage.value ? "default" : "outline"}
+            variant={selectedStage === null ? "default" : "outline"}
             size="sm"
-            onClick={() => setSelectedStage(stage.value)}
-            data-testid={`filter-${stage.value}`}
+            onClick={() => setSelectedStage(null)}
+            data-testid="filter-all"
           >
-            {stage.label}
+            All
           </Button>
-        ))}
-      </div>
+          {DEAL_STAGES.map((stage) => (
+            <Button
+              key={stage.value}
+              variant={selectedStage === stage.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => setSelectedStage(stage.value)}
+              data-testid={`filter-${stage.value}`}
+            >
+              {stage.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -190,6 +407,88 @@ export default function Deals() {
             </Card>
           ))}
         </div>
+      ) : viewMode === "kanban" ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={customCollisionDetection}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="flex gap-4 overflow-x-auto pb-4">
+            {DEAL_STAGES.map((stage) => {
+              const stageDeals = getStageDeals(stage.value);
+              const stageValue = stageDeals.reduce((sum, deal) => sum + deal.value, 0);
+
+              return (
+                <Card key={stage.value} className="flex-shrink-0 w-80" data-testid={`stage-column-${stage.value}`}>
+                  <CardHeader className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-base">{stage.label}</CardTitle>
+                      <Badge variant="secondary">{stageDeals.length}</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      ${stageValue.toLocaleString()}
+                    </p>
+                  </CardHeader>
+                  <CardContent 
+                    className="space-y-3 min-h-[400px]"
+                    data-stage={stage.value}
+                  >
+                    <DroppableStageColumn stage={stage.value}>
+                      <SortableContext 
+                        id={stage.value}
+                        items={stageDeals.map((d) => d.id)} 
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {stageDeals.length === 0 ? (
+                          <p className="text-xs text-muted-foreground text-center py-8">
+                            Drop deals here
+                          </p>
+                        ) : (
+                          stageDeals.map((deal) => (
+                            <DraggableDealCard
+                              key={deal.id}
+                              deal={deal}
+                              companyName={getCompanyName(deal.companyId)}
+                              ownerName={getOwnerName(deal.ownerId)}
+                            />
+                          ))
+                        )}
+                      </SortableContext>
+                    </DroppableStageColumn>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+          <DragOverlay>
+            {activeDeal ? (
+              <Card className="w-80 opacity-90 cursor-grabbing">
+                <CardContent className="p-4">
+                  <h4 className="font-medium text-sm mb-2 truncate">
+                    {activeDeal.title}
+                  </h4>
+                  {activeDeal.companyId && (
+                    <p className="text-xs text-muted-foreground mb-2 truncate">
+                      {getCompanyName(activeDeal.companyId)}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1">
+                      <DollarSign className="h-3 w-3 text-muted-foreground" />
+                      <span className="font-medium">{activeDeal.value.toLocaleString()}</span>
+                    </div>
+                    {activeDeal.ownerId && (
+                      <span className="text-muted-foreground truncate max-w-[100px]">
+                        {getOwnerName(activeDeal.ownerId)}
+                      </span>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {DEAL_STAGES.filter((s) => !selectedStage || s.value === selectedStage).map((stage) => {
