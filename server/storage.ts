@@ -1,0 +1,417 @@
+import {
+  users,
+  companies,
+  contacts,
+  deals,
+  activities,
+  orders,
+  qualityIssues,
+  type User,
+  type UpsertUser,
+  type Company,
+  type InsertCompany,
+  type Contact,
+  type InsertContact,
+  type Deal,
+  type InsertDeal,
+  type Activity,
+  type InsertActivity,
+  type Order,
+  type InsertOrder,
+  type QualityIssue,
+  type InsertQualityIssue,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { sub } from "date-fns";
+
+export interface IStorage {
+  // User operations for Replit Auth
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+
+  // Company operations
+  getAllCompanies(): Promise<Company[]>;
+  getCompany(id: string): Promise<Company | undefined>;
+  createCompany(company: InsertCompany): Promise<Company>;
+  updateCompany(id: string, company: Partial<InsertCompany>): Promise<Company>;
+  deleteCompany(id: string): Promise<void>;
+
+  // Contact operations
+  getAllContacts(): Promise<Contact[]>;
+  getContact(id: string): Promise<Contact | undefined>;
+  createContact(contact: InsertContact): Promise<Contact>;
+  updateContact(id: string, contact: Partial<InsertContact>): Promise<Contact>;
+  deleteContact(id: string): Promise<void>;
+
+  // Deal operations
+  getAllDeals(): Promise<Deal[]>;
+  getDeal(id: string): Promise<Deal | undefined>;
+  createDeal(deal: InsertDeal): Promise<Deal>;
+  updateDeal(id: string, deal: Partial<InsertDeal>): Promise<Deal>;
+  deleteDeal(id: string): Promise<void>;
+  getRecentDeals(limit?: number): Promise<Deal[]>;
+
+  // Activity operations
+  getAllActivities(): Promise<Activity[]>;
+  getActivity(id: string): Promise<Activity | undefined>;
+  createActivity(activity: InsertActivity): Promise<Activity>;
+  updateActivity(id: string, activity: Partial<InsertActivity>): Promise<Activity>;
+  deleteActivity(id: string): Promise<void>;
+  getRecentActivities(limit?: number): Promise<Activity[]>;
+  getActivitiesThisWeek(): Promise<number>;
+
+  // Order operations
+  getAllOrders(): Promise<Order[]>;
+  getOrder(id: string): Promise<Order | undefined>;
+  createOrder(order: InsertOrder): Promise<Order>;
+  updateOrder(id: string, order: Partial<InsertOrder>): Promise<Order>;
+  deleteOrder(id: string): Promise<void>;
+
+  // Quality Issue operations
+  getAllQualityIssues(): Promise<QualityIssue[]>;
+  getQualityIssue(id: string): Promise<QualityIssue | undefined>;
+  createQualityIssue(issue: InsertQualityIssue): Promise<QualityIssue>;
+  updateQualityIssue(id: string, issue: Partial<InsertQualityIssue>): Promise<QualityIssue>;
+  deleteQualityIssue(id: string): Promise<void>;
+  getRecentQualityIssues(limit?: number): Promise<QualityIssue[]>;
+  getOpenQualityIssuesCount(): Promise<number>;
+
+  // Dashboard stats
+  getDashboardStats(): Promise<{
+    totalContacts: number;
+    totalCompanies: number;
+    totalDeals: number;
+    totalDealValue: number;
+    activitiesThisWeek: number;
+    openQualityIssues: number;
+  }>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // User operations
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    // Try to upsert by id first, then by email if that fails
+    try {
+      const [user] = await db
+        .insert(users)
+        .values(userData)
+        .onConflictDoUpdate({
+          target: users.id,
+          set: {
+            email: userData.email,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            profileImageUrl: userData.profileImageUrl,
+            role: userData.role,
+            updatedAt: new Date(),
+          },
+        })
+        .returning();
+      return user;
+    } catch (error: any) {
+      // If there's an email conflict, try updating by email
+      if (error.message?.includes('users_email_unique')) {
+        const [user] = await db
+          .insert(users)
+          .values(userData)
+          .onConflictDoUpdate({
+            target: users.email,
+            set: {
+              id: userData.id,
+              firstName: userData.firstName,
+              lastName: userData.lastName,
+              profileImageUrl: userData.profileImageUrl,
+              role: userData.role,
+              updatedAt: new Date(),
+            },
+          })
+          .returning();
+        return user;
+      }
+      throw error;
+    }
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(users.createdAt);
+  }
+
+  // Company operations
+  async getAllCompanies(): Promise<Company[]> {
+    return await db.select().from(companies).orderBy(desc(companies.createdAt));
+  }
+
+  async getCompany(id: string): Promise<Company | undefined> {
+    const [company] = await db.select().from(companies).where(eq(companies.id, id));
+    return company;
+  }
+
+  async createCompany(companyData: InsertCompany): Promise<Company> {
+    const [company] = await db.insert(companies).values(companyData).returning();
+    return company;
+  }
+
+  async updateCompany(id: string, companyData: Partial<InsertCompany>): Promise<Company> {
+    const [company] = await db
+      .update(companies)
+      .set({ ...companyData, updatedAt: new Date() })
+      .where(eq(companies.id, id))
+      .returning();
+    if (!company) {
+      throw new Error("Company not found");
+    }
+    return company;
+  }
+
+  async deleteCompany(id: string): Promise<void> {
+    const result = await db.delete(companies).where(eq(companies.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Company not found");
+    }
+  }
+
+  // Contact operations
+  async getAllContacts(): Promise<Contact[]> {
+    return await db.select().from(contacts).orderBy(desc(contacts.createdAt));
+  }
+
+  async getContact(id: string): Promise<Contact | undefined> {
+    const [contact] = await db.select().from(contacts).where(eq(contacts.id, id));
+    return contact;
+  }
+
+  async createContact(contactData: InsertContact): Promise<Contact> {
+    const [contact] = await db.insert(contacts).values(contactData).returning();
+    return contact;
+  }
+
+  async updateContact(id: string, contactData: Partial<InsertContact>): Promise<Contact> {
+    const [contact] = await db
+      .update(contacts)
+      .set({ ...contactData, updatedAt: new Date() })
+      .where(eq(contacts.id, id))
+      .returning();
+    if (!contact) {
+      throw new Error("Contact not found");
+    }
+    return contact;
+  }
+
+  async deleteContact(id: string): Promise<void> {
+    const result = await db.delete(contacts).where(eq(contacts.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Contact not found");
+    }
+  }
+
+  // Deal operations
+  async getAllDeals(): Promise<Deal[]> {
+    return await db.select().from(deals).orderBy(desc(deals.createdAt));
+  }
+
+  async getDeal(id: string): Promise<Deal | undefined> {
+    const [deal] = await db.select().from(deals).where(eq(deals.id, id));
+    return deal;
+  }
+
+  async createDeal(dealData: InsertDeal): Promise<Deal> {
+    const [deal] = await db.insert(deals).values(dealData).returning();
+    return deal;
+  }
+
+  async updateDeal(id: string, dealData: Partial<InsertDeal>): Promise<Deal> {
+    const [deal] = await db
+      .update(deals)
+      .set({ ...dealData, updatedAt: new Date() })
+      .where(eq(deals.id, id))
+      .returning();
+    if (!deal) {
+      throw new Error("Deal not found");
+    }
+    return deal;
+  }
+
+  async deleteDeal(id: string): Promise<void> {
+    const result = await db.delete(deals).where(eq(deals.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Deal not found");
+    }
+  }
+
+  async getRecentDeals(limit: number = 5): Promise<Deal[]> {
+    return await db.select().from(deals).orderBy(desc(deals.createdAt)).limit(limit);
+  }
+
+  // Activity operations
+  async getAllActivities(): Promise<Activity[]> {
+    return await db.select().from(activities).orderBy(desc(activities.activityDate));
+  }
+
+  async getActivity(id: string): Promise<Activity | undefined> {
+    const [activity] = await db.select().from(activities).where(eq(activities.id, id));
+    return activity;
+  }
+
+  async createActivity(activityData: InsertActivity): Promise<Activity> {
+    const [activity] = await db.insert(activities).values(activityData).returning();
+    return activity;
+  }
+
+  async updateActivity(id: string, activityData: Partial<InsertActivity>): Promise<Activity> {
+    const [activity] = await db
+      .update(activities)
+      .set({ ...activityData, updatedAt: new Date() })
+      .where(eq(activities.id, id))
+      .returning();
+    if (!activity) {
+      throw new Error("Activity not found");
+    }
+    return activity;
+  }
+
+  async deleteActivity(id: string): Promise<void> {
+    const result = await db.delete(activities).where(eq(activities.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Activity not found");
+    }
+  }
+
+  async getRecentActivities(limit: number = 5): Promise<Activity[]> {
+    return await db.select().from(activities).orderBy(desc(activities.activityDate)).limit(limit);
+  }
+
+  async getActivitiesThisWeek(): Promise<number> {
+    const weekAgo = sub(new Date(), { weeks: 1 });
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(activities)
+      .where(gte(activities.activityDate, weekAgo));
+    return Number(result[0]?.count || 0);
+  }
+
+  // Order operations
+  async getAllOrders(): Promise<Order[]> {
+    return await db.select().from(orders).orderBy(desc(orders.createdAt));
+  }
+
+  async getOrder(id: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order;
+  }
+
+  async createOrder(orderData: InsertOrder): Promise<Order> {
+    const [order] = await db.insert(orders).values(orderData).returning();
+    return order;
+  }
+
+  async updateOrder(id: string, orderData: Partial<InsertOrder>): Promise<Order> {
+    const [order] = await db
+      .update(orders)
+      .set({ ...orderData, updatedAt: new Date() })
+      .where(eq(orders.id, id))
+      .returning();
+    if (!order) {
+      throw new Error("Order not found");
+    }
+    return order;
+  }
+
+  async deleteOrder(id: string): Promise<void> {
+    const result = await db.delete(orders).where(eq(orders.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Order not found");
+    }
+  }
+
+  // Quality Issue operations
+  async getAllQualityIssues(): Promise<QualityIssue[]> {
+    return await db.select().from(qualityIssues).orderBy(desc(qualityIssues.createdAt));
+  }
+
+  async getQualityIssue(id: string): Promise<QualityIssue | undefined> {
+    const [issue] = await db.select().from(qualityIssues).where(eq(qualityIssues.id, id));
+    return issue;
+  }
+
+  async createQualityIssue(issueData: InsertQualityIssue): Promise<QualityIssue> {
+    const [issue] = await db.insert(qualityIssues).values(issueData).returning();
+    return issue;
+  }
+
+  async updateQualityIssue(id: string, issueData: Partial<InsertQualityIssue>): Promise<QualityIssue> {
+    const [issue] = await db
+      .update(qualityIssues)
+      .set({ ...issueData, updatedAt: new Date() })
+      .where(eq(qualityIssues.id, id))
+      .returning();
+    if (!issue) {
+      throw new Error("Quality issue not found");
+    }
+    return issue;
+  }
+
+  async deleteQualityIssue(id: string): Promise<void> {
+    const result = await db.delete(qualityIssues).where(eq(qualityIssues.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Quality issue not found");
+    }
+  }
+
+  async getRecentQualityIssues(limit: number = 5): Promise<QualityIssue[]> {
+    return await db.select().from(qualityIssues).orderBy(desc(qualityIssues.createdAt)).limit(limit);
+  }
+
+  async getOpenQualityIssuesCount(): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(qualityIssues)
+      .where(eq(qualityIssues.status, "open"));
+    return Number(result[0]?.count || 0);
+  }
+
+  // Dashboard stats
+  async getDashboardStats(): Promise<{
+    totalContacts: number;
+    totalCompanies: number;
+    totalDeals: number;
+    totalDealValue: number;
+    activitiesThisWeek: number;
+    openQualityIssues: number;
+  }> {
+    const [contactsCount] = await db.select({ count: sql<number>`count(*)` }).from(contacts);
+    const [companiesCount] = await db.select({ count: sql<number>`count(*)` }).from(companies);
+    const [dealsData] = await db.select({ 
+      count: sql<number>`count(*)`,
+      totalValue: sql<number>`coalesce(sum(${deals.value}), 0)`
+    }).from(deals);
+
+    const weekAgo = sub(new Date(), { weeks: 1 });
+    const [activitiesCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(activities)
+      .where(gte(activities.activityDate, weekAgo));
+
+    const [issuesCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(qualityIssues)
+      .where(eq(qualityIssues.status, "open"));
+
+    return {
+      totalContacts: Number(contactsCount?.count || 0),
+      totalCompanies: Number(companiesCount?.count || 0),
+      totalDeals: Number(dealsData?.count || 0),
+      totalDealValue: Number(dealsData?.totalValue || 0),
+      activitiesThisWeek: Number(activitiesCount?.count || 0),
+      openQualityIssues: Number(issuesCount?.count || 0),
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();

@@ -1,0 +1,464 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { 
+  insertCompanySchema,
+  insertContactSchema,
+  insertDealSchema,
+  insertActivitySchema,
+  insertOrderSchema,
+  insertQualityIssueSchema,
+} from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // User routes
+  app.get('/api/users', isAuthenticated, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Company routes
+  app.get('/api/companies', isAuthenticated, async (req, res) => {
+    try {
+      const companies = await storage.getAllCompanies();
+      res.json(companies);
+    } catch (error) {
+      console.error("Error fetching companies:", error);
+      res.status(500).json({ message: "Failed to fetch companies" });
+    }
+  });
+
+  app.get('/api/companies/:id', isAuthenticated, async (req, res) => {
+    try {
+      const company = await storage.getCompany(req.params.id);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      res.json(company);
+    } catch (error) {
+      console.error("Error fetching company:", error);
+      res.status(500).json({ message: "Failed to fetch company" });
+    }
+  });
+
+  app.post('/api/companies', isAuthenticated, async (req: any, res) => {
+    try {
+      const validated = insertCompanySchema.parse(req.body);
+      const userId = req.user.claims.sub;
+      const company = await storage.createCompany({
+        ...validated,
+        createdById: userId,
+      });
+      res.json(company);
+    } catch (error: any) {
+      console.error("Error creating company:", error);
+      res.status(400).json({ message: error.message || "Failed to create company" });
+    }
+  });
+
+  app.put('/api/companies/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertCompanySchema.partial().parse(req.body);
+      const company = await storage.updateCompany(req.params.id, validated);
+      res.json(company);
+    } catch (error: any) {
+      console.error("Error updating company:", error);
+      if (error.message === "Company not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update company" });
+    }
+  });
+
+  app.delete('/api/companies/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteCompany(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting company:", error);
+      if (error.message === "Company not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete company" });
+    }
+  });
+
+  // Contact routes
+  app.get('/api/contacts', isAuthenticated, async (req, res) => {
+    try {
+      const contacts = await storage.getAllContacts();
+      res.json(contacts);
+    } catch (error) {
+      console.error("Error fetching contacts:", error);
+      res.status(500).json({ message: "Failed to fetch contacts" });
+    }
+  });
+
+  app.get('/api/contacts/:id', isAuthenticated, async (req, res) => {
+    try {
+      const contact = await storage.getContact(req.params.id);
+      if (!contact) {
+        return res.status(404).json({ message: "Contact not found" });
+      }
+      res.json(contact);
+    } catch (error) {
+      console.error("Error fetching contact:", error);
+      res.status(500).json({ message: "Failed to fetch contact" });
+    }
+  });
+
+  app.post('/api/contacts', isAuthenticated, async (req: any, res) => {
+    try {
+      const validated = insertContactSchema.parse(req.body);
+      const userId = req.user.claims.sub;
+      const contact = await storage.createContact({
+        ...validated,
+        createdById: userId,
+      });
+      res.json(contact);
+    } catch (error: any) {
+      console.error("Error creating contact:", error);
+      res.status(400).json({ message: error.message || "Failed to create contact" });
+    }
+  });
+
+  app.put('/api/contacts/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertContactSchema.partial().parse(req.body);
+      const contact = await storage.updateContact(req.params.id, validated);
+      res.json(contact);
+    } catch (error: any) {
+      console.error("Error updating contact:", error);
+      if (error.message === "Contact not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update contact" });
+    }
+  });
+
+  app.delete('/api/contacts/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteContact(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting contact:", error);
+      if (error.message === "Contact not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete contact" });
+    }
+  });
+
+  // Deal routes
+  app.get('/api/deals', isAuthenticated, async (req, res) => {
+    try {
+      const deals = await storage.getAllDeals();
+      res.json(deals);
+    } catch (error) {
+      console.error("Error fetching deals:", error);
+      res.status(500).json({ message: "Failed to fetch deals" });
+    }
+  });
+
+  app.get('/api/deals/recent', isAuthenticated, async (req, res) => {
+    try {
+      const deals = await storage.getRecentDeals(5);
+      res.json(deals);
+    } catch (error) {
+      console.error("Error fetching recent deals:", error);
+      res.status(500).json({ message: "Failed to fetch recent deals" });
+    }
+  });
+
+  app.get('/api/deals/:id', isAuthenticated, async (req, res) => {
+    try {
+      const deal = await storage.getDeal(req.params.id);
+      if (!deal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+      res.json(deal);
+    } catch (error) {
+      console.error("Error fetching deal:", error);
+      res.status(500).json({ message: "Failed to fetch deal" });
+    }
+  });
+
+  app.post('/api/deals', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertDealSchema.parse(req.body);
+      const deal = await storage.createDeal(validated);
+      res.json(deal);
+    } catch (error: any) {
+      console.error("Error creating deal:", error);
+      res.status(400).json({ message: error.message || "Failed to create deal" });
+    }
+  });
+
+  app.put('/api/deals/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertDealSchema.partial().parse(req.body);
+      const deal = await storage.updateDeal(req.params.id, validated);
+      res.json(deal);
+    } catch (error: any) {
+      console.error("Error updating deal:", error);
+      if (error.message === "Deal not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update deal" });
+    }
+  });
+
+  app.delete('/api/deals/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteDeal(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting deal:", error);
+      if (error.message === "Deal not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete deal" });
+    }
+  });
+
+  // Activity routes
+  app.get('/api/activities', isAuthenticated, async (req, res) => {
+    try {
+      const activities = await storage.getAllActivities();
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching activities:", error);
+      res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+
+  app.get('/api/activities/recent', isAuthenticated, async (req, res) => {
+    try {
+      const activities = await storage.getRecentActivities(5);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching recent activities:", error);
+      res.status(500).json({ message: "Failed to fetch recent activities" });
+    }
+  });
+
+  app.get('/api/activities/:id', isAuthenticated, async (req, res) => {
+    try {
+      const activity = await storage.getActivity(req.params.id);
+      if (!activity) {
+        return res.status(404).json({ message: "Activity not found" });
+      }
+      res.json(activity);
+    } catch (error) {
+      console.error("Error fetching activity:", error);
+      res.status(500).json({ message: "Failed to fetch activity" });
+    }
+  });
+
+  app.post('/api/activities', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertActivitySchema.parse(req.body);
+      const activity = await storage.createActivity(validated);
+      res.json(activity);
+    } catch (error: any) {
+      console.error("Error creating activity:", error);
+      res.status(400).json({ message: error.message || "Failed to create activity" });
+    }
+  });
+
+  app.put('/api/activities/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertActivitySchema.partial().parse(req.body);
+      const activity = await storage.updateActivity(req.params.id, validated);
+      res.json(activity);
+    } catch (error: any) {
+      console.error("Error updating activity:", error);
+      if (error.message === "Activity not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update activity" });
+    }
+  });
+
+  app.delete('/api/activities/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteActivity(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting activity:", error);
+      if (error.message === "Activity not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete activity" });
+    }
+  });
+
+  // Order routes (Sales Funnel)
+  app.get('/api/orders', isAuthenticated, async (req, res) => {
+    try {
+      const orders = await storage.getAllOrders();
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching orders:", error);
+      res.status(500).json({ message: "Failed to fetch orders" });
+    }
+  });
+
+  app.get('/api/orders/:id', isAuthenticated, async (req, res) => {
+    try {
+      const order = await storage.getOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      console.error("Error fetching order:", error);
+      res.status(500).json({ message: "Failed to fetch order" });
+    }
+  });
+
+  app.post('/api/orders', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertOrderSchema.parse(req.body);
+      const order = await storage.createOrder(validated);
+      res.json(order);
+    } catch (error: any) {
+      console.error("Error creating order:", error);
+      res.status(400).json({ message: error.message || "Failed to create order" });
+    }
+  });
+
+  app.put('/api/orders/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertOrderSchema.partial().parse(req.body);
+      const order = await storage.updateOrder(req.params.id, validated);
+      res.json(order);
+    } catch (error: any) {
+      console.error("Error updating order:", error);
+      if (error.message === "Order not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update order" });
+    }
+  });
+
+  app.delete('/api/orders/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteOrder(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting order:", error);
+      if (error.message === "Order not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete order" });
+    }
+  });
+
+  // Quality Issue routes
+  app.get('/api/quality-issues', isAuthenticated, async (req, res) => {
+    try {
+      const issues = await storage.getAllQualityIssues();
+      res.json(issues);
+    } catch (error) {
+      console.error("Error fetching quality issues:", error);
+      res.status(500).json({ message: "Failed to fetch quality issues" });
+    }
+  });
+
+  app.get('/api/quality-issues/recent', isAuthenticated, async (req, res) => {
+    try {
+      const issues = await storage.getRecentQualityIssues(5);
+      res.json(issues);
+    } catch (error) {
+      console.error("Error fetching recent quality issues:", error);
+      res.status(500).json({ message: "Failed to fetch recent quality issues" });
+    }
+  });
+
+  app.get('/api/quality-issues/:id', isAuthenticated, async (req, res) => {
+    try {
+      const issue = await storage.getQualityIssue(req.params.id);
+      if (!issue) {
+        return res.status(404).json({ message: "Quality issue not found" });
+      }
+      res.json(issue);
+    } catch (error) {
+      console.error("Error fetching quality issue:", error);
+      res.status(500).json({ message: "Failed to fetch quality issue" });
+    }
+  });
+
+  app.post('/api/quality-issues', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertQualityIssueSchema.parse(req.body);
+      const issue = await storage.createQualityIssue(validated);
+      res.json(issue);
+    } catch (error: any) {
+      console.error("Error creating quality issue:", error);
+      res.status(400).json({ message: error.message || "Failed to create quality issue" });
+    }
+  });
+
+  app.put('/api/quality-issues/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertQualityIssueSchema.partial().parse(req.body);
+      const issue = await storage.updateQualityIssue(req.params.id, validated);
+      res.json(issue);
+    } catch (error: any) {
+      console.error("Error updating quality issue:", error);
+      if (error.message === "Quality issue not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update quality issue" });
+    }
+  });
+
+  app.delete('/api/quality-issues/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteQualityIssue(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting quality issue:", error);
+      if (error.message === "Quality issue not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete quality issue" });
+    }
+  });
+
+  // Dashboard stats
+  app.get('/api/dashboard/stats', isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

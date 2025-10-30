@@ -1,0 +1,145 @@
+# CRM System
+
+## Overview
+
+This is a comprehensive Customer Relationship Management (CRM) system built for managing business relationships across the entire customer lifecycle. The application enables users to track companies, contacts, deals, activities, orders, and quality issues through an intuitive web interface. The system is designed for sales teams, coordinators, and quality assurance personnel to efficiently manage customer interactions, monitor sales pipelines, and ensure quality standards.
+
+The application follows a modern full-stack architecture with a React-based frontend using shadcn/ui components and a Node.js/Express backend powered by PostgreSQL for data persistence.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & Build System:**
+- React 18 with TypeScript for type-safe component development
+- Vite as the build tool and development server
+- Wouter for client-side routing (lightweight alternative to React Router)
+
+**UI Component Library:**
+- shadcn/ui component system built on Radix UI primitives
+- Tailwind CSS for styling with a custom design system
+- Design philosophy follows Linear's modern productivity aesthetic with Carbon Design System principles
+- Typography: Inter for UI text, JetBrains Mono for data fields
+- Custom theme system supporting light/dark modes via CSS variables
+
+**State Management:**
+- TanStack Query (React Query) for server state management and caching
+- React Hook Form with Zod for form validation
+- No global client state management library (relying on server state and local component state)
+
+**Design Rationale:**
+The frontend prioritizes information density and workflow efficiency over visual flourish. This makes sense for a utility-focused enterprise application where users need to quickly scan data, perform actions, and navigate between different modules (companies, contacts, deals, etc.). The component library choice (shadcn/ui) provides consistency while remaining customizable.
+
+### Backend Architecture
+
+**Server Framework:**
+- Express.js running on Node.js
+- TypeScript for type safety across the stack
+- ESM module system (type: "module" in package.json)
+
+**API Design:**
+- RESTful API endpoints organized by resource type
+- Session-based authentication with secure cookie storage
+- Middleware for request logging and error handling
+- Raw body capture for webhook validation scenarios
+
+**Database Layer:**
+- Drizzle ORM for type-safe database interactions
+- PostgreSQL as the primary database (via Neon serverless)
+- Schema-first approach with TypeScript types generated from Drizzle schema
+- Zod schemas for runtime validation (generated from Drizzle using drizzle-zod)
+
+**Authentication:**
+- Replit Auth (OpenID Connect) integration via Passport.js
+- Session storage in PostgreSQL using connect-pg-simple
+- Secure session cookies with configurable settings based on environment
+- User profile data synchronized from OIDC provider
+
+**Design Rationale:**
+The backend uses a traditional server-rendered approach with session-based auth rather than JWT tokens, which simplifies security concerns and works well within the Replit ecosystem. Drizzle ORM provides type safety while maintaining SQL transparency, avoiding the complexity of heavier ORMs.
+
+### Data Storage & Schema
+
+**Database:**
+- PostgreSQL (provisioned via Neon serverless for Replit deployment)
+- Connection pooling via @neondatabase/serverless with WebSocket support
+
+**Core Entities:**
+1. **Users** - Authentication and user profiles (email, name, role, profile image)
+2. **Companies** - Business entities (name, industry, website, contact info, notes)
+3. **Contacts** - Individual people at companies (name, email, phone, position, company relationship)
+4. **Deals** - Sales opportunities (title, value, stage, expected close date, relationships to companies/contacts)
+5. **Activities** - Interaction logs (type, date, duration, description, related entities)
+6. **Orders** - Sales funnel tracking (stage, value, dates, relationships to deals/companies)
+7. **Quality Issues** - Problem tracking (title, severity, status, description, relationships)
+8. **Sessions** - Session storage for authentication
+
+**Relationships:**
+- Foreign keys establish relationships between entities (e.g., contacts → companies, deals → contacts/companies)
+- Soft references via IDs with Drizzle relations defined
+- Audit fields (createdAt, updatedAt, createdById) for tracking changes
+
+**Design Rationale:**
+The schema supports a typical CRM workflow: companies contain contacts, contacts are associated with deals, deals progress through stages and become orders, activities log all interactions, and quality issues track problems. The relational structure allows for comprehensive reporting and filtering.
+
+### Development & Deployment
+
+**Development Workflow:**
+- Local development via `npm run dev` with hot module replacement
+- TypeScript type checking via `npm run check`
+- Database migrations via Drizzle Kit (`npm run db:push`)
+
+**Build & Production:**
+- Vite builds the client to `dist/public`
+- esbuild bundles the server to `dist/index.js`
+- Production runs compiled JavaScript with NODE_ENV=production
+
+**Replit-Specific Features:**
+- Runtime error overlay plugin for development
+- Cartographer plugin for code navigation
+- Dev banner for Replit environment
+- Automatic HTTPS in production, HTTP in development
+
+## External Dependencies
+
+### Third-Party Services
+
+**Authentication:**
+- Replit Auth (OpenID Connect) - provides user authentication via `ISSUER_URL` and `REPL_ID`
+- Requires `SESSION_SECRET` environment variable for session encryption
+
+**Database:**
+- Neon serverless PostgreSQL - requires `DATABASE_URL` environment variable
+- WebSocket connection support for serverless compatibility
+
+### UI Component Libraries
+
+**Radix UI Primitives:**
+- Comprehensive set of unstyled, accessible components (@radix-ui/react-*)
+- Includes: dialog, dropdown, popover, select, tabs, toast, sidebar, and 20+ other primitives
+- Chosen for accessibility compliance and flexibility
+
+**Supporting Libraries:**
+- lucide-react - Icon library for consistent iconography
+- cmdk - Command palette component
+- date-fns - Date manipulation and formatting
+- vaul - Drawer component for mobile interactions
+
+### Form & Validation
+
+- react-hook-form - Form state management with minimal re-renders
+- @hookform/resolvers - Integrates Zod with React Hook Form
+- zod - Schema validation for runtime type checking
+- drizzle-zod - Generates Zod schemas from Drizzle database schema
+
+### Build & Development Tools
+
+- Vite - Fast build tool with HMR
+- esbuild - JavaScript bundler for production server build
+- TypeScript - Type system for entire codebase
+- Tailwind CSS - Utility-first CSS framework
+- PostCSS with autoprefixer - CSS processing

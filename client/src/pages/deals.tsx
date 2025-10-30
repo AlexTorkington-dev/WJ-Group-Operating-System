@@ -1,0 +1,409 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Plus, TrendingUp, DollarSign, Calendar } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import type { Deal, Company, Contact, User, InsertDeal } from "@shared/schema";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { insertDealSchema } from "@shared/schema";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { format } from "date-fns";
+
+const DEAL_STAGES = [
+  { value: "lead", label: "Lead" },
+  { value: "qualified", label: "Qualified" },
+  { value: "proposal", label: "Proposal" },
+  { value: "negotiation", label: "Negotiation" },
+  { value: "won", label: "Won" },
+  { value: "lost", label: "Lost" },
+];
+
+export default function Deals() {
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const { toast } = useToast();
+  const { user } = useAuth();
+
+  const { data: deals, isLoading } = useQuery<Deal[]>({
+    queryKey: ["/api/deals"],
+  });
+
+  const { data: companies } = useQuery<Company[]>({
+    queryKey: ["/api/companies"],
+  });
+
+  const { data: contacts } = useQuery<Contact[]>({
+    queryKey: ["/api/contacts"],
+  });
+
+  const { data: users } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+  });
+
+  const form = useForm<InsertDeal>({
+    resolver: zodResolver(insertDealSchema),
+    defaultValues: {
+      title: "",
+      value: 0,
+      stage: "lead",
+      companyId: "",
+      contactId: "",
+      ownerId: user?.id || "",
+      expectedCloseDate: null,
+      notes: "",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: InsertDeal) => {
+      return await apiRequest("POST", "/api/deals", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
+      setIsCreateDialogOpen(false);
+      form.reset();
+      toast({
+        title: "Success",
+        description: "Deal created successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const getStageDeals = (stage: string) => {
+    return deals?.filter((deal) => deal.stage === stage) || [];
+  };
+
+  const getCompanyName = (companyId: string | null) => {
+    if (!companyId) return null;
+    return companies?.find((c) => c.id === companyId)?.name;
+  };
+
+  const getOwnerName = (ownerId: string | null) => {
+    if (!ownerId) return null;
+    const owner = users?.find((u) => u.id === ownerId);
+    return owner?.firstName && owner?.lastName ? `${owner.firstName} ${owner.lastName}` : owner?.email;
+  };
+
+  const onSubmit = (data: InsertDeal) => {
+    const submitData = {
+      ...data,
+      companyId: data.companyId || null,
+      contactId: data.contactId || null,
+      ownerId: data.ownerId || null,
+    };
+    createMutation.mutate(submitData);
+  };
+
+  const filteredDeals = selectedStage 
+    ? deals?.filter((deal) => deal.stage === selectedStage) 
+    : deals;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold" data-testid="heading-deals">Deals Pipeline</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Track and manage your sales opportunities
+          </p>
+        </div>
+        <Button onClick={() => setIsCreateDialogOpen(true)} data-testid="button-create-deal">
+          <Plus className="mr-2 h-4 w-4" />
+          Add Deal
+        </Button>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-2">
+        <Button
+          variant={selectedStage === null ? "default" : "outline"}
+          size="sm"
+          onClick={() => setSelectedStage(null)}
+          data-testid="filter-all"
+        >
+          All
+        </Button>
+        {DEAL_STAGES.map((stage) => (
+          <Button
+            key={stage.value}
+            variant={selectedStage === stage.value ? "default" : "outline"}
+            size="sm"
+            onClick={() => setSelectedStage(stage.value)}
+            data-testid={`filter-${stage.value}`}
+          >
+            {stage.label}
+          </Button>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}>
+              <CardHeader>
+                <Skeleton className="h-5 w-24" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[1, 2].map((j) => (
+                  <div key={j} className="space-y-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {DEAL_STAGES.filter((s) => !selectedStage || s.value === selectedStage).map((stage) => {
+            const stageDeals = getStageDeals(stage.value);
+            const stageValue = stageDeals.reduce((sum, deal) => sum + deal.value, 0);
+
+            return (
+              <Card key={stage.value}>
+                <CardHeader className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-base">{stage.label}</CardTitle>
+                    <Badge variant="secondary">{stageDeals.length}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    ${stageValue.toLocaleString()}
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {stageDeals.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-4">
+                      No deals in this stage
+                    </p>
+                  ) : (
+                    stageDeals.map((deal) => (
+                      <Card key={deal.id} className="hover-elevate" data-testid={`deal-card-${deal.id}`}>
+                        <CardContent className="p-4">
+                          <h4 className="font-medium text-sm mb-2 truncate" data-testid={`deal-title-${deal.id}`}>
+                            {deal.title}
+                          </h4>
+                          {deal.companyId && (
+                            <p className="text-xs text-muted-foreground mb-2 truncate">
+                              {getCompanyName(deal.companyId)}
+                            </p>
+                          )}
+                          <div className="flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-1">
+                              <DollarSign className="h-3 w-3 text-muted-foreground" />
+                              <span className="font-medium">{deal.value.toLocaleString()}</span>
+                            </div>
+                            {deal.ownerId && (
+                              <span className="text-muted-foreground truncate max-w-[100px]">
+                                {getOwnerName(deal.ownerId)}
+                              </span>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Create Deal</DialogTitle>
+            <DialogDescription>
+              Add a new deal to your pipeline
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Deal Title *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Q1 2024 Contract" {...field} data-testid="input-title" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="value"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Value ($) *</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          placeholder="50000" 
+                          {...field} 
+                          onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          data-testid="input-value"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="stage"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Stage *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-stage">
+                            <SelectValue placeholder="Select stage" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {DEAL_STAGES.map((stage) => (
+                            <SelectItem key={stage.value} value={stage.value}>
+                              {stage.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="companyId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-company">
+                          <SelectValue placeholder="Select a company" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {companies?.map((company) => (
+                          <SelectItem key={company.id} value={company.id}>
+                            {company.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="contactId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contact</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-contact">
+                          <SelectValue placeholder="Select a contact" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {contacts?.map((contact) => (
+                          <SelectItem key={contact.id} value={contact.id}>
+                            {contact.firstName} {contact.lastName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Notes</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Additional information..."
+                        className="resize-none"
+                        {...field}
+                        value={field.value || ""}
+                        data-testid="input-notes"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsCreateDialogOpen(false)}
+                  data-testid="button-cancel"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit">
+                  {createMutation.isPending ? "Creating..." : "Create Deal"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

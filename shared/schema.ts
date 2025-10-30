@@ -1,0 +1,285 @@
+import { sql, relations } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  integer,
+  boolean,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Session storage table for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table for Replit Auth
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: varchar("role").notNull().default("user"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+
+// Companies table
+export const companies = pgTable("companies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  industry: varchar("industry", { length: 100 }),
+  website: varchar("website", { length: 255 }),
+  phone: varchar("phone", { length: 50 }),
+  address: text("address"),
+  notes: text("notes"),
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCompanySchema = createInsertSchema(companies).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCompany = z.infer<typeof insertCompanySchema>;
+export type Company = typeof companies.$inferSelect;
+
+// Contacts table
+export const contacts = pgTable("contacts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  firstName: varchar("first_name", { length: 100 }).notNull(),
+  lastName: varchar("last_name", { length: 100 }).notNull(),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 50 }),
+  position: varchar("position", { length: 100 }),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  notes: text("notes"),
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertContactSchema = createInsertSchema(contacts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertContact = z.infer<typeof insertContactSchema>;
+export type Contact = typeof contacts.$inferSelect;
+
+// Deals table
+export const deals = pgTable("deals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 255 }).notNull(),
+  value: integer("value").notNull().default(0),
+  stage: varchar("stage", { length: 50 }).notNull().default("lead"),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  ownerId: varchar("owner_id").references(() => users.id),
+  expectedCloseDate: timestamp("expected_close_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertDealSchema = createInsertSchema(deals).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeal = z.infer<typeof insertDealSchema>;
+export type Deal = typeof deals.$inferSelect;
+
+// Activities table
+export const activities = pgTable("activities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: varchar("type", { length: 50 }).notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  activityDate: timestamp("activity_date").notNull(),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  dealId: varchar("deal_id").references(() => deals.id, { onDelete: 'set null' }),
+  userId: varchar("user_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertActivitySchema = createInsertSchema(activities).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertActivity = z.infer<typeof insertActivitySchema>;
+export type Activity = typeof activities.$inferSelect;
+
+// Sales funnel orders table
+export const orders = pgTable("orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderNumber: varchar("order_number", { length: 100 }).notNull().unique(),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  dealId: varchar("deal_id").references(() => deals.id, { onDelete: 'set null' }),
+  site: varchar("site", { length: 100 }).notNull(),
+  value: integer("value").notNull().default(0),
+  stage: varchar("stage", { length: 50 }).notNull().default("open_opportunity"),
+  arrivalDate: timestamp("arrival_date"),
+  onsiteStage: varchar("onsite_stage", { length: 100 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type Order = typeof orders.$inferSelect;
+
+// Quality issues table
+export const qualityIssues = pgTable("quality_issues", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description").notNull(),
+  severity: varchar("severity", { length: 50 }).notNull().default("medium"),
+  category: varchar("category", { length: 100 }),
+  status: varchar("status", { length: 50 }).notNull().default("open"),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  site: varchar("site", { length: 100 }),
+  reportedById: varchar("reported_by_id").references(() => users.id),
+  assignedToId: varchar("assigned_to_id").references(() => users.id),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertQualityIssueSchema = createInsertSchema(qualityIssues).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertQualityIssue = z.infer<typeof insertQualityIssueSchema>;
+export type QualityIssue = typeof qualityIssues.$inferSelect;
+
+// Relations
+export const companiesRelations = relations(companies, ({ many, one }) => ({
+  contacts: many(contacts),
+  deals: many(deals),
+  activities: many(activities),
+  orders: many(orders),
+  qualityIssues: many(qualityIssues),
+  createdBy: one(users, {
+    fields: [companies.createdById],
+    references: [users.id],
+  }),
+}));
+
+export const contactsRelations = relations(contacts, ({ one, many }) => ({
+  company: one(companies, {
+    fields: [contacts.companyId],
+    references: [companies.id],
+  }),
+  deals: many(deals),
+  activities: many(activities),
+  orders: many(orders),
+  qualityIssues: many(qualityIssues),
+  createdBy: one(users, {
+    fields: [contacts.createdById],
+    references: [users.id],
+  }),
+}));
+
+export const dealsRelations = relations(deals, ({ one, many }) => ({
+  company: one(companies, {
+    fields: [deals.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [deals.contactId],
+    references: [contacts.id],
+  }),
+  owner: one(users, {
+    fields: [deals.ownerId],
+    references: [users.id],
+  }),
+  activities: many(activities),
+  orders: many(orders),
+}));
+
+export const activitiesRelations = relations(activities, ({ one }) => ({
+  company: one(companies, {
+    fields: [activities.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [activities.contactId],
+    references: [contacts.id],
+  }),
+  deal: one(deals, {
+    fields: [activities.dealId],
+    references: [deals.id],
+  }),
+  user: one(users, {
+    fields: [activities.userId],
+    references: [users.id],
+  }),
+}));
+
+export const ordersRelations = relations(orders, ({ one }) => ({
+  company: one(companies, {
+    fields: [orders.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [orders.contactId],
+    references: [contacts.id],
+  }),
+  deal: one(deals, {
+    fields: [orders.dealId],
+    references: [deals.id],
+  }),
+}));
+
+export const qualityIssuesRelations = relations(qualityIssues, ({ one }) => ({
+  company: one(companies, {
+    fields: [qualityIssues.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [qualityIssues.contactId],
+    references: [contacts.id],
+  }),
+  reportedBy: one(users, {
+    fields: [qualityIssues.reportedById],
+    references: [users.id],
+  }),
+  assignedTo: one(users, {
+    fields: [qualityIssues.assignedToId],
+    references: [users.id],
+  }),
+}));
