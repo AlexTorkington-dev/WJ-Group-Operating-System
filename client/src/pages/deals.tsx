@@ -176,16 +176,11 @@ export default function Deals() {
     
     // If we have droppable collisions, return the first (best) one
     if (droppableCollisions.length > 0) {
-      console.log('[DND] Droppable collision detected:', droppableCollisions[0].id);
       return [droppableCollisions[0]];
     }
     
     // Fall back to checking sortable items within columns
-    const sortableCollisions = closestCenter(args);
-    if (sortableCollisions.length > 0) {
-      console.log('[DND] Sortable collision detected:', sortableCollisions[0].id);
-    }
-    return sortableCollisions;
+    return closestCenter(args);
   };
 
   const { data: deals, isLoading } = useQuery<Deal[]>({
@@ -288,34 +283,20 @@ export default function Deals() {
   const handleDragStart = (event: DragStartEvent) => {
     const deal = deals?.find((d) => d.id === event.active.id);
     if (deal) {
-      console.log('[DND] Drag started for deal:', deal.id);
       setActiveDeal(deal);
-    }
-  };
-
-  const handleDragOver = (event: any) => {
-    if (event.over) {
-      console.log('[DND] Dragging over:', event.over.id);
     }
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
-    console.log('[DND] handleDragEnd called', { active: active.id, over: over?.id });
     setActiveDeal(null);
 
-    if (!over) {
-      console.log('[DND] No over target');
-      return;
-    }
+    if (!over) return;
 
     const dealId = active.id as string;
     const activeDeal = deals?.find((d) => d.id === dealId);
     
-    if (!activeDeal) {
-      console.log('[DND] Active deal not found');
-      return;
-    }
+    if (!activeDeal) return;
     
     // Get target stage - check droppable first, then sortable container
     let targetStage: string | null = null;
@@ -323,21 +304,14 @@ export default function Deals() {
     // If over.id is a stage value (from droppable), use it directly
     if (DEAL_STAGES.some((s) => s.value === over.id)) {
       targetStage = over.id as string;
-      console.log('[DND] Target from droppable:', targetStage);
     }
     // Otherwise, try to get from sortable container ID
     else if (over.data?.current?.sortable?.containerId) {
       targetStage = over.data.current.sortable.containerId as string;
-      console.log('[DND] Target from sortable container:', targetStage);
     }
     
-    console.log('[DND] Source stage:', activeDeal.stage, 'Target stage:', targetStage);
-    
     if (targetStage && activeDeal.stage !== targetStage) {
-      console.log('[DND] Calling mutation to update stage');
       updateStageMutation.mutate({ id: dealId, stage: targetStage });
-    } else {
-      console.log('[DND] No update needed or target invalid');
     }
   };
 
@@ -427,7 +401,6 @@ export default function Deals() {
           sensors={sensors}
           collisionDetection={customCollisionDetection}
           onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
         >
           <div className="flex gap-4 overflow-x-auto pb-4">
