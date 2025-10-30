@@ -130,14 +130,14 @@ function DroppableStageColumn({
   stage: string; 
   children: React.ReactNode;
 }) {
-  const { setNodeRef } = useDroppable({
+  const { setNodeRef, isOver } = useDroppable({
     id: stage,
   });
 
   return (
     <div 
       ref={setNodeRef}
-      className="space-y-3 min-h-[350px] p-2"
+      className={`space-y-3 min-h-[400px] ${isOver ? 'bg-accent/20' : ''}`}
       data-testid={`drop-zone-${stage}`}
     >
       {children}
@@ -164,20 +164,28 @@ export default function Deals() {
 
   // Custom collision detection: prioritize droppable columns over sortable items
   const customCollisionDetection: CollisionDetection = (args) => {
-    // First check droppable columns using pointerWithin
-    const droppableCollisions = pointerWithin({
+    // First, check for column droppables using rectIntersection
+    const droppableContainers = args.droppableContainers.filter((container) => 
+      DEAL_STAGES.some((stage) => stage.value === container.id)
+    );
+    
+    const droppableCollisions = rectIntersection({
       ...args,
-      droppableContainers: args.droppableContainers.filter((container) => 
-        DEAL_STAGES.some((stage) => stage.value === container.id)
-      ),
+      droppableContainers,
     });
     
+    // If we have droppable collisions, return the first (best) one
     if (droppableCollisions.length > 0) {
-      return droppableCollisions;
+      console.log('[DND] Droppable collision detected:', droppableCollisions[0].id);
+      return [droppableCollisions[0]];
     }
     
-    // Fall back to checking sortable items
-    return closestCenter(args);
+    // Fall back to checking sortable items within columns
+    const sortableCollisions = closestCenter(args);
+    if (sortableCollisions.length > 0) {
+      console.log('[DND] Sortable collision detected:', sortableCollisions[0].id);
+    }
+    return sortableCollisions;
   };
 
   const { data: deals, isLoading } = useQuery<Deal[]>({
@@ -280,7 +288,14 @@ export default function Deals() {
   const handleDragStart = (event: DragStartEvent) => {
     const deal = deals?.find((d) => d.id === event.active.id);
     if (deal) {
+      console.log('[DND] Drag started for deal:', deal.id);
       setActiveDeal(deal);
+    }
+  };
+
+  const handleDragOver = (event: any) => {
+    if (event.over) {
+      console.log('[DND] Dragging over:', event.over.id);
     }
   };
 
@@ -412,6 +427,7 @@ export default function Deals() {
           sensors={sensors}
           collisionDetection={customCollisionDetection}
           onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
         >
           <div className="flex gap-4 overflow-x-auto pb-4">
@@ -430,33 +446,28 @@ export default function Deals() {
                       ${stageValue.toLocaleString()}
                     </p>
                   </CardHeader>
-                  <CardContent 
-                    className="space-y-3 min-h-[400px]"
-                    data-stage={stage.value}
-                  >
-                    <DroppableStageColumn stage={stage.value}>
-                      <SortableContext 
-                        id={stage.value}
-                        items={stageDeals.map((d) => d.id)} 
-                        strategy={verticalListSortingStrategy}
-                      >
-                        {stageDeals.length === 0 ? (
-                          <p className="text-xs text-muted-foreground text-center py-8">
-                            Drop deals here
-                          </p>
-                        ) : (
-                          stageDeals.map((deal) => (
-                            <DraggableDealCard
-                              key={deal.id}
-                              deal={deal}
-                              companyName={getCompanyName(deal.companyId)}
-                              ownerName={getOwnerName(deal.ownerId)}
-                            />
-                          ))
-                        )}
-                      </SortableContext>
-                    </DroppableStageColumn>
-                  </CardContent>
+                  <DroppableStageColumn stage={stage.value}>
+                    <SortableContext 
+                      id={stage.value}
+                      items={stageDeals.map((d) => d.id)} 
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {stageDeals.length === 0 ? (
+                        <p className="text-xs text-muted-foreground text-center py-8">
+                          Drop deals here
+                        </p>
+                      ) : (
+                        stageDeals.map((deal) => (
+                          <DraggableDealCard
+                            key={deal.id}
+                            deal={deal}
+                            companyName={getCompanyName(deal.companyId)}
+                            ownerName={getOwnerName(deal.ownerId)}
+                          />
+                        ))
+                      )}
+                    </SortableContext>
+                  </DroppableStageColumn>
                 </Card>
               );
             })}
