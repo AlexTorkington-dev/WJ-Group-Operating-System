@@ -3,6 +3,7 @@ import {
   companies,
   contacts,
   deals,
+  dealStageHistory,
   activities,
   orders,
   qualityIssues,
@@ -14,6 +15,7 @@ import {
   type InsertContact,
   type Deal,
   type InsertDeal,
+  type InsertDealStageHistory,
   type Activity,
   type InsertActivity,
   type Order,
@@ -243,18 +245,36 @@ export class DatabaseStorage implements IStorage {
 
   async createDeal(dealData: InsertDeal): Promise<Deal> {
     const [deal] = await db.insert(deals).values(dealData).returning();
+    
+    await db.insert(dealStageHistory).values({
+      dealId: deal.id,
+      stage: deal.stage,
+      changedById: dealData.ownerId,
+    });
+    
     return deal;
   }
 
   async updateDeal(id: string, dealData: Partial<InsertDeal>): Promise<Deal> {
+    const oldDeal = await this.getDeal(id);
+    if (!oldDeal) {
+      throw new Error("Deal not found");
+    }
+    
     const [deal] = await db
       .update(deals)
       .set({ ...dealData, updatedAt: new Date() })
       .where(eq(deals.id, id))
       .returning();
-    if (!deal) {
-      throw new Error("Deal not found");
+    
+    if (dealData.stage && dealData.stage !== oldDeal.stage) {
+      await db.insert(dealStageHistory).values({
+        dealId: deal.id,
+        stage: deal.stage,
+        changedById: dealData.ownerId || oldDeal.ownerId,
+      });
     }
+    
     return deal;
   }
 
@@ -508,55 +528,49 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(sql`date_trunc('week', ${activities.activityDate})`);
 
-    const openedDeals = await db
+    const stageHistory = await db
       .select({
-        weekStart: sql<string>`to_char(date_trunc('week', ${deals.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        weekStart: sql<string>`to_char(date_trunc('week', ${dealStageHistory.changedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        stage: dealStageHistory.stage,
         count: sql<number>`count(*)`,
       })
-      .from(deals)
-      .groupBy(sql`date_trunc('week', ${deals.createdAt})`)
-      .orderBy(sql`date_trunc('week', ${deals.createdAt})`);
-
-    const quotedDeals = await db
-      .select({
-        weekStart: sql<string>`to_char(date_trunc('week', ${deals.updatedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
-        count: sql<number>`count(*)`,
-      })
-      .from(deals)
-      .where(eq(deals.stage, 'quoted'))
-      .groupBy(sql`date_trunc('week', ${deals.updatedAt})`)
-      .orderBy(sql`date_trunc('week', ${deals.updatedAt})`);
-
-    const closedWonDeals = await db
-      .select({
-        weekStart: sql<string>`to_char(date_trunc('week', ${deals.updatedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
-        count: sql<number>`count(*)`,
-      })
-      .from(deals)
-      .where(eq(deals.stage, 'closed_won'))
-      .groupBy(sql`date_trunc('week', ${deals.updatedAt})`)
-      .orderBy(sql`date_trunc('week', ${deals.updatedAt})`);
-
-    const closedLostDeals = await db
-      .select({
-        weekStart: sql<string>`to_char(date_trunc('week', ${deals.updatedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
-        count: sql<number>`count(*)`,
-      })
-      .from(deals)
-      .where(eq(deals.stage, 'closed_lost'))
-      .groupBy(sql`date_trunc('week', ${deals.updatedAt})`)
-      .orderBy(sql`date_trunc('week', ${deals.updatedAt})`);
+      .from(dealStageHistory)
+      .groupBy(
+        sql`date_trunc('week', ${dealStageHistory.changedAt})`,
+        dealStageHistory.stage
+      )
+      .orderBy(sql`date_trunc('week', ${dealStageHistory.changedAt})`);
 
     const allWeeks = new Set<string>();
-    openedDeals.forEach(d => allWeeks.add(d.weekStart));
-    quotedDeals.forEach(d => allWeeks.add(d.weekStart));
-    closedWonDeals.forEach(d => allWeeks.add(d.weekStart));
-    closedLostDeals.forEach(d => allWeeks.add(d.weekStart));
+    stageHistory.forEach(d => allWeeks.add(d.weekStart));
 
-    const openedMap = new Map(openedDeals.map(d => [d.weekStart, Number(d.count || 0)]));
-    const quotedMap = new Map(quotedDeals.map(d => [d.weekStart, Number(d.count || 0)]));
-    const closedWonMap = new Map(closedWonDeals.map(d => [d.weekStart, Number(d.count || 0)]));
-    const closedLostMap = new Map(closedLostDeals.map(d => [d.weekStart, Number(d.count || 0)]));
+    const openedMap = new Map<string, number>();
+    const quotedMap = new Map<string, number>();
+    const closedWonMap = new Map<string, number>();
+    const closedLostMap = new Map<string, number>();
+
+    stageHistory.forEach(record => {
+      const count = Number(record.count || 0);
+      const week = record.weekStart;
+      
+      switch (record.stage) {
+        case 'leads':
+          openedMap.set(week, (openedMap.get(week) || 0) + count);
+          break;
+        case 'qualified':
+          openedMap.set(week, (openedMap.get(week) || 0) + count);
+          break;
+        case 'quoted':
+          quotedMap.set(week, (quotedMap.get(week) || 0) + count);
+          break;
+        case 'closed_won':
+          closedWonMap.set(week, (closedWonMap.get(week) || 0) + count);
+          break;
+        case 'closed_lost':
+          closedLostMap.set(week, (closedLostMap.get(week) || 0) + count);
+          break;
+      }
+    });
 
     const weeklyOpportunitiesData = Array.from(allWeeks).sort().map(week => ({
       weekStart: week,

@@ -112,6 +112,23 @@ export const insertDealSchema = createInsertSchema(deals).omit({
 export type InsertDeal = z.infer<typeof insertDealSchema>;
 export type Deal = typeof deals.$inferSelect;
 
+// Deal Stage History table - tracks when deals move between stages
+export const dealStageHistory = pgTable("deal_stage_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  dealId: varchar("deal_id").notNull().references(() => deals.id, { onDelete: 'cascade' }),
+  stage: varchar("stage", { length: 50 }).notNull(),
+  changedAt: timestamp("changed_at").notNull().defaultNow(),
+  changedById: varchar("changed_by_id").references(() => users.id),
+});
+
+export const insertDealStageHistorySchema = createInsertSchema(dealStageHistory).omit({
+  id: true,
+  changedAt: true,
+});
+
+export type InsertDealStageHistory = z.infer<typeof insertDealStageHistorySchema>;
+export type DealStageHistory = typeof dealStageHistory.$inferSelect;
+
 // Activities table
 export const activities = pgTable("activities", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

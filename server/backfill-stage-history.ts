@@ -1,0 +1,38 @@
+import { db } from "./db";
+import { deals, dealStageHistory } from "@shared/schema";
+
+async function backfillStageHistory() {
+  console.log("Starting stage history backfill...");
+  
+  const allDeals = await db.select().from(deals);
+  
+  console.log(`Found ${allDeals.length} deals to backfill`);
+  
+  const historyRecords = allDeals.map(deal => ({
+    dealId: deal.id,
+    stage: deal.stage,
+    changedAt: deal.createdAt || new Date(),
+    changedById: deal.ownerId,
+  }));
+  
+  if (historyRecords.length > 0) {
+    const batchSize = 500;
+    for (let i = 0; i < historyRecords.length; i += batchSize) {
+      const batch = historyRecords.slice(i, i + batchSize);
+      await db.insert(dealStageHistory).values(batch);
+      console.log(`Inserted batch ${Math.floor(i / batchSize) + 1} (${batch.length} records)`);
+    }
+  }
+  
+  console.log(`Backfill complete! Inserted ${historyRecords.length} stage history records`);
+}
+
+backfillStageHistory()
+  .then(() => {
+    console.log("Done!");
+    process.exit(0);
+  })
+  .catch((error) => {
+    console.error("Error during backfill:", error);
+    process.exit(1);
+  });
