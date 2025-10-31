@@ -14,12 +14,21 @@ async function backfillStageHistory() {
   
   console.log(`Found ${allDeals.length} deals to backfill`);
   
-  const historyRecords = allDeals.map(deal => ({
-    dealId: deal.id,
-    stage: deal.stage,
-    changedAt: deal.createdAt || new Date(),
-    changedById: deal.ownerId,
-  }));
+  const historyRecords = allDeals.map(deal => {
+    // Use updatedAt for advanced stages (quoted, won, lost)
+    // Use createdAt for initial stages (leads, qualified)
+    const isAdvancedStage = ['quoted', 'closed_won', 'closed_lost'].includes(deal.stage);
+    const changedAt = isAdvancedStage && deal.updatedAt 
+      ? deal.updatedAt 
+      : (deal.createdAt || new Date());
+      
+    return {
+      dealId: deal.id,
+      stage: deal.stage,
+      changedAt: changedAt,
+      changedById: deal.ownerId,
+    };
+  });
   
   if (historyRecords.length > 0) {
     const batchSize = 500;

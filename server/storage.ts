@@ -528,6 +528,17 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(sql`date_trunc('week', ${activities.activityDate})`);
 
+    // "Opened" counts all deals created by week (regardless of stage)
+    const openedDeals = await db
+      .select({
+        weekStart: sql<string>`to_char(date_trunc('week', ${deals.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        count: sql<number>`count(*)`,
+      })
+      .from(deals)
+      .groupBy(sql`date_trunc('week', ${deals.createdAt})`)
+      .orderBy(sql`date_trunc('week', ${deals.createdAt})`);
+
+    // Other metrics use stage history for transitions
     const stageHistory = await db
       .select({
         weekStart: sql<string>`to_char(date_trunc('week', ${dealStageHistory.changedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
@@ -542,9 +553,14 @@ export class DatabaseStorage implements IStorage {
       .orderBy(sql`date_trunc('week', ${dealStageHistory.changedAt})`);
 
     const allWeeks = new Set<string>();
+    openedDeals.forEach(d => allWeeks.add(d.weekStart));
     stageHistory.forEach(d => allWeeks.add(d.weekStart));
 
     const openedMap = new Map<string, number>();
+    openedDeals.forEach(record => {
+      openedMap.set(record.weekStart, Number(record.count || 0));
+    });
+
     const quotedMap = new Map<string, number>();
     const closedWonMap = new Map<string, number>();
     const closedLostMap = new Map<string, number>();
@@ -554,12 +570,6 @@ export class DatabaseStorage implements IStorage {
       const week = record.weekStart;
       
       switch (record.stage) {
-        case 'leads':
-          openedMap.set(week, (openedMap.get(week) || 0) + count);
-          break;
-        case 'qualified':
-          openedMap.set(week, (openedMap.get(week) || 0) + count);
-          break;
         case 'quoted':
           quotedMap.set(week, (quotedMap.get(week) || 0) + count);
           break;
