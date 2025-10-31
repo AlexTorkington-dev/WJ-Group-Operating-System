@@ -29,6 +29,15 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { WJ_DIVISIONS } from "@shared/constants";
+import { DivisionBadge } from "@/components/division-badge";
 
 export default function Companies() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -139,7 +148,10 @@ export default function Companies() {
                     <Building2 className="h-5 w-5 text-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold truncate" data-testid={`company-name-${company.id}`}>{company.name}</h3>
+                    <div className="flex items-start gap-2 flex-wrap">
+                      <h3 className="font-semibold truncate" data-testid={`company-name-${company.id}`}>{company.name}</h3>
+                      <DivisionBadge division={company.division} />
+                    </div>
                     {company.industry && (
                       <p className="text-sm text-muted-foreground truncate">{company.industry}</p>
                     )}
@@ -212,6 +224,31 @@ export default function Companies() {
                     <FormControl>
                       <Input placeholder="Technology" {...field} value={field.value || ""} data-testid="input-industry" />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="division"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>WJ Division</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-division">
+                          <SelectValue placeholder="Select a division" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {WJ_DIVISIONS.map((division) => (
+                          <SelectItem key={division} value={division}>
+                            {division}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

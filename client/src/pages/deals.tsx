@@ -55,6 +55,8 @@ import {
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { WJ_DIVISIONS } from "@shared/constants";
+import { DivisionBadge } from "@/components/division-badge";
 
 const DEAL_STAGES = [
   { value: "lead", label: "Lead" },
@@ -99,9 +101,12 @@ function DraggableDealCard({
       data-testid={`deal-card-${deal.id}`}
     >
       <CardContent className="p-4">
-        <h4 className="font-medium text-sm mb-2 truncate" data-testid={`deal-title-${deal.id}`}>
-          {deal.title}
-        </h4>
+        <div className="flex items-start gap-2 mb-2 flex-wrap">
+          <h4 className="font-medium text-sm truncate" data-testid={`deal-title-${deal.id}`}>
+            {deal.title}
+          </h4>
+          <DivisionBadge division={deal.division} />
+        </div>
         {companyName && (
           <p className="text-xs text-muted-foreground mb-2 truncate">
             {companyName}
@@ -599,6 +604,31 @@ export default function Deals() {
                   )}
                 />
               </div>
+
+              <FormField
+                control={form.control}
+                name="division"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>WJ Division</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-division">
+                          <SelectValue placeholder="Select a division" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {WJ_DIVISIONS.map((division) => (
+                          <SelectItem key={division} value={division}>
+                            {division}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <FormField
                 control={form.control}
