@@ -190,7 +190,7 @@ export default function SalesFunnel() {
                         <Badge variant="secondary">{stageOrders.length}</Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        ${stageValue.toLocaleString()}
+                        £{stageValue.toLocaleString()}
                       </p>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -219,7 +219,7 @@ export default function SalesFunnel() {
                               <div className="space-y-1 text-xs">
                                 <div className="flex items-center justify-between">
                                   <span className="text-muted-foreground">Value</span>
-                                  <span className="font-medium">${order.value.toLocaleString()}</span>
+                                  <span className="font-medium">£{order.value.toLocaleString()}</span>
                                 </div>
                                 {order.arrivalDate && (
                                   <div className="flex items-center gap-1 text-muted-foreground">

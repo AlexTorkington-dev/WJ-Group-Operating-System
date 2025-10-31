@@ -114,7 +114,7 @@ function DraggableDealCard({
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-1">
             <DollarSign className="h-3 w-3 text-muted-foreground" />
-            <span className="font-medium">{deal.value.toLocaleString()}</span>
+            <span className="font-medium">£{deal.value.toLocaleString()}</span>
           </div>
           {ownerName && (
             <span className="text-muted-foreground truncate max-w-[100px]">
@@ -420,7 +420,7 @@ export default function Deals() {
                       <Badge variant="secondary">{stageDeals.length}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      ${stageValue.toLocaleString()}
+                      £{stageValue.toLocaleString()}
                     </p>
                   </CardHeader>
                   <DroppableStageColumn stage={stage.value}>
@@ -464,7 +464,7 @@ export default function Deals() {
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1">
                       <DollarSign className="h-3 w-3 text-muted-foreground" />
-                      <span className="font-medium">{activeDeal.value.toLocaleString()}</span>
+                      <span className="font-medium">£{activeDeal.value.toLocaleString()}</span>
                     </div>
                     {activeDeal.ownerId && (
                       <span className="text-muted-foreground truncate max-w-[100px]">
@@ -491,7 +491,7 @@ export default function Deals() {
                     <Badge variant="secondary">{stageDeals.length}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    ${stageValue.toLocaleString()}
+                    £{stageValue.toLocaleString()}
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-3">
@@ -514,7 +514,7 @@ export default function Deals() {
                           <div className="flex items-center justify-between text-xs">
                             <div className="flex items-center gap-1">
                               <DollarSign className="h-3 w-3 text-muted-foreground" />
-                              <span className="font-medium">{deal.value.toLocaleString()}</span>
+                              <span className="font-medium">£{deal.value.toLocaleString()}</span>
                             </div>
                             {deal.ownerId && (
                               <span className="text-muted-foreground truncate max-w-[100px]">
