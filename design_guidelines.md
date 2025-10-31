@@ -1,263 +1,278 @@
-# CRM System Design Guidelines
+# WJ Group CRM Design Guidelines
 
 ## Design Approach
 
-**Selected Approach:** Design System (Hybrid)
-**Primary Reference:** Linear's modern productivity aesthetic + Carbon Design System principles
-**Justification:** This CRM is a utility-focused, information-dense enterprise application where efficiency, data clarity, and daily usability are paramount. The hybrid approach combines Linear's clean, modern interface design that makes work enjoyable with Carbon Design's robust patterns for handling complex data structures and enterprise workflows.
+**Selected Approach:** Design System (Hybrid - Linear + Custom Industrial Aesthetic)
+**Justification:** Enterprise CRM requiring efficiency and data clarity, enhanced with WJ Group's professional industrial brand identity. Combines Linear's modern productivity interface with custom timber/engineering-inspired visual language that conveys expertise and reliability.
 
 ## Core Design Principles
 
-1. **Information Clarity:** Prioritize scannable layouts, clear hierarchy, and efficient data density
-2. **Workflow Efficiency:** Minimize clicks, provide quick actions, maintain consistency across modules
-3. **Role-Based Clarity:** Each dashboard and view should be optimized for its user type (sales, coordinators, quality)
-4. **Professional Restraint:** Clean, business-appropriate aesthetic without unnecessary visual flourish
+1. **Professional Industrial:** Clean, structured layouts reflecting engineering precision
+2. **Brand-Aligned:** Timber/sustainability aesthetic integrated subtly without compromising functionality
+3. **Information Density:** Efficient data presentation for complex B2B operations
+4. **Role Clarity:** Optimized dashboards for sales, coordinators, and quality teams
+
+## Colors
+
+**Primary Palette:**
+- Forest Green: Primary actions, navigation accents, sustainability indicators
+- Warm Timber: Secondary accents, hover states, warm data highlights
+- Slate Gray: Primary text, data tables, professional neutrals
+- Sage Green: Success states, completed items, positive metrics
+
+**Neutral Foundation:**
+- Charcoal: Headings, primary navigation text
+- Medium Gray: Body text, labels, secondary information
+- Light Gray: Borders, dividers, table alternating rows
+- Off-White: Backgrounds, cards, modal overlays
+- Pure White: Main content areas, cards
+
+**Semantic Colors:**
+- Success: Sage green tones
+- Warning: Amber/golden timber tones
+- Error: Muted terracotta
+- Info: Steel blue-gray
+
+**Application:**
+- Sidebar navigation: Dark charcoal background with forest green active states
+- Top bar: Off-white background with subtle timber-toned accent line
+- Cards/panels: White backgrounds with light gray borders
+- Primary buttons: Forest green with timber-toned hover
+- Data emphasis: Warm timber highlights for key metrics
+- Status badges: Sage green (active), slate gray (neutral), terracotta (alert)
 
 ## Typography System
 
 **Font Families:**
-- Primary: Inter (via Google Fonts CDN) - for all UI text, labels, and body content
-- Monospace: JetBrains Mono - for data fields, IDs, timestamps
+- Primary: Inter (Google Fonts) - clean, professional, excellent at small sizes
+- Monospace: JetBrains Mono - data fields, IDs, technical information
 
-**Typography Hierarchy:**
-- Page Titles: text-2xl font-semibold (32px)
-- Section Headers: text-xl font-semibold (24px)
-- Card/Module Titles: text-lg font-medium (20px)
-- Body Text: text-base font-normal (16px)
-- Labels/Meta: text-sm font-medium (14px)
-- Captions/Timestamps: text-xs font-normal (12px)
+**Hierarchy:**
+- Page Titles: text-2xl font-semibold tracking-tight
+- Section Headers: text-xl font-semibold
+- Card Titles: text-lg font-medium
+- Body Text: text-base font-normal
+- Labels: text-sm font-medium
+- Metadata: text-xs font-normal tracking-wide uppercase for categories
 
 ## Layout System
 
-**Spacing Primitives:** Use Tailwind units of 2, 4, 6, 8, 12, and 16
-- Tight spacing (gaps, small padding): 2, 4
-- Standard spacing (card padding, margins): 6, 8
-- Section spacing: 12, 16
+**Spacing Primitives:** Tailwind units of 2, 4, 6, 8, and 12
+- Component gaps: 2, 4
+- Card/section padding: 6, 8
+- Major sections: 12
 
 **Grid Structure:**
-- Main application: Sidebar navigation (w-64) + Content area (flex-1)
-- Dashboard layouts: 12-column grid system (grid-cols-12)
-- Card grids: 1-2-3 responsive columns (grid-cols-1 md:grid-cols-2 lg:grid-cols-3)
-- Data tables: Full-width with horizontal scroll on mobile
-
-**Container Widths:**
-- Full application: max-w-full
-- Form containers: max-w-2xl
-- Modal dialogs: max-w-4xl for complex forms, max-w-xl for simple confirmations
+- Sidebar: w-64 fixed with dark background
+- Main content: flex-1 with max-w-7xl container
+- Dashboard: 12-column grid
+- Card layouts: grid-cols-1 md:grid-cols-2 lg:grid-cols-3
+- Data tables: Full-width responsive
 
 ## Component Library
 
 ### Navigation & Layout
 
-**Sidebar Navigation (Fixed Left):**
-- Persistent navigation with logo at top
-- Grouped menu items (Contacts, Deals, Activities, Sales Funnel, Quality, Reports)
-- Active state indicator (border-l-4 on active item)
-- User profile dropdown at bottom
-- Responsive: Collapses to icon-only on tablet, full hamburger menu on mobile
+**Sidebar Navigation:**
+- Dark charcoal background with forest green logo accent
+- Menu sections: Contacts, Deals, Pipeline, Activities, Quality, Reports
+- Active state: border-l-4 forest green + lighter background
+- Icon + label layout (w-5 h-5 icons)
+- User profile at bottom with avatar + name + role
+- Responsive: Icon-only on tablet, hamburger on mobile
 
 **Top Bar:**
-- Search bar (prominent, w-96 on desktop)
-- Quick action button (+ New) with dropdown for Contact/Deal/Activity/Issue
-- Notifications bell icon
-- User avatar with dropdown
-- Height: h-16, border-b separator
+- Off-white background, h-16, subtle timber-toned bottom border
+- Left: Breadcrumb navigation (text-sm with chevron separators)
+- Center: Global search (w-96, rounded with search icon)
+- Right: Quick actions (+ New dropdown), notifications bell, user avatar
 
-**Breadcrumb Navigation:**
-- Below top bar for deep navigation
-- text-sm with separator icons
-- Clickable parent levels
+**Page Headers:**
+- Page title (text-2xl) + action buttons aligned
+- Below: Filter chips for active filters with remove buttons
+- Tab navigation for multi-view pages
 
 ### Dashboard Components
 
-**Statistics Cards (KPI Overview):**
-- Grid of 4 cards per row on desktop (grid-cols-4)
-- Each card: p-6, rounded-lg border
-- Large number (text-3xl font-bold)
-- Label below (text-sm)
-- Small trend indicator (+/- percentage with up/down icon)
+**KPI Statistics Cards:**
+- Grid of 4 cards (grid-cols-4 on desktop)
+- White background, p-6, rounded-lg, subtle shadow
+- Icon in forest green (w-8 h-8) top-left
+- Large metric number (text-3xl font-bold) in charcoal
+- Label (text-sm) in medium gray
+- Trend indicator: percentage + arrow icon in sage green (up) or terracotta (down)
 
-**Pipeline View (Deal Stages):**
-- Horizontal kanban-style columns
-- Each stage column: min-w-80, scrollable
-- Deal cards within columns: compact, draggable appearance
-- Deal card structure: Company name, value, owner, days in stage
+**Pipeline Kanban (Sales Funnel):**
+- Horizontal scrollable stages
+- Stage columns: min-w-80, off-white background header with count
+- Deal cards: white, p-4, rounded, border, with drag handle visual
+- Card content: Company name (font-medium), value (text-lg timber-toned), owner avatar, stage duration badge
 
 **Activity Timeline:**
-- Left-aligned timeline with icon indicators
-- Activity type icon (call/meeting/visit) with connecting line
-- Card structure: Title, customer name, date/time, quick notes preview
-- "Load More" at bottom
+- Left-aligned vertical timeline with connecting lines
+- Activity type icons (call/meeting/visit) in circles with forest green background
+- Activity cards: white, p-4, left border accent based on type
+- Structure: Title, customer linked, date/time (text-sm gray), notes preview
+- Load more button at bottom
 
-**Recent Items Lists:**
-- Compact table view (not full data table)
-- 3-4 key columns visible
-- Row height: h-12
-- "View All" link at bottom
+**Data Tables:**
+- Fixed header on scroll, alternating row backgrounds (even rows light gray)
+- Row height: h-14, cell padding: px-6 py-3
+- Sortable headers with arrow indicators
+- Checkbox column (w-12) for bulk selection
+- Status badges inline
+- Action icons (edit/delete) in final column
+- Mobile: Card-based list transformation
 
 ### Forms & Data Entry
 
 **Form Layout:**
-- Two-column layout for related fields (grid-cols-2 gap-6)
-- Single column for complex fields (descriptions, notes)
-- Field groups with subtle section headers
-- Required field indicators (asterisk)
-- Inline validation messages (text-sm below input)
+- Two-column grid for related fields (grid-cols-2 gap-6)
+- Full-width for textareas and complex selects
+- Field groups with section headers (text-sm font-semibold uppercase tracking-wide)
+- Required asterisks in forest green
 
-**Input Fields:**
-- Standard height: h-10
-- Text inputs: w-full, px-4, rounded border
-- Textareas: min-h-32 for notes/descriptions
-- Dropdowns: Native select styling enhanced with custom arrow icon
-- Date pickers: Standard input with calendar icon
-- Search inputs: with magnifying glass icon prefix
+**Input Styling:**
+- Height: h-10 for standard inputs
+- Rounded borders, px-4 padding
+- Focus: forest green ring
+- Dropdowns with custom arrow icon
+- Date pickers with calendar icon
+- Validation messages (text-sm) below inputs in appropriate colors
 
 **Form Actions:**
-- Right-aligned button group at bottom
-- Primary action (Submit/Save) + Secondary (Cancel)
-- Loading states on submission
-- Sticky footer for long forms (fixed bottom on scroll)
-
-### Data Tables
-
-**Table Structure:**
-- Responsive table with fixed header on scroll
-- Alternating row backgrounds for scannability (even rows subtle background)
-- Row height: h-14
-- Cell padding: px-6 py-3
-- Sortable column headers with up/down arrows
-- Checkbox column for bulk actions (w-12 fixed width)
-
-**Table Features:**
-- Pagination controls at bottom (entries per page + page numbers)
-- Bulk action bar appears when items selected (sticky top)
-- Row hover state for interactivity
-- Inline quick actions (icon buttons) in last column
-- Status badges in appropriate columns
-- Mobile: Transforms to card-based list view
-
-**Filters & Search:**
-- Filter panel: Collapsible side panel or top bar
-- Multiple filter types: dropdowns, date ranges, checkboxes
-- Active filter chips with remove (x) button
-- Clear all filters button
-- Applied filter count indicator
+- Sticky bottom footer for long forms
+- Right-aligned button group
+- Primary button (forest green) + ghost cancel button
 
 ### Data Display
 
-**Customer/Contact Cards:**
-- Avatar or company logo (w-12 h-12 rounded-full)
-- Name as primary text (text-base font-medium)
-- Company/role as secondary (text-sm)
-- Key info badges (tags, status)
-- Hover reveals quick action buttons
+**Contact/Customer Cards:**
+- Avatar/logo (w-12 h-12 rounded-full)
+- Name (text-base font-medium)
+- Company/role (text-sm gray)
+- Tag badges for categories
+- Hover: subtle shadow elevation + quick action icons reveal
 
-**Deal/Opportunity Cards:**
-- Clean card design (p-4, rounded-lg, border)
-- Value prominently displayed (text-lg font-semibold)
-- Stage indicator (badge)
-- Customer name linked
-- Days in stage (text-sm)
-- Owner avatar (small, w-8 h-8)
-
-**Sales Funnel Visualization:**
-- Multi-site tabs or dropdown selector
-- Stage progression: Open Opportunity → Landed → On Site (stages)
-- Each stage as column with order count
-- Order cards showing: customer, value, arrival date, current sub-stage
-- Visual connection showing pipeline source when applicable
+**Deal Cards:**
+- p-4 white cards with rounded corners
+- Value prominently displayed (text-lg timber-toned)
+- Stage badge with appropriate color
+- Customer name linked (underline on hover)
+- Owner avatar (w-8 h-8 bottom-right)
+- Days in stage indicator
 
 **Quality Issue Tracker:**
-- Severity indicator (badge with appropriate styling)
-- Issue type categorization
-- Customer linked
-- Site coordinator assigned
-- Status tracking (open/in progress/resolved)
-- Timeline of updates
+- Severity badges (Critical: terracotta, High: amber, Medium: slate, Low: sage)
+- Issue type tags
+- Customer linked with company logo
+- Assigned coordinator with avatar
+- Status progression indicator
+- Timeline accordion for updates
 
 ### Modals & Overlays
 
-**Modal Dialog:**
-- Centered overlay with backdrop (backdrop-blur-sm)
-- Max width based on content (max-w-2xl standard)
-- Header: Title + close button (×)
-- Content area: p-6
-- Footer: Action buttons right-aligned
-- Mobile: Full screen on small devices
+**Modal Dialogs:**
+- Centered with backdrop blur
+- White background, rounded-lg, shadow-xl
+- Header: Title (text-xl) + close icon
+- Content: p-6 scrollable area
+- Footer: p-6 border-t with action buttons
+- Mobile: Full-screen presentation
 
 **Slide-Out Panels:**
-- Right-side slide for detail views
-- Full height (h-screen)
-- Width: w-96 or w-1/3
-- Header with close button
-- Scrollable content area
-- Used for contact details, activity details, quick edits
+- Right-side, w-96 or w-1/3, full height
+- White background with shadow
+- Detail views for contacts, deals, activities
+- Header with close, scrollable content
 
-**Toasts/Notifications:**
-- Top-right corner position
-- Auto-dismiss after 5 seconds
-- Success/Error/Info variants
-- Include icon + message + close button
-- Stacked when multiple (max 3 visible)
+**Toast Notifications:**
+- Top-right position, auto-dismiss 5s
+- Icon + message + close button
+- Styled per semantic color palette
+- Stack maximum 3 visible
 
-### Reporting Views
+### Reporting Components
+
+**Charts & Visualizations:**
+- Use placeholder areas with dimensions and data structure comments
+- Bar charts for quality metrics
+- Line charts for trends over time
+- Consistent spacing (mb-8) between sections
+- Export controls (PDF/Excel icons) top-right
 
 **Weekly Activity Report:**
 - Date range selector at top
-- Summary cards showing totals (meetings, calls, visits)
-- Grouped by day sections
-- Activity list within each day
-- Export button (PDF/Excel)
-
-**Quality Dashboard:**
-- Issue count by type (bar chart placeholder area)
-- Trend line for issues over time
-- Recent critical issues highlighted
-- Site breakdown table
+- Summary KPI cards (total meetings, calls, visits)
+- Grouped by day with collapsible sections
+- Activity list with type icons
 
 ## Icons
 
-**Icon Library:** Heroicons (via CDN)
-**Icon Sizes:**
-- Navigation: w-5 h-5
-- Buttons: w-4 h-4
-- Status indicators: w-3 h-3
-- Large decorative: w-8 h-8
+**Library:** Heroicons (CDN)
 
-**Common Icons Needed:**
-- Navigation: home, users, briefcase, calendar, chart-bar, clipboard-list, cog
-- Actions: plus, edit, trash, search, filter, download
-- Status: check-circle, x-circle, clock, alert-triangle
-- Activity types: phone, video-camera, map-pin, mail
+**Sizes:**
+- Navigation/Actions: w-5 h-5
+- Buttons: w-4 h-4
+- Status: w-3 h-3
+- Decorative: w-8 h-8
+
+**Key Icons:**
+- Navigation: home, users, briefcase, calendar, chart-bar, clipboard-check, cog
+- Actions: plus, pencil, trash, magnifying-glass, funnel, arrow-down-tray
+- Status: check-circle, x-circle, clock, exclamation-triangle
+- Activity: phone, video-camera, map-pin, envelope
+
+## Images
+
+**Hero Section (Login/Dashboard Welcome):**
+- Full-width hero image (h-64 on dashboard, h-96 on login)
+- Image: Professional timber treatment facility or engineered timber products
+- Overlay: Dark gradient (bottom-to-top) for text readability
+- Text: White, centered, with CTA buttons featuring backdrop blur backgrounds
+- Buttons on hero: forest green primary with backdrop-blur-sm, white text
+
+**Supporting Imagery:**
+- Empty states: Subtle illustrations of timber/tools in sage green line art
+- Contact avatars: Circular, w-12 h-12 standard size
+- Company logos: Contained within w-16 h-16 areas
+- Quality issue photos: Inline thumbnails (w-24 h-24) expandable to modal lightbox
+
+**Image Placement:**
+- Dashboard: Optional hero banner at top showcasing facility/team
+- Login page: Full-height split layout with brand imagery (50% width)
+- Reports: Header imagery for printed/exported documents
+- Empty states: Centered illustrations with accompanying text
 
 ## Animations
 
-**Minimal Motion:**
-- Transitions limited to: modal fade-in, dropdown expand, loading spinners
-- No scroll-triggered animations
-- No parallax or complex motion
-- Focus on instant, responsive feel
-
-## Accessibility
-
-- Minimum touch target: 44x44px for all interactive elements
-- Form labels properly associated with inputs
-- Focus indicators visible (ring-2 on focus)
-- Adequate contrast ratios throughout
-- Keyboard navigation support for all interactive elements
-- ARIA labels for icon-only buttons
-- Screen reader announcements for dynamic updates
+**Minimal, Purposeful Motion:**
+- Modal/panel transitions: fade and slide (duration-200)
+- Dropdown menus: expand with ease-out
+- Loading spinners only for data fetching
+- No scroll animations or parallax
+- Button hover: subtle transform scale (scale-105) on cards only
 
 ## Responsive Behavior
 
 **Breakpoints:**
-- Mobile: < 768px (single column, hamburger menu, stacked cards)
-- Tablet: 768px - 1024px (2-column grids, icon sidebar)
-- Desktop: > 1024px (full layout, multi-column dashboards)
+- Mobile (<768px): Single column, hamburger menu, stacked forms, card-based tables
+- Tablet (768px-1024px): 2-column grids, icon-only sidebar
+- Desktop (>1024px): Full layout with sidebar, multi-column dashboards
 
 **Mobile Optimizations:**
-- Collapsible filters
-- Card-based table view
-- Bottom navigation for key actions
+- Filters collapse to bottom sheet
+- Tables transform to vertical cards
+- Forms stack to single column
+- Navigation as bottom tab bar for core functions
 - Full-screen modals
-- Stacked form fields
+
+## Accessibility
+
+- Touch targets: minimum 44x44px
+- Focus indicators: ring-2 forest green
+- Form labels properly associated
+- ARIA labels for icon buttons
+- Keyboard navigation throughout
+- Sufficient contrast ratios (WCAG AA minimum)
+- Screen reader announcements for dynamic content
