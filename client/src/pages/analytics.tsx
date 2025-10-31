@@ -81,9 +81,23 @@ function calculateLinearRegression(data: { count: number }[]) {
 export default function Analytics() {
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
+  const [selectedUser, setSelectedUser] = useState<string>("all");
+
+  const { data: users } = useQuery<Array<{ id: string; firstName: string; lastName: string }>>({
+    queryKey: ["/api/users"],
+  });
 
   const { data: analytics, isLoading, error } = useQuery<AnalyticsData>({
-    queryKey: ["/api/analytics"],
+    queryKey: ["/api/analytics", selectedUser],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (selectedUser && selectedUser !== "all") {
+        params.append("userId", selectedUser);
+      }
+      const response = await fetch(`/api/analytics?${params.toString()}`);
+      if (!response.ok) throw new Error("Failed to fetch analytics");
+      return response.json();
+    },
   });
 
   const availableYears = useMemo(() => {
@@ -111,14 +125,30 @@ export default function Analytics() {
     };
   }, [selectedYear, selectedMonth]);
 
-  const zacData = useMemo(() => {
+  // Aggregate weekly data by week (summing across users if multiple)
+  const aggregatedActivityData = useMemo(() => {
     if (!analytics?.weeklyData) return [];
-    return filterData(analytics.weeklyData.filter(d => d.userId === "zac-yeats-001"));
-  }, [analytics?.weeklyData, filterData]);
-
-  const adisData = useMemo(() => {
-    if (!analytics?.weeklyData) return [];
-    return filterData(analytics.weeklyData.filter(d => d.userId === "adis-talic-001"));
+    
+    const filteredData = filterData(analytics.weeklyData);
+    
+    // Group by week and sum counts
+    const weekMap = new Map<string, { weekStart: string; callCount: number; meetingCount: number }>();
+    
+    filteredData.forEach(d => {
+      const existing = weekMap.get(d.weekStart);
+      if (existing) {
+        existing.callCount += d.callCount;
+        existing.meetingCount += d.meetingCount;
+      } else {
+        weekMap.set(d.weekStart, {
+          weekStart: d.weekStart,
+          callCount: d.callCount,
+          meetingCount: d.meetingCount,
+        });
+      }
+    });
+    
+    return Array.from(weekMap.values()).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
   }, [analytics?.weeklyData, filterData]);
 
   const filterOpportunityData = useMemo(() => {
@@ -174,7 +204,7 @@ export default function Analytics() {
     );
   }
 
-  const formatWeekData = (data: WeeklyDataPoint[], type: "calls" | "meetings") => {
+  const formatWeekData = (data: Array<{ weekStart: string; callCount: number; meetingCount: number }>, type: "calls" | "meetings") => {
     const formatted = data.map(d => ({
       week: format(parseISO(d.weekStart), "MMM d, yyyy"),
       count: type === "calls" ? d.callCount : d.meetingCount,
@@ -205,31 +235,28 @@ export default function Analytics() {
     }));
   };
 
-  const zacCallsData = formatWeekData(zacData, "calls");
-  const zacMeetingsData = formatWeekData(zacData, "meetings");
-  const adisCallsData = formatWeekData(adisData, "calls");
-  const adisMeetingsData = formatWeekData(adisData, "meetings");
+  const callsData = formatWeekData(aggregatedActivityData, "calls");
+  const meetingsData = formatWeekData(aggregatedActivityData, "meetings");
 
   const opportunitiesOpenedData = formatOpportunityData(opportunitiesData, "opened");
   const opportunitiesQuotedData = formatOpportunityData(opportunitiesData, "quoted");
   const opportunitiesClosedWonData = formatOpportunityData(opportunitiesData, "closedWon");
   const opportunitiesClosedLostData = formatOpportunityData(opportunitiesData, "closedLost");
 
-  const totalZacCalls = zacData.reduce((sum, d) => sum + d.callCount, 0);
-  const totalZacMeetings = zacData.reduce((sum, d) => sum + d.meetingCount, 0);
-  const totalAdisCalls = adisData.reduce((sum, d) => sum + d.callCount, 0);
-  const totalAdisMeetings = adisData.reduce((sum, d) => sum + d.meetingCount, 0);
+  const totalCalls = aggregatedActivityData.reduce((sum, d) => sum + d.callCount, 0);
+  const totalMeetings = aggregatedActivityData.reduce((sum, d) => sum + d.meetingCount, 0);
 
   const totalOpened = opportunitiesData.reduce((sum, d) => sum + d.openedCount, 0);
   const totalQuoted = opportunitiesData.reduce((sum, d) => sum + d.quotedCount, 0);
   const totalClosedWon = opportunitiesData.reduce((sum, d) => sum + d.closedWonCount, 0);
   const totalClosedLost = opportunitiesData.reduce((sum, d) => sum + d.closedLostCount, 0);
 
-  const hasActiveFilters = selectedYear !== "all" || selectedMonth !== "all";
+  const hasActiveFilters = selectedYear !== "all" || selectedMonth !== "all" || selectedUser !== "all";
 
   const clearFilters = () => {
     setSelectedYear("all");
     setSelectedMonth("all");
+    setSelectedUser("all");
   };
 
   return (
@@ -240,6 +267,23 @@ export default function Analytics() {
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">Salesperson:</label>
+          <Select value={selectedUser} onValueChange={setSelectedUser}>
+            <SelectTrigger className="w-[200px]" data-testid="select-user">
+              <SelectValue placeholder="All salespeople" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All salespeople</SelectItem>
+              {users?.map(user => (
+                <SelectItem key={user.id} value={user.id}>
+                  {user.firstName} {user.lastName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="flex items-center gap-2">
           <label className="text-sm font-medium">Year:</label>
           <Select value={selectedYear} onValueChange={setSelectedYear}>
@@ -289,21 +333,21 @@ export default function Analytics() {
 
       <div className="space-y-6">
         <div>
-          <h2 className="text-2xl font-semibold mb-4" data-testid="heading-zac-yeats">Zac Yeats</h2>
+          <h2 className="text-2xl font-semibold mb-4" data-testid="heading-activity">Activity</h2>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card data-testid="card-zac-calls">
+            <Card data-testid="card-calls">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Phone className="h-5 w-5" />
                   Calls
                 </CardTitle>
                 <CardDescription>
-                  Total: {totalZacCalls.toLocaleString()} calls
+                  Total: {totalCalls.toLocaleString()} calls
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={zacCallsData}>
+                  <LineChart data={callsData}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis 
                       dataKey="week" 
@@ -344,130 +388,19 @@ export default function Analytics() {
               </CardContent>
             </Card>
 
-            <Card data-testid="card-zac-meetings">
+            <Card data-testid="card-meetings">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Calendar className="h-5 w-5" />
                   Meetings
                 </CardTitle>
                 <CardDescription>
-                  Total: {totalZacMeetings.toLocaleString()} meetings
+                  Total: {totalMeetings.toLocaleString()} meetings
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={zacMeetingsData}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis 
-                      dataKey="week" 
-                      angle={-45}
-                      textAnchor="end"
-                      height={80}
-                      className="text-xs"
-                    />
-                    <YAxis className="text-xs" />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '6px'
-                      }}
-                    />
-                    <Legend />
-                    <Line 
-                      type="monotone" 
-                      dataKey="count" 
-                      name="Meetings"
-                      stroke="hsl(var(--chart-2))" 
-                      strokeWidth={2}
-                      dot={{ fill: 'hsl(var(--chart-2))' }}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="trend" 
-                      name="Trend"
-                      stroke="hsl(var(--chart-2))" 
-                      strokeWidth={2}
-                      strokeDasharray="5 5"
-                      dot={false}
-                      opacity={0.5}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        <div>
-          <h2 className="text-2xl font-semibold mb-4" data-testid="heading-adis-talic">Adis Talic</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card data-testid="card-adis-calls">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Phone className="h-5 w-5" />
-                  Calls
-                </CardTitle>
-                <CardDescription>
-                  Total: {totalAdisCalls.toLocaleString()} calls
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={adisCallsData}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis 
-                      dataKey="week" 
-                      angle={-45}
-                      textAnchor="end"
-                      height={80}
-                      className="text-xs"
-                    />
-                    <YAxis className="text-xs" />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '6px'
-                      }}
-                    />
-                    <Legend />
-                    <Line 
-                      type="monotone" 
-                      dataKey="count" 
-                      name="Calls"
-                      stroke="hsl(var(--primary))" 
-                      strokeWidth={2}
-                      dot={{ fill: 'hsl(var(--primary))' }}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="trend" 
-                      name="Trend"
-                      stroke="hsl(var(--primary))" 
-                      strokeWidth={2}
-                      strokeDasharray="5 5"
-                      dot={false}
-                      opacity={0.5}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-
-            <Card data-testid="card-adis-meetings">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  Meetings
-                </CardTitle>
-                <CardDescription>
-                  Total: {totalAdisMeetings.toLocaleString()} meetings
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={adisMeetingsData}>
+                  <LineChart data={meetingsData}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis 
                       dataKey="week" 

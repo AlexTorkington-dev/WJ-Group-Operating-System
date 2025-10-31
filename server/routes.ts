@@ -462,7 +462,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Analytics - weekly activity data
   app.get('/api/analytics', isAuthenticated, async (req, res) => {
     try {
-      const analytics = await storage.getAnalytics();
+      const userId = req.query.userId as string | undefined;
+      const analytics = await storage.getAnalytics(userId || null);
       res.json(analytics);
     } catch (error) {
       console.error("Error fetching analytics:", error);

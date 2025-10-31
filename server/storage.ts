@@ -494,7 +494,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAnalytics(): Promise<{
+  async getAnalytics(userId?: string | null): Promise<{
     weeklyData: Array<{
       weekStart: string;
       userId: string;
@@ -510,6 +510,11 @@ export class DatabaseStorage implements IStorage {
       closedLostCount: number;
     }>;
   }> {
+    // Build where clauses for user filtering
+    const userWhere = userId ? eq(activities.userId, userId) : undefined;
+    const dealUserWhere = userId ? eq(deals.ownerId, userId) : undefined;
+    const historyUserWhere = userId ? eq(dealStageHistory.changedById, userId) : undefined;
+
     const weeklyData = await db
       .select({
         weekStart: sql<string>`to_char(date_trunc('week', ${activities.activityDate}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
@@ -520,6 +525,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(activities)
       .leftJoin(users, eq(activities.userId, users.id))
+      .where(userWhere)
       .groupBy(
         sql`date_trunc('week', ${activities.activityDate})`,
         activities.userId,
@@ -535,6 +541,7 @@ export class DatabaseStorage implements IStorage {
         count: sql<number>`count(*)`,
       })
       .from(deals)
+      .where(dealUserWhere)
       .groupBy(sql`date_trunc('week', ${deals.createdAt})`)
       .orderBy(sql`date_trunc('week', ${deals.createdAt})`);
 
@@ -546,6 +553,7 @@ export class DatabaseStorage implements IStorage {
         count: sql<number>`count(*)`,
       })
       .from(dealStageHistory)
+      .where(historyUserWhere)
       .groupBy(
         sql`date_trunc('week', ${dealStageHistory.changedAt})`,
         dealStageHistory.stage
