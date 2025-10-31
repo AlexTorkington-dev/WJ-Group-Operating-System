@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import wjLogo from "@assets/wj-group-logo.png";
 
 const menuItems = [
   {
@@ -73,11 +74,9 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="p-6">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
-            <Briefcase className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="text-lg font-semibold">CRM System</span>
+        <div className="flex flex-col gap-3">
+          <img src={wjLogo} alt="WJ Group" className="h-12 w-auto object-contain" />
+          <span className="text-base font-semibold">WJ Group CRM</span>
         </div>
       </SidebarHeader>
       <SidebarContent>

@@ -1,17 +1,16 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Briefcase, TrendingUp, Users, Calendar, BarChart3, AlertTriangle } from "lucide-react";
+import wjLogo from "@assets/wj-group-logo.png";
 
 export default function Landing() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="border-b">
-        <div className="container mx-auto flex h-16 items-center justify-between px-6">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
-              <Briefcase className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <span className="text-lg font-semibold">CRM System</span>
+        <div className="container mx-auto flex h-20 items-center justify-between px-6">
+          <div className="flex items-center gap-3">
+            <img src={wjLogo} alt="WJ Group" className="h-10 w-auto object-contain" />
+            <span className="text-lg font-semibold">WJ Group CRM</span>
           </div>
           <Button asChild data-testid="button-login">
             <a href="/api/login">Log In</a>
@@ -23,10 +22,10 @@ export default function Landing() {
         <section className="container mx-auto px-6 py-16 md:py-24">
           <div className="mx-auto max-w-3xl text-center">
             <h1 className="text-4xl font-bold tracking-tight md:text-5xl lg:text-6xl">
-              Comprehensive CRM for Your Business
+              WJ Group Customer Relationship Management
             </h1>
             <p className="mt-6 text-lg text-muted-foreground md:text-xl">
-              Manage contacts, track deals, monitor your sales funnel, log activities, and ensure quality across all customer touchpoints.
+              Streamline your timber engineering business operations. Manage contacts, track deals, monitor multi-site sales funnels, log activities, and ensure quality across all customer touchpoints.
             </p>
             <div className="mt-8">
               <Button size="lg" asChild data-testid="button-get-started">
@@ -144,7 +143,7 @@ export default function Landing() {
 
       <footer className="border-t py-6">
         <div className="container mx-auto px-6 text-center text-sm text-muted-foreground">
-          © {new Date().getFullYear()} CRM System. All rights reserved.
+          © {new Date().getFullYear()} WJ Group. All rights reserved.
         </div>
       </footer>
     </div>
