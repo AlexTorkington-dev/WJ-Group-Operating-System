@@ -84,7 +84,7 @@ export default function Analytics() {
   const [selectedUser, setSelectedUser] = useState<string>("all");
 
   const { data: users } = useQuery<Array<{ id: string; firstName: string; lastName: string }>>({
-    queryKey: ["/api/users"],
+    queryKey: ["/api/users/with-deals"],
   });
 
   const { data: analytics, isLoading, error } = useQuery<AnalyticsData>({

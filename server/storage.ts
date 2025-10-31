@@ -32,6 +32,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
+  getUsersWithDeals(): Promise<User[]>;
 
   // Company operations
   getAllCompanies(): Promise<Company[]>;
@@ -163,6 +164,25 @@ export class DatabaseStorage implements IStorage {
 
   async getAllUsers(): Promise<User[]> {
     return await db.select().from(users).orderBy(users.createdAt);
+  }
+
+  async getUsersWithDeals(): Promise<User[]> {
+    const usersWithDeals = await db
+      .selectDistinct({
+        id: users.id,
+        email: users.email,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        profileImageUrl: users.profileImageUrl,
+        role: users.role,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      })
+      .from(users)
+      .innerJoin(deals, eq(users.id, deals.ownerId))
+      .orderBy(users.firstName, users.lastName);
+    
+    return usersWithDeals;
   }
 
   // Company operations
