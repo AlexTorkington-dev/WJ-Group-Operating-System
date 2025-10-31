@@ -1,8 +1,14 @@
 import { db } from "./db";
 import { deals, dealStageHistory } from "@shared/schema";
+import { sql } from "drizzle-orm";
 
 async function backfillStageHistory() {
   console.log("Starting stage history backfill...");
+  
+  // Clear existing stage history
+  console.log("Clearing existing stage history...");
+  await db.execute(sql`TRUNCATE TABLE deal_stage_history`);
+  console.log("Stage history cleared.\n");
   
   const allDeals = await db.select().from(deals);
   
