@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Plus, TrendingUp, DollarSign, Calendar, LayoutGrid, List } from "lucide-react";
+import { Plus, TrendingUp, PoundSterling, Calendar, LayoutGrid, List } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import type { Deal, Company, Contact, User, InsertDeal } from "@shared/schema";
@@ -113,7 +113,7 @@ function DraggableDealCard({
         )}
         <div className="flex items-center justify-between text-xs">
           <div className="flex items-center gap-1">
-            <DollarSign className="h-3 w-3 text-muted-foreground" />
+            <PoundSterling className="h-3 w-3 text-muted-foreground" />
             <span className="font-medium">£{deal.value.toLocaleString()}</span>
           </div>
           {ownerName && (
@@ -463,7 +463,7 @@ export default function Deals() {
                   )}
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1">
-                      <DollarSign className="h-3 w-3 text-muted-foreground" />
+                      <PoundSterling className="h-3 w-3 text-muted-foreground" />
                       <span className="font-medium">£{activeDeal.value.toLocaleString()}</span>
                     </div>
                     {activeDeal.ownerId && (
@@ -513,7 +513,7 @@ export default function Deals() {
                           )}
                           <div className="flex items-center justify-between text-xs">
                             <div className="flex items-center gap-1">
-                              <DollarSign className="h-3 w-3 text-muted-foreground" />
+                              <PoundSterling className="h-3 w-3 text-muted-foreground" />
                               <span className="font-medium">£{deal.value.toLocaleString()}</span>
                             </div>
                             {deal.ownerId && (
