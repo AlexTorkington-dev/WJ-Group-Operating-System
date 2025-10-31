@@ -92,7 +92,7 @@ export const deals = pgTable("deals", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   title: varchar("title", { length: 255 }).notNull(),
   value: integer("value").notNull().default(0),
-  stage: varchar("stage", { length: 50 }).notNull().default("lead"),
+  stage: varchar("stage", { length: 50 }).notNull().default("leads"),
   division: varchar("division", { length: 100 }),
   companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
   contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),

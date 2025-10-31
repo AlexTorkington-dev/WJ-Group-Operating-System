@@ -59,12 +59,11 @@ import { WJ_DIVISIONS } from "@shared/constants";
 import { DivisionBadge } from "@/components/division-badge";
 
 const DEAL_STAGES = [
-  { value: "lead", label: "Lead" },
+  { value: "leads", label: "Leads" },
   { value: "qualified", label: "Qualified" },
-  { value: "proposal", label: "Proposal" },
-  { value: "negotiation", label: "Negotiation" },
-  { value: "won", label: "Won" },
-  { value: "lost", label: "Lost" },
+  { value: "quoted", label: "Quoted" },
+  { value: "closed_won", label: "Closed Won" },
+  { value: "closed_lost", label: "Closed Lost" },
 ];
 
 function DraggableDealCard({ 
@@ -209,7 +208,7 @@ export default function Deals() {
     defaultValues: {
       title: "",
       value: 0,
-      stage: "lead",
+      stage: "leads",
       companyId: "",
       contactId: "",
       ownerId: user?.id || "",
