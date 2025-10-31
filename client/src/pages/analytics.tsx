@@ -34,6 +34,41 @@ const MONTHS = [
   { value: "11", label: "December" },
 ];
 
+function calculateLinearRegression(data: { count: number }[]) {
+  const n = data.length;
+  
+  if (n === 0) {
+    return { slope: 0, intercept: 0 };
+  }
+  
+  if (n === 1) {
+    return { slope: 0, intercept: data[0].count };
+  }
+  
+  let sumX = 0;
+  let sumY = 0;
+  let sumXY = 0;
+  let sumX2 = 0;
+  
+  data.forEach((point, i) => {
+    sumX += i;
+    sumY += point.count;
+    sumXY += i * point.count;
+    sumX2 += i * i;
+  });
+  
+  const denominator = n * sumX2 - sumX * sumX;
+  
+  if (denominator === 0) {
+    return { slope: 0, intercept: sumY / n };
+  }
+  
+  const slope = (n * sumXY - sumX * sumY) / denominator;
+  const intercept = (sumY - slope * sumX) / n;
+  
+  return { slope, intercept };
+}
+
 export default function Analytics() {
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
@@ -111,9 +146,16 @@ export default function Analytics() {
   }
 
   const formatWeekData = (data: WeeklyDataPoint[], type: "calls" | "meetings") => {
-    return data.map(d => ({
+    const formatted = data.map(d => ({
       week: format(parseISO(d.weekStart), "MMM d, yyyy"),
       count: type === "calls" ? d.callCount : d.meetingCount,
+    }));
+    
+    const { slope, intercept } = calculateLinearRegression(formatted);
+    
+    return formatted.map((d, i) => ({
+      ...d,
+      trend: Math.max(0, slope * i + intercept),
     }));
   };
 
@@ -231,6 +273,16 @@ export default function Analytics() {
                       strokeWidth={2}
                       dot={{ fill: 'hsl(var(--primary))' }}
                     />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--primary))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
+                    />
                   </LineChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -273,6 +325,16 @@ export default function Analytics() {
                       stroke="hsl(var(--chart-2))" 
                       strokeWidth={2}
                       dot={{ fill: 'hsl(var(--chart-2))' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--chart-2))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -322,6 +384,16 @@ export default function Analytics() {
                       strokeWidth={2}
                       dot={{ fill: 'hsl(var(--primary))' }}
                     />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--primary))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
+                    />
                   </LineChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -364,6 +436,16 @@ export default function Analytics() {
                       stroke="hsl(var(--chart-2))" 
                       strokeWidth={2}
                       dot={{ fill: 'hsl(var(--chart-2))' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--chart-2))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
                     />
                   </LineChart>
                 </ResponsiveContainer>
