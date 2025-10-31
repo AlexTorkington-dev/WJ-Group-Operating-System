@@ -407,13 +407,13 @@ export default function Deals() {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          <div className="flex gap-4 overflow-x-auto pb-4">
+          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-visible">
             {DEAL_STAGES.map((stage) => {
               const stageDeals = getStageDeals(stage.value);
               const stageValue = stageDeals.reduce((sum, deal) => sum + deal.value, 0);
 
               return (
-                <Card key={stage.value} className="flex-shrink-0 w-80" data-testid={`stage-column-${stage.value}`}>
+                <Card key={stage.value} className="flex-shrink-0 w-72" data-testid={`stage-column-${stage.value}`}>
                   <CardHeader className="space-y-1">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-base">{stage.label}</CardTitle>
