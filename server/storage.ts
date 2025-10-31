@@ -82,10 +82,12 @@ export interface IStorage {
   getDashboardStats(): Promise<{
     totalContacts: number;
     totalCompanies: number;
-    totalDeals: number;
-    totalDealValue: number;
+    openDeals: number;
+    openDealValue: number;
     activitiesThisWeek: number;
     openQualityIssues: number;
+    dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
+    dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
   }>;
 }
 
@@ -380,17 +382,23 @@ export class DatabaseStorage implements IStorage {
   async getDashboardStats(): Promise<{
     totalContacts: number;
     totalCompanies: number;
-    totalDeals: number;
-    totalDealValue: number;
+    openDeals: number;
+    openDealValue: number;
     activitiesThisWeek: number;
     openQualityIssues: number;
+    dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
+    dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
   }> {
     const [contactsCount] = await db.select({ count: sql<number>`count(*)` }).from(contacts);
     const [companiesCount] = await db.select({ count: sql<number>`count(*)` }).from(companies);
-    const [dealsData] = await db.select({ 
+    
+    // Only count open deals (not closed_won or closed_lost)
+    const [openDealsData] = await db.select({ 
       count: sql<number>`count(*)`,
       totalValue: sql<number>`coalesce(sum(${deals.value}), 0)`
-    }).from(deals);
+    })
+    .from(deals)
+    .where(sql`${deals.stage} NOT IN ('closed_won', 'closed_lost')`);
 
     const weekAgo = sub(new Date(), { weeks: 1 });
     const [activitiesCount] = await db
@@ -403,13 +411,48 @@ export class DatabaseStorage implements IStorage {
       .from(qualityIssues)
       .where(eq(qualityIssues.status, "open"));
 
+    // Get open deals by division
+    const divisionStats = await db
+      .select({
+        division: deals.division,
+        count: sql<number>`count(*)`,
+        value: sql<number>`coalesce(sum(${deals.value}), 0)`,
+      })
+      .from(deals)
+      .where(sql`${deals.stage} NOT IN ('closed_won', 'closed_lost')`)
+      .groupBy(deals.division);
+
+    // Get open deals by owner with user names
+    const ownerStats = await db
+      .select({
+        ownerId: deals.ownerId,
+        ownerName: sql<string>`concat(${users.firstName}, ' ', ${users.lastName})`,
+        count: sql<number>`count(*)`,
+        value: sql<number>`coalesce(sum(${deals.value}), 0)`,
+      })
+      .from(deals)
+      .leftJoin(users, eq(deals.ownerId, users.id))
+      .where(sql`${deals.stage} NOT IN ('closed_won', 'closed_lost')`)
+      .groupBy(deals.ownerId, users.firstName, users.lastName);
+
     return {
       totalContacts: Number(contactsCount?.count || 0),
       totalCompanies: Number(companiesCount?.count || 0),
-      totalDeals: Number(dealsData?.count || 0),
-      totalDealValue: Number(dealsData?.totalValue || 0),
+      openDeals: Number(openDealsData?.count || 0),
+      openDealValue: Number(openDealsData?.totalValue || 0),
       activitiesThisWeek: Number(activitiesCount?.count || 0),
       openQualityIssues: Number(issuesCount?.count || 0),
+      dealsByDivision: divisionStats.map((stat) => ({
+        division: stat.division,
+        count: Number(stat.count || 0),
+        value: Number(stat.value || 0),
+      })),
+      dealsByOwner: ownerStats.map((stat) => ({
+        ownerId: stat.ownerId,
+        ownerName: stat.ownerName,
+        count: Number(stat.count || 0),
+        value: Number(stat.value || 0),
+      })),
     };
   }
 }

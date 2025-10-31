@@ -4,14 +4,17 @@ import { Users, Briefcase, TrendingUp, Calendar, AlertTriangle, DollarSign } fro
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Activity, Deal, QualityIssue } from "@shared/schema";
 import { format } from "date-fns";
+import { DivisionBadge } from "@/components/division-badge";
 
 interface DashboardStats {
   totalContacts: number;
   totalCompanies: number;
-  totalDeals: number;
-  totalDealValue: number;
+  openDeals: number;
+  openDealValue: number;
   activitiesThisWeek: number;
   openQualityIssues: number;
+  dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
+  dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
 }
 
 export default function Dashboard() {
@@ -45,14 +48,14 @@ export default function Dashboard() {
       testId: "stat-companies",
     },
     {
-      title: "Active Deals",
-      value: stats?.totalDeals || 0,
+      title: "Open Deals",
+      value: stats?.openDeals || 0,
       icon: TrendingUp,
       testId: "stat-deals",
     },
     {
-      title: "Total Deal Value",
-      value: `$${(stats?.totalDealValue || 0).toLocaleString()}`,
+      title: "Open Deal Value",
+      value: `£${(stats?.openDealValue || 0).toLocaleString()}`,
       icon: DollarSign,
       testId: "stat-deal-value",
     },
@@ -123,6 +126,90 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Open Deals by Division</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {statsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="h-6 w-full" />
+                  </div>
+                ))}
+              </div>
+            ) : !stats?.dealsByDivision || stats.dealsByDivision.length === 0 ? (
+              <p className="text-sm text-muted-foreground" data-testid="text-no-division-deals">
+                No open deals
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {stats.dealsByDivision
+                  .sort((a, b) => b.value - a.value)
+                  .map((divisionStat) => (
+                  <div key={divisionStat.division || 'unassigned'} className="space-y-2" data-testid={`division-${divisionStat.division}`}>
+                    <div className="flex items-center justify-between">
+                      {divisionStat.division ? (
+                        <DivisionBadge division={divisionStat.division} />
+                      ) : (
+                        <span className="text-sm text-muted-foreground">No Division</span>
+                      )}
+                      <span className="text-sm font-medium">{divisionStat.count} deals</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Total Value:</span>
+                      <span className="font-semibold">£{divisionStat.value.toLocaleString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Open Deals by Owner</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {statsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="h-6 w-full" />
+                  </div>
+                ))}
+              </div>
+            ) : !stats?.dealsByOwner || stats.dealsByOwner.length === 0 ? (
+              <p className="text-sm text-muted-foreground" data-testid="text-no-owner-deals">
+                No open deals
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {stats.dealsByOwner
+                  .sort((a, b) => b.value - a.value)
+                  .map((ownerStat) => (
+                  <div key={ownerStat.ownerId || 'unassigned'} className="space-y-2" data-testid={`owner-${ownerStat.ownerId}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">
+                        {ownerStat.ownerName || "Unassigned"}
+                      </span>
+                      <span className="text-sm text-muted-foreground">{ownerStat.count} deals</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Total Value:</span>
+                      <span className="font-semibold">£{ownerStat.value.toLocaleString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
