@@ -44,7 +44,26 @@ interface ZohoOpportunity {
   [key: string]: string;
 }
 
-// Map Zoho "WJ Business" to WJ CRM divisions
+// Map Zoho owner name to CRM user ID
+function mapOwner(ownerName: string): string | null {
+  if (!ownerName) return null;
+  
+  const name = ownerName.trim();
+  const ownerMap: Record<string, string> = {
+    "Zac Yeats": "zac-yeats-001",
+    "Adis Talic": "adis-talic-001",
+    "Nick Hopper": "nick-hopper-001",
+    "Shaun Gadsby": "shaun-gadsby-001",
+    "Alex Torkington": "46023535",
+    "Luke Stocks": "luke-stocks-001",
+    "Coby Taylor": "coby-taylor-001",
+    "Aimi Cowlam": "aimi-cowlam-001",
+  };
+  
+  return ownerMap[name] || null;
+}
+
+// Map Zoho "WJ Business" to WJ CRM divisions (excluding WJ Components)
 function mapDivision(wjBusiness: string): string | null {
   if (!wjBusiness) return null;
   
@@ -57,10 +76,10 @@ function mapDivision(wjBusiness: string): string | null {
   } else if (business.includes("timber treatment")) {
     return "WJ Timber Treatments";
   } else if (business.includes("component")) {
-    return "WJ Components";
+    // Skip WJ Components deals
+    return "SKIP";
   }
   
-  // Default to Timber Treatments if unclear
   return null;
 }
 
@@ -71,34 +90,34 @@ function mapStage(zohoStage: string, status: string): string {
   
   // Check status first for clear wins/losses
   if (stat.includes("closed") && stat.includes("won")) {
-    return "won";
+    return "closed_won";
   }
   if (stat.includes("closed") && stat.includes("lost")) {
-    return "lost";
+    return "closed_lost";
   }
   if (stat.includes("inactive")) {
-    return "lost";
+    return "closed_lost";
   }
   
   // Map stage
   if (stage.includes("quoted") || stage.includes("proposal")) {
-    return "proposal";
+    return "quoted";
   }
-  if (stage.includes("negotiat")) {
-    return "negotiation";
+  if (stage.includes("delivered")) {
+    return "closed_won";
   }
-  if (stage.includes("delivered") || stage.includes("closed won")) {
-    return "won";
+  if (stage.includes("closed won")) {
+    return "closed_won";
   }
   if (stage.includes("closed lost")) {
-    return "lost";
+    return "closed_lost";
   }
   if (stage.includes("qualified")) {
     return "qualified";
   }
   
-  // Default to lead
-  return "lead";
+  // Default to leads
+  return "leads";
 }
 
 // Parse amount
@@ -173,9 +192,9 @@ export async function importOpportunitiesBatch(filePath: string) {
     "DeckWright": 0,
     "WJ Fire Retardant Ltd": 0,
     "WJ Timber Treatments": 0,
-    "WJ Components": 0,
     "No Division": 0,
   };
+  let skippedComponentsCount = 0;
 
   console.log(`🔄 Importing in batches of ${BATCH_SIZE}...\n`);
 
@@ -185,47 +204,59 @@ export async function importOpportunitiesBatch(filePath: string) {
     const totalBatches = Math.ceil((opportunities.length - existing) / BATCH_SIZE);
 
     try {
-      const values = batch.map((opp) => {
-        const companyId = opp["Account Name"] 
-          ? companyMap.get(opp["Account Name"]) || null
-          : null;
-        
-        const contactId = opp["Contact Name"]
-          ? contactMap.get(opp["Contact Name"]) || null
-          : null;
-        
-        const division = mapDivision(opp["WJ Business"]);
-        const stage = mapStage(opp["Stage"], opp["Status"]);
-        const amount = parseAmount(opp["Amount"] || opp["Price"]);
-        
-        if (companyId) linkedCompanyCount++;
-        if (contactId) linkedContactCount++;
-        
-        // Track division stats
-        if (division) {
-          divisionStats[division as keyof typeof divisionStats]++;
-        } else {
-          divisionStats["No Division"]++;
-        }
+      const values = batch
+        .map((opp) => {
+          const division = mapDivision(opp["WJ Business"]);
+          
+          // Skip WJ Components deals
+          if (division === "SKIP") {
+            skippedComponentsCount++;
+            return null;
+          }
+          
+          const companyId = opp["Account Name"] 
+            ? companyMap.get(opp["Account Name"]) || null
+            : null;
+          
+          const contactId = opp["Contact Name"]
+            ? contactMap.get(opp["Contact Name"]) || null
+            : null;
+          
+          const ownerId = mapOwner(opp["Opportunity Owner"]);
+          const stage = mapStage(opp["Stage"], opp["Status"]);
+          const amount = parseAmount(opp["Amount"] || opp["Price"]);
+          
+          if (companyId) linkedCompanyCount++;
+          if (contactId) linkedContactCount++;
+          
+          // Track division stats (only for non-skipped deals)
+          if (division) {
+            divisionStats[division as keyof typeof divisionStats]++;
+          } else {
+            divisionStats["No Division"]++;
+          }
 
-        return {
-          title: opp["Opportunity Name"] || "Untitled Opportunity",
-          value: amount,
-          stage,
-          division,
-          companyId,
-          contactId,
-          ownerId: null, // Could map owner if needed
-          expectedCloseDate: null,
-          notes: opp["Description"] || null,
-        };
-      });
+          return {
+            title: opp["Opportunity Name"] || "Untitled Opportunity",
+            value: amount,
+            stage,
+            division,
+            companyId,
+            contactId,
+            ownerId,
+            expectedCloseDate: null,
+            notes: opp["Description"] || null,
+          };
+        })
+        .filter((deal) => deal !== null);
 
-      await db.insert(deals).values(values);
+      if (values.length > 0) {
+        await db.insert(deals).values(values);
+      }
 
-      successCount += batch.length;
+      successCount += values.length;
       console.log(
-        `✓ Batch ${batchNum}/${totalBatches}: Imported ${batch.length} deals (Total: ${successCount}/${opportunities.length})`
+        `✓ Batch ${batchNum}/${totalBatches}: Imported ${values.length} deals (Total: ${successCount}/${opportunities.length - skippedComponentsCount})`
       );
     } catch (error) {
       errorCount += batch.length;
@@ -240,8 +271,9 @@ export async function importOpportunitiesBatch(filePath: string) {
   console.log(`✅ Successfully imported: ${successCount} deals`);
   console.log(`🔗 Linked to companies: ${linkedCompanyCount} deals`);
   console.log(`🔗 Linked to contacts: ${linkedContactCount} deals`);
+  console.log(`⏭️  Skipped WJ Components: ${skippedComponentsCount} deals`);
   console.log(`❌ Failed: ${errorCount} deals`);
-  console.log(`📈 Success rate: ${((successCount / opportunities.length) * 100).toFixed(1)}%`);
+  console.log(`📈 Success rate: ${((successCount / (opportunities.length - skippedComponentsCount)) * 100).toFixed(1)}%`);
 
   console.log("\n" + "=".repeat(60));
   console.log("🏷️  DIVISION BREAKDOWN");
@@ -249,7 +281,6 @@ export async function importOpportunitiesBatch(filePath: string) {
   console.log(`🌲 DeckWright: ${divisionStats["DeckWright"]} deals`);
   console.log(`🔥 WJ Fire Retardant Ltd: ${divisionStats["WJ Fire Retardant Ltd"]} deals`);
   console.log(`🪵 WJ Timber Treatments: ${divisionStats["WJ Timber Treatments"]} deals`);
-  console.log(`🔧 WJ Components: ${divisionStats["WJ Components"]} deals`);
   console.log(`❓ No Division: ${divisionStats["No Division"]} deals`);
 
   console.log("\n" + "=".repeat(60));
