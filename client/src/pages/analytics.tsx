@@ -1,8 +1,11 @@
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { format, parseISO } from "date-fns";
-import { Phone, Calendar } from "lucide-react";
+import { format, parseISO, getYear, getMonth } from "date-fns";
+import { Phone, Calendar, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 interface WeeklyDataPoint {
   weekStart: string;
@@ -16,10 +19,63 @@ interface AnalyticsData {
   weeklyData: WeeklyDataPoint[];
 }
 
+const MONTHS = [
+  { value: "0", label: "January" },
+  { value: "1", label: "February" },
+  { value: "2", label: "March" },
+  { value: "3", label: "April" },
+  { value: "4", label: "May" },
+  { value: "5", label: "June" },
+  { value: "6", label: "July" },
+  { value: "7", label: "August" },
+  { value: "8", label: "September" },
+  { value: "9", label: "October" },
+  { value: "10", label: "November" },
+  { value: "11", label: "December" },
+];
+
 export default function Analytics() {
+  const [selectedYear, setSelectedYear] = useState<string>("all");
+  const [selectedMonth, setSelectedMonth] = useState<string>("all");
+
   const { data: analytics, isLoading, error } = useQuery<AnalyticsData>({
     queryKey: ["/api/analytics"],
   });
+
+  const availableYears = useMemo(() => {
+    if (!analytics?.weeklyData) return [];
+    const years = new Set<number>();
+    analytics.weeklyData.forEach(d => {
+      const year = getYear(parseISO(d.weekStart));
+      years.add(year);
+    });
+    return Array.from(years).sort((a, b) => b - a);
+  }, [analytics?.weeklyData]);
+
+  const filterData = useMemo(() => {
+    return (data: WeeklyDataPoint[]) => {
+      return data.filter(d => {
+        const date = parseISO(d.weekStart);
+        const year = getYear(date);
+        const month = getMonth(date);
+
+        const yearMatch = selectedYear === "all" || year === parseInt(selectedYear);
+        const monthMatch = selectedMonth === "all" || month === parseInt(selectedMonth);
+
+        return yearMatch && monthMatch;
+      });
+    };
+  }, [selectedYear, selectedMonth]);
+
+  const zacData = useMemo(() => {
+    if (!analytics?.weeklyData) return [];
+    return filterData(analytics.weeklyData.filter(d => d.userId === "zac-yeats-001"));
+  }, [analytics?.weeklyData, filterData]);
+
+  const adisData = useMemo(() => {
+    if (!analytics?.weeklyData) return [];
+    return filterData(analytics.weeklyData.filter(d => d.userId === "adis-talic-001"));
+  }, [analytics?.weeklyData, filterData]);
 
   if (isLoading) {
     return (
@@ -54,9 +110,6 @@ export default function Analytics() {
     );
   }
 
-  const zacData = analytics.weeklyData.filter(d => d.userId === "zac-yeats-001") || [];
-  const adisData = analytics.weeklyData.filter(d => d.userId === "adis-talic-001") || [];
-
   const formatWeekData = (data: WeeklyDataPoint[], type: "calls" | "meetings") => {
     return data.map(d => ({
       week: format(parseISO(d.weekStart), "MMM d, yyyy"),
@@ -74,11 +127,66 @@ export default function Analytics() {
   const totalAdisCalls = adisData.reduce((sum, d) => sum + d.callCount, 0);
   const totalAdisMeetings = adisData.reduce((sum, d) => sum + d.meetingCount, 0);
 
+  const hasActiveFilters = selectedYear !== "all" || selectedMonth !== "all";
+
+  const clearFilters = () => {
+    setSelectedYear("all");
+    setSelectedMonth("all");
+  };
+
   return (
     <div className="p-8" data-testid="page-analytics">
       <div className="mb-6">
         <h1 className="text-3xl font-bold" data-testid="heading-analytics">Analytics</h1>
         <p className="text-muted-foreground mt-1">Weekly activity trends for calls and meetings</p>
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">Year:</label>
+          <Select value={selectedYear} onValueChange={setSelectedYear}>
+            <SelectTrigger className="w-[140px]" data-testid="select-year">
+              <SelectValue placeholder="All years" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All years</SelectItem>
+              {availableYears.map(year => (
+                <SelectItem key={year} value={year.toString()}>
+                  {year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">Month:</label>
+          <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+            <SelectTrigger className="w-[140px]" data-testid="select-month">
+              <SelectValue placeholder="All months" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All months</SelectItem>
+              {MONTHS.map(month => (
+                <SelectItem key={month.value} value={month.value}>
+                  {month.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {hasActiveFilters && (
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={clearFilters}
+            data-testid="button-clear-filters"
+          >
+            <X className="h-4 w-4 mr-1" />
+            Clear Filters
+          </Button>
+        )}
       </div>
 
       <div className="space-y-6">
