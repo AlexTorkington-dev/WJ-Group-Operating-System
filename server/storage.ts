@@ -99,6 +99,13 @@ export interface IStorage {
       callCount: number;
       meetingCount: number;
     }>;
+    weeklyOpportunities: Array<{
+      weekStart: string;
+      openedCount: number;
+      quotedCount: number;
+      closedWonCount: number;
+      closedLostCount: number;
+    }>;
   }>;
 }
 
@@ -475,6 +482,13 @@ export class DatabaseStorage implements IStorage {
       callCount: number;
       meetingCount: number;
     }>;
+    weeklyOpportunities: Array<{
+      weekStart: string;
+      openedCount: number;
+      quotedCount: number;
+      closedWonCount: number;
+      closedLostCount: number;
+    }>;
   }> {
     const weeklyData = await db
       .select({
@@ -494,6 +508,64 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(sql`date_trunc('week', ${activities.activityDate})`);
 
+    const openedDeals = await db
+      .select({
+        weekStart: sql<string>`to_char(date_trunc('week', ${deals.createdAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        count: sql<number>`count(*)`,
+      })
+      .from(deals)
+      .groupBy(sql`date_trunc('week', ${deals.createdAt})`)
+      .orderBy(sql`date_trunc('week', ${deals.createdAt})`);
+
+    const quotedDeals = await db
+      .select({
+        weekStart: sql<string>`to_char(date_trunc('week', ${deals.updatedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        count: sql<number>`count(*)`,
+      })
+      .from(deals)
+      .where(eq(deals.stage, 'quoted'))
+      .groupBy(sql`date_trunc('week', ${deals.updatedAt})`)
+      .orderBy(sql`date_trunc('week', ${deals.updatedAt})`);
+
+    const closedWonDeals = await db
+      .select({
+        weekStart: sql<string>`to_char(date_trunc('week', ${deals.updatedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        count: sql<number>`count(*)`,
+      })
+      .from(deals)
+      .where(eq(deals.stage, 'closed_won'))
+      .groupBy(sql`date_trunc('week', ${deals.updatedAt})`)
+      .orderBy(sql`date_trunc('week', ${deals.updatedAt})`);
+
+    const closedLostDeals = await db
+      .select({
+        weekStart: sql<string>`to_char(date_trunc('week', ${deals.updatedAt}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        count: sql<number>`count(*)`,
+      })
+      .from(deals)
+      .where(eq(deals.stage, 'closed_lost'))
+      .groupBy(sql`date_trunc('week', ${deals.updatedAt})`)
+      .orderBy(sql`date_trunc('week', ${deals.updatedAt})`);
+
+    const allWeeks = new Set<string>();
+    openedDeals.forEach(d => allWeeks.add(d.weekStart));
+    quotedDeals.forEach(d => allWeeks.add(d.weekStart));
+    closedWonDeals.forEach(d => allWeeks.add(d.weekStart));
+    closedLostDeals.forEach(d => allWeeks.add(d.weekStart));
+
+    const openedMap = new Map(openedDeals.map(d => [d.weekStart, Number(d.count || 0)]));
+    const quotedMap = new Map(quotedDeals.map(d => [d.weekStart, Number(d.count || 0)]));
+    const closedWonMap = new Map(closedWonDeals.map(d => [d.weekStart, Number(d.count || 0)]));
+    const closedLostMap = new Map(closedLostDeals.map(d => [d.weekStart, Number(d.count || 0)]));
+
+    const weeklyOpportunitiesData = Array.from(allWeeks).sort().map(week => ({
+      weekStart: week,
+      openedCount: openedMap.get(week) || 0,
+      quotedCount: quotedMap.get(week) || 0,
+      closedWonCount: closedWonMap.get(week) || 0,
+      closedLostCount: closedLostMap.get(week) || 0,
+    }));
+
     return {
       weeklyData: weeklyData.map((row) => ({
         weekStart: row.weekStart,
@@ -501,6 +573,13 @@ export class DatabaseStorage implements IStorage {
         userName: row.userName || 'Unknown',
         callCount: Number(row.callCount || 0),
         meetingCount: Number(row.meetingCount || 0),
+      })),
+      weeklyOpportunities: weeklyOpportunitiesData.map((row) => ({
+        weekStart: row.weekStart,
+        openedCount: Number(row.openedCount || 0),
+        quotedCount: Number(row.quotedCount || 0),
+        closedWonCount: Number(row.closedWonCount || 0),
+        closedLostCount: Number(row.closedLostCount || 0),
       })),
     };
   }

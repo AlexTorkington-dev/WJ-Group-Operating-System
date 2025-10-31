@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { format, parseISO, getYear, getMonth } from "date-fns";
-import { Phone, Calendar, X } from "lucide-react";
+import { Phone, Calendar, X, TrendingUp, TrendingDown, CheckCircle, XCircle } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 
@@ -15,8 +15,17 @@ interface WeeklyDataPoint {
   meetingCount: number;
 }
 
+interface WeeklyOpportunityDataPoint {
+  weekStart: string;
+  openedCount: number;
+  quotedCount: number;
+  closedWonCount: number;
+  closedLostCount: number;
+}
+
 interface AnalyticsData {
   weeklyData: WeeklyDataPoint[];
+  weeklyOpportunities: WeeklyOpportunityDataPoint[];
 }
 
 const MONTHS = [
@@ -112,6 +121,26 @@ export default function Analytics() {
     return filterData(analytics.weeklyData.filter(d => d.userId === "adis-talic-001"));
   }, [analytics?.weeklyData, filterData]);
 
+  const filterOpportunityData = useMemo(() => {
+    return (data: WeeklyOpportunityDataPoint[]) => {
+      return data.filter(d => {
+        const date = parseISO(d.weekStart);
+        const year = getYear(date);
+        const month = getMonth(date);
+
+        const yearMatch = selectedYear === "all" || year === parseInt(selectedYear);
+        const monthMatch = selectedMonth === "all" || month === parseInt(selectedMonth);
+
+        return yearMatch && monthMatch;
+      });
+    };
+  }, [selectedYear, selectedMonth]);
+
+  const opportunitiesData = useMemo(() => {
+    if (!analytics?.weeklyOpportunities) return [];
+    return filterOpportunityData(analytics.weeklyOpportunities);
+  }, [analytics?.weeklyOpportunities, filterOpportunityData]);
+
   if (isLoading) {
     return (
       <div className="p-8" data-testid="loading-analytics">
@@ -159,15 +188,42 @@ export default function Analytics() {
     }));
   };
 
+  const formatOpportunityData = (data: WeeklyOpportunityDataPoint[], type: "opened" | "quoted" | "closedWon" | "closedLost") => {
+    const formatted = data.map(d => ({
+      week: format(parseISO(d.weekStart), "MMM d, yyyy"),
+      count: type === "opened" ? d.openedCount : 
+             type === "quoted" ? d.quotedCount :
+             type === "closedWon" ? d.closedWonCount :
+             d.closedLostCount,
+    }));
+    
+    const { slope, intercept } = calculateLinearRegression(formatted);
+    
+    return formatted.map((d, i) => ({
+      ...d,
+      trend: Math.max(0, slope * i + intercept),
+    }));
+  };
+
   const zacCallsData = formatWeekData(zacData, "calls");
   const zacMeetingsData = formatWeekData(zacData, "meetings");
   const adisCallsData = formatWeekData(adisData, "calls");
   const adisMeetingsData = formatWeekData(adisData, "meetings");
 
+  const opportunitiesOpenedData = formatOpportunityData(opportunitiesData, "opened");
+  const opportunitiesQuotedData = formatOpportunityData(opportunitiesData, "quoted");
+  const opportunitiesClosedWonData = formatOpportunityData(opportunitiesData, "closedWon");
+  const opportunitiesClosedLostData = formatOpportunityData(opportunitiesData, "closedLost");
+
   const totalZacCalls = zacData.reduce((sum, d) => sum + d.callCount, 0);
   const totalZacMeetings = zacData.reduce((sum, d) => sum + d.meetingCount, 0);
   const totalAdisCalls = adisData.reduce((sum, d) => sum + d.callCount, 0);
   const totalAdisMeetings = adisData.reduce((sum, d) => sum + d.meetingCount, 0);
+
+  const totalOpened = opportunitiesData.reduce((sum, d) => sum + d.openedCount, 0);
+  const totalQuoted = opportunitiesData.reduce((sum, d) => sum + d.quotedCount, 0);
+  const totalClosedWon = opportunitiesData.reduce((sum, d) => sum + d.closedWonCount, 0);
+  const totalClosedLost = opportunitiesData.reduce((sum, d) => sum + d.closedLostCount, 0);
 
   const hasActiveFilters = selectedYear !== "all" || selectedMonth !== "all";
 
@@ -442,6 +498,223 @@ export default function Analytics() {
                       dataKey="trend" 
                       name="Trend"
                       stroke="hsl(var(--chart-2))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        <div>
+          <h2 className="text-2xl font-semibold mb-4" data-testid="heading-opportunities">Opportunities</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card data-testid="card-opportunities-opened">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5" />
+                  Opened
+                </CardTitle>
+                <CardDescription>
+                  Total: {totalOpened.toLocaleString()} opportunities
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={opportunitiesOpenedData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="week" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      className="text-xs"
+                    />
+                    <YAxis className="text-xs" />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '6px'
+                      }}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="count" 
+                      name="Opened"
+                      stroke="hsl(var(--chart-3))" 
+                      strokeWidth={2}
+                      dot={{ fill: 'hsl(var(--chart-3))' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--chart-3))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-opportunities-quoted">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingDown className="h-5 w-5" />
+                  Quoted
+                </CardTitle>
+                <CardDescription>
+                  Total: {totalQuoted.toLocaleString()} opportunities
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={opportunitiesQuotedData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="week" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      className="text-xs"
+                    />
+                    <YAxis className="text-xs" />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '6px'
+                      }}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="count" 
+                      name="Quoted"
+                      stroke="hsl(var(--chart-4))" 
+                      strokeWidth={2}
+                      dot={{ fill: 'hsl(var(--chart-4))' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--chart-4))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-opportunities-closed-won">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5" />
+                  Closed Won
+                </CardTitle>
+                <CardDescription>
+                  Total: {totalClosedWon.toLocaleString()} opportunities
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={opportunitiesClosedWonData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="week" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      className="text-xs"
+                    />
+                    <YAxis className="text-xs" />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '6px'
+                      }}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="count" 
+                      name="Closed Won"
+                      stroke="hsl(var(--chart-5))" 
+                      strokeWidth={2}
+                      dot={{ fill: 'hsl(var(--chart-5))' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--chart-5))" 
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={false}
+                      opacity={0.5}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-opportunities-closed-lost">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <XCircle className="h-5 w-5" />
+                  Closed Lost
+                </CardTitle>
+                <CardDescription>
+                  Total: {totalClosedLost.toLocaleString()} opportunities
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={opportunitiesClosedLostData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="week" 
+                      angle={-45}
+                      textAnchor="end"
+                      height={80}
+                      className="text-xs"
+                    />
+                    <YAxis className="text-xs" />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: '6px'
+                      }}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="count" 
+                      name="Closed Lost"
+                      stroke="hsl(var(--destructive))" 
+                      strokeWidth={2}
+                      dot={{ fill: 'hsl(var(--destructive))' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="trend" 
+                      name="Trend"
+                      stroke="hsl(var(--destructive))" 
                       strokeWidth={2}
                       strokeDasharray="5 5"
                       dot={false}
