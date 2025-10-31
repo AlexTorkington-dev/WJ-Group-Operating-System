@@ -89,6 +89,17 @@ export interface IStorage {
     dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
     dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
   }>;
+
+  // Analytics
+  getAnalytics(): Promise<{
+    weeklyData: Array<{
+      weekStart: string;
+      userId: string;
+      userName: string;
+      callCount: number;
+      meetingCount: number;
+    }>;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -452,6 +463,44 @@ export class DatabaseStorage implements IStorage {
         ownerName: stat.ownerName,
         count: Number(stat.count || 0),
         value: Number(stat.value || 0),
+      })),
+    };
+  }
+
+  async getAnalytics(): Promise<{
+    weeklyData: Array<{
+      weekStart: string;
+      userId: string;
+      userName: string;
+      callCount: number;
+      meetingCount: number;
+    }>;
+  }> {
+    const weeklyData = await db
+      .select({
+        weekStart: sql<string>`to_char(date_trunc('week', ${activities.activityDate}), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+        userId: activities.userId,
+        userName: sql<string>`concat(${users.firstName}, ' ', ${users.lastName})`,
+        callCount: sql<number>`count(*) filter (where ${activities.type} = 'call')`,
+        meetingCount: sql<number>`count(*) filter (where ${activities.type} = 'meeting')`,
+      })
+      .from(activities)
+      .leftJoin(users, eq(activities.userId, users.id))
+      .groupBy(
+        sql`date_trunc('week', ${activities.activityDate})`,
+        activities.userId,
+        users.firstName,
+        users.lastName
+      )
+      .orderBy(sql`date_trunc('week', ${activities.activityDate})`);
+
+    return {
+      weeklyData: weeklyData.map((row) => ({
+        weekStart: row.weekStart,
+        userId: row.userId || '',
+        userName: row.userName || 'Unknown',
+        callCount: Number(row.callCount || 0),
+        meetingCount: Number(row.meetingCount || 0),
       })),
     };
   }

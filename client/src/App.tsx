@@ -14,6 +14,7 @@ import Deals from "@/pages/deals";
 import Activities from "@/pages/activities";
 import SalesFunnel from "@/pages/sales-funnel";
 import Quality from "@/pages/quality";
+import Analytics from "@/pages/analytics";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -47,6 +48,7 @@ function Router() {
               <Route path="/activities" component={Activities} />
               <Route path="/sales-funnel" component={SalesFunnel} />
               <Route path="/quality" component={Quality} />
+              <Route path="/analytics" component={Analytics} />
               <Route component={NotFound} />
             </Switch>
           </main>
