@@ -76,7 +76,8 @@ The backend uses a traditional server-rendered approach with session-based auth 
 5. **Activities** - Interaction logs (type, date, duration, description, related entities)
 6. **Orders** - Sales funnel tracking (stage, value, dates, relationships to deals/companies)
 7. **Quality Issues** - Problem tracking (title, severity, status, description, relationships)
-8. **Sessions** - Session storage for authentication
+8. **Sales Funnel Entries** - Division-specific (DeckWright/FR Treatment) sales tracking with monthly grouping, inline editing, and deal-linking capabilities. Entries can be linked to existing deals which automatically move to Closed Won status.
+9. **Sessions** - Session storage for authentication
 
 **Relationships:**
 - Foreign keys establish relationships between entities (e.g., contacts → companies, deals → contacts/companies)
