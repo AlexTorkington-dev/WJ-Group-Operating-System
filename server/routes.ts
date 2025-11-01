@@ -9,6 +9,7 @@ import {
   insertActivitySchema,
   insertOrderSchema,
   insertQualityIssueSchema,
+  insertSalesFunnelEntrySchema,
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -455,6 +456,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: error.message });
       }
       res.status(500).json({ message: "Failed to delete quality issue" });
+    }
+  });
+
+  // Sales Funnel Entry routes
+  app.get('/api/sales-funnel-entries', isAuthenticated, async (req, res) => {
+    try {
+      const entries = await storage.getAllSalesFunnelEntries();
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching sales funnel entries:", error);
+      res.status(500).json({ message: "Failed to fetch sales funnel entries" });
+    }
+  });
+
+  app.get('/api/sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
+    try {
+      const entry = await storage.getSalesFunnelEntry(req.params.id);
+      if (!entry) {
+        return res.status(404).json({ message: "Sales funnel entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      console.error("Error fetching sales funnel entry:", error);
+      res.status(500).json({ message: "Failed to fetch sales funnel entry" });
+    }
+  });
+
+  app.post('/api/sales-funnel-entries', isAuthenticated, async (req: any, res) => {
+    try {
+      const validated = insertSalesFunnelEntrySchema.parse(req.body);
+      const userId = req.user.claims.sub;
+      const entry = await storage.createSalesFunnelEntry({
+        ...validated,
+        createdById: userId,
+      });
+      res.json(entry);
+    } catch (error: any) {
+      console.error("Error creating sales funnel entry:", error);
+      res.status(400).json({ message: error.message || "Failed to create sales funnel entry" });
+    }
+  });
+
+  app.put('/api/sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertSalesFunnelEntrySchema.partial().parse(req.body);
+      const entry = await storage.updateSalesFunnelEntry(req.params.id, validated);
+      res.json(entry);
+    } catch (error: any) {
+      console.error("Error updating sales funnel entry:", error);
+      if (error.message === "Sales funnel entry not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update sales funnel entry" });
+    }
+  });
+
+  app.delete('/api/sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteSalesFunnelEntry(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting sales funnel entry:", error);
+      if (error.message === "Sales funnel entry not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete sales funnel entry" });
+    }
+  });
+
+  app.post('/api/sales-funnel-entries/:id/link-to-deal', isAuthenticated, async (req, res) => {
+    try {
+      console.log("=== Link to Deal Route Called ===");
+      console.log("Entry ID:", req.params.id);
+      console.log("Request body:", req.body);
+      const { dealId } = req.body;
+      if (!dealId) {
+        console.log("ERROR: dealId is missing");
+        return res.status(400).json({ message: "dealId is required" });
+      }
+      console.log("Calling storage.linkSalesFunnelEntryToDeal...");
+      const result = await storage.linkSalesFunnelEntryToDeal(req.params.id, dealId);
+      console.log("Link successful! Result:", result);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error linking sales funnel entry to deal:", error);
+      res.status(400).json({ message: error.message || "Failed to link sales funnel entry to deal" });
     }
   });
 

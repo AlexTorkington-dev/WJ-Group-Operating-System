@@ -7,6 +7,7 @@ import {
   activities,
   orders,
   qualityIssues,
+  salesFunnelEntries,
   type User,
   type UpsertUser,
   type Company,
@@ -22,6 +23,8 @@ import {
   type InsertOrder,
   type QualityIssue,
   type InsertQualityIssue,
+  type SalesFunnelEntry,
+  type InsertSalesFunnelEntry,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
@@ -80,6 +83,14 @@ export interface IStorage {
   deleteQualityIssue(id: string): Promise<void>;
   getRecentQualityIssues(limit?: number): Promise<QualityIssue[]>;
   getOpenQualityIssuesCount(): Promise<number>;
+
+  // Sales Funnel Entry operations
+  getAllSalesFunnelEntries(): Promise<Array<SalesFunnelEntry & { deal?: Deal | null }>>;
+  getSalesFunnelEntry(id: string): Promise<SalesFunnelEntry | undefined>;
+  createSalesFunnelEntry(entry: InsertSalesFunnelEntry): Promise<SalesFunnelEntry>;
+  updateSalesFunnelEntry(id: string, entry: Partial<InsertSalesFunnelEntry>): Promise<SalesFunnelEntry>;
+  deleteSalesFunnelEntry(id: string): Promise<void>;
+  linkSalesFunnelEntryToDeal(entryId: string, dealId: string): Promise<{ entry: SalesFunnelEntry; deal: Deal }>;
 
   // Dashboard stats
   getDashboardStats(): Promise<{
@@ -434,6 +445,78 @@ export class DatabaseStorage implements IStorage {
       .from(qualityIssues)
       .where(eq(qualityIssues.status, "open"));
     return Number(result[0]?.count || 0);
+  }
+
+  // Sales Funnel Entry operations
+  async getAllSalesFunnelEntries(): Promise<Array<SalesFunnelEntry & { deal?: Deal | null }>> {
+    return await db.query.salesFunnelEntries.findMany({
+      with: {
+        deal: true,
+      },
+      orderBy: (entries, { asc }) => [asc(entries.monthYear), asc(entries.division)],
+    });
+  }
+
+  async getSalesFunnelEntry(id: string): Promise<SalesFunnelEntry | undefined> {
+    const [entry] = await db.select().from(salesFunnelEntries).where(eq(salesFunnelEntries.id, id));
+    return entry;
+  }
+
+  async createSalesFunnelEntry(entryData: InsertSalesFunnelEntry): Promise<SalesFunnelEntry> {
+    const [entry] = await db.insert(salesFunnelEntries).values(entryData).returning();
+    return entry;
+  }
+
+  async updateSalesFunnelEntry(id: string, entryData: Partial<InsertSalesFunnelEntry>): Promise<SalesFunnelEntry> {
+    const [entry] = await db
+      .update(salesFunnelEntries)
+      .set({ ...entryData, updatedAt: new Date() })
+      .where(eq(salesFunnelEntries.id, id))
+      .returning();
+    if (!entry) {
+      throw new Error("Sales funnel entry not found");
+    }
+    return entry;
+  }
+
+  async deleteSalesFunnelEntry(id: string): Promise<void> {
+    const result = await db.delete(salesFunnelEntries).where(eq(salesFunnelEntries.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Sales funnel entry not found");
+    }
+  }
+
+  async linkSalesFunnelEntryToDeal(entryId: string, dealId: string): Promise<{ entry: SalesFunnelEntry; deal: Deal }> {
+    // Update the funnel entry to link to the deal
+    const [entry] = await db
+      .update(salesFunnelEntries)
+      .set({ dealId, updatedAt: new Date() })
+      .where(eq(salesFunnelEntries.id, entryId))
+      .returning();
+    
+    if (!entry) {
+      throw new Error("Sales funnel entry not found");
+    }
+
+    // Update the deal to closed_won
+    const [deal] = await db
+      .update(deals)
+      .set({ stage: "closed_won", updatedAt: new Date() })
+      .where(eq(deals.id, dealId))
+      .returning();
+    
+    if (!deal) {
+      throw new Error("Deal not found");
+    }
+
+    // Add stage history for the deal
+    await db.insert(dealStageHistory).values({
+      dealId: deal.id,
+      stage: "closed_won",
+      changedById: entry.createdById,
+    });
+
+    return { entry, deal };
   }
 
   // Dashboard stats

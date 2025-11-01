@@ -207,6 +207,64 @@ export const insertQualityIssueSchema = createInsertSchema(qualityIssues).omit({
 export type InsertQualityIssue = z.infer<typeof insertQualityIssueSchema>;
 export type QualityIssue = typeof qualityIssues.$inferSelect;
 
+// Sales Funnel Entries table
+export const salesFunnelEntries = pgTable("sales_funnel_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  division: varchar("division", { length: 50 }).notNull(), // 'DeckWright' or 'FR Treatment'
+  customer: varchar("customer", { length: 255 }).notNull(),
+  product: varchar("product", { length: 255 }),
+  quantity: integer("quantity"),
+  stage: varchar("stage", { length: 100 }).notNull(),
+  value: integer("value").notNull().default(0),
+  marginPercent: integer("margin_percent"),
+  marginValue: integer("margin_value"),
+  dueOnSite: timestamp("due_on_site"),
+  notes: text("notes"),
+  monthYear: varchar("month_year", { length: 7 }).notNull(), // Format: 'YYYY-MM'
+  
+  // FR Treatment specific fields
+  uptake: integer("uptake"),
+  pricePerCube: integer("price_per_cube"),
+  wjNumber: varchar("wj_number", { length: 100 }),
+  customerRef: varchar("customer_ref", { length: 100 }),
+  kiln: varchar("kiln", { length: 100 }),
+  
+  // DeckWright specific fields
+  pricePerLinearMeter: integer("price_per_linear_meter"),
+  greenTreatmentTHL: varchar("green_treatment_thl", { length: 50 }),
+  treatmentPricePerM3: integer("treatment_price_per_m3"),
+  jobNumber: varchar("job_number", { length: 100 }),
+  customerOrderNumber: varchar("customer_order_number", { length: 100 }),
+  
+  // Link to deals table (optional)
+  dealId: varchar("deal_id").references(() => deals.id, { onDelete: 'set null' }),
+  
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSalesFunnelEntrySchema = createInsertSchema(salesFunnelEntries).omit({
+  id: true,
+  createdById: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSalesFunnelEntry = z.infer<typeof insertSalesFunnelEntrySchema>;
+export type SalesFunnelEntry = typeof salesFunnelEntries.$inferSelect;
+
+export const salesFunnelEntriesRelations = relations(salesFunnelEntries, ({ one }) => ({
+  deal: one(deals, {
+    fields: [salesFunnelEntries.dealId],
+    references: [deals.id],
+  }),
+  createdBy: one(users, {
+    fields: [salesFunnelEntries.createdById],
+    references: [users.id],
+  }),
+}));
+
 // Relations
 export const companiesRelations = relations(companies, ({ many, one }) => ({
   contacts: many(contacts),
