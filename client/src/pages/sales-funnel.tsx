@@ -719,7 +719,7 @@ export default function SalesFunnel() {
                       <FormItem>
                         <FormLabel>Quantity</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="0" {...field} value={field.value || ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} data-testid="input-quantity" />
+                          <Input type="number" placeholder="0" autoComplete="off" {...field} value={field.value || ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} data-testid="input-quantity" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -737,6 +737,7 @@ export default function SalesFunnel() {
                             type="number" 
                             step="0.01" 
                             placeholder="0.00" 
+                            autoComplete="off"
                             value={field.value ? field.value / 100 : ""} 
                             onChange={(e) => field.onChange(e.target.value ? Math.round(parseFloat(e.target.value) * 100) : null)} 
                             data-testid="input-price-per-lm" 
@@ -779,6 +780,7 @@ export default function SalesFunnel() {
                             type="number" 
                             step="0.01" 
                             placeholder="0.00" 
+                            autoComplete="off"
                             value={field.value ?? ""} 
                             onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)} 
                             data-testid="input-margin-percent" 
