@@ -212,12 +212,13 @@ export const salesFunnelEntries = pgTable("sales_funnel_entries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   division: varchar("division", { length: 50 }).notNull(), // 'DeckWright' or 'FR Treatment'
   customer: varchar("customer", { length: 255 }).notNull(),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
   product: varchar("product", { length: 255 }),
   quantity: integer("quantity"),
   stage: varchar("stage", { length: 100 }).notNull(),
   value: integer("value").notNull().default(0),
   marginPercent: integer("margin_percent"),
-  marginValue: integer("margin_value"),
+  marginPounds: integer("margin_pounds"),
   dueOnSite: timestamp("due_on_site"),
   notes: text("notes"),
   monthYear: varchar("month_year", { length: 7 }).notNull(), // Format: 'YYYY-MM'
@@ -231,7 +232,7 @@ export const salesFunnelEntries = pgTable("sales_funnel_entries", {
   
   // DeckWright specific fields
   pricePerLinearMeter: integer("price_per_linear_meter"),
-  greenTreatmentTHL: varchar("green_treatment_thl", { length: 50 }),
+  treated: varchar("treated", { length: 50 }),
   treatmentPricePerM3: integer("treatment_price_per_m3"),
   jobNumber: varchar("job_number", { length: 100 }),
   customerOrderNumber: varchar("customer_order_number", { length: 100 }),
@@ -255,6 +256,10 @@ export type InsertSalesFunnelEntry = z.infer<typeof insertSalesFunnelEntrySchema
 export type SalesFunnelEntry = typeof salesFunnelEntries.$inferSelect;
 
 export const salesFunnelEntriesRelations = relations(salesFunnelEntries, ({ one }) => ({
+  company: one(companies, {
+    fields: [salesFunnelEntries.companyId],
+    references: [companies.id],
+  }),
   deal: one(deals, {
     fields: [salesFunnelEntries.dealId],
     references: [deals.id],
