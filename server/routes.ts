@@ -500,8 +500,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put('/api/sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
     try {
+      console.log("=== PUT /api/sales-funnel-entries/:id ===");
+      console.log("Request body:", req.body);
       const validated = insertSalesFunnelEntrySchema.partial().parse(req.body);
+      console.log("Validated data:", validated);
+      
+      // Auto-calculate marginPounds if value or marginPercent is being updated
+      if ('value' in validated || 'marginPercent' in validated) {
+        console.log("Recalculating marginPounds...");
+        // Fetch current entry to get missing values
+        const current = await storage.getSalesFunnelEntry(req.params.id);
+        if (!current) {
+          return res.status(404).json({ message: "Sales funnel entry not found" });
+        }
+        console.log("Current entry - value:", current.value, "marginPercent:", current.marginPercent, "marginPounds:", current.marginPounds);
+        
+        const value = validated.value !== undefined ? validated.value : current.value;
+        const marginPercent = validated.marginPercent !== undefined ? validated.marginPercent : current.marginPercent;
+        console.log("Calculation inputs - value:", value, "marginPercent:", marginPercent);
+        
+        // Recalculate marginPounds
+        validated.marginPounds = Math.round(value * (marginPercent || 0) / 100);
+        console.log("Recalculated marginPounds:", validated.marginPounds);
+      }
+      
       const entry = await storage.updateSalesFunnelEntry(req.params.id, validated);
+      console.log("Updated entry returned:", entry);
       res.json(entry);
     } catch (error: any) {
       console.error("Error updating sales funnel entry:", error);

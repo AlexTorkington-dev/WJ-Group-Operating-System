@@ -287,7 +287,7 @@ export default function SalesFunnel() {
 
   const formatPercent = (value: number | null) => {
     if (value === null) return "";
-    return `${(value / 100).toFixed(2)}%`;
+    return `${value.toFixed(2)}%`;
   };
 
   const renderDeckwrightTable = (entries: SalesFunnelEntry[], monthLabel: string, monthYear: string) => {
@@ -343,8 +343,16 @@ export default function SalesFunnel() {
                         <TableCell><Input className="w-20" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} data-testid={`input-edit-quantity-${entry.id}`} /></TableCell>
                         <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.pricePerLinearMeter || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerLinearMeter: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-price-${entry.id}`} /></TableCell>
                         <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} data-testid={`input-edit-stage-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, value: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-value-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.marginPercent || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPercent: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-margin-percent-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
+                          const newValue = Math.round(parseFloat(e.target.value) * 100);
+                          const marginPounds = Math.round(newValue * (editFormData.marginPercent || 0) / 100);
+                          setEditFormData({ ...editFormData, value: newValue, marginPounds });
+                        }} data-testid={`input-edit-value-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-20" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
+                          const newMarginPercent = parseFloat(e.target.value) || 0;
+                          const marginPounds = Math.round((editFormData.value || 0) * newMarginPercent / 100);
+                          setEditFormData({ ...editFormData, marginPercent: newMarginPercent, marginPounds });
+                        }} data-testid={`input-edit-margin-percent-${entry.id}`} /></TableCell>
                         <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-margin-pounds-${entry.id}`} /></TableCell>
                         <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} data-testid={`input-edit-due-${entry.id}`} /></TableCell>
                         <TableCell><Input className="w-20" value={editFormData.treated || ""} onChange={(e) => setEditFormData({ ...editFormData, treated: e.target.value })} data-testid={`input-edit-treated-${entry.id}`} /></TableCell>
@@ -453,8 +461,16 @@ export default function SalesFunnel() {
                         <TableCell><Input className="w-20" type="number" value={editFormData.uptake || ""} onChange={(e) => setEditFormData({ ...editFormData, uptake: parseInt(e.target.value) || 0 })} /></TableCell>
                         <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.pricePerCube || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerCube: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
                         <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, value: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.marginPercent || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPercent: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
+                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
+                          const newValue = Math.round(parseFloat(e.target.value) * 100);
+                          const marginPounds = Math.round(newValue * (editFormData.marginPercent || 0) / 100);
+                          setEditFormData({ ...editFormData, value: newValue, marginPounds });
+                        }} /></TableCell>
+                        <TableCell><Input className="w-20" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
+                          const newMarginPercent = parseFloat(e.target.value) || 0;
+                          const marginPounds = Math.round((editFormData.value || 0) * newMarginPercent / 100);
+                          setEditFormData({ ...editFormData, marginPercent: newMarginPercent, marginPounds });
+                        }} /></TableCell>
                         <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
                         <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
                         <TableCell><Input className="w-20" value={editFormData.wjNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, wjNumber: e.target.value })} /></TableCell>
@@ -763,8 +779,8 @@ export default function SalesFunnel() {
                             type="number" 
                             step="0.01" 
                             placeholder="0.00" 
-                            value={field.value ? (field.value / 100).toFixed(2) : ""} 
-                            onChange={(e) => field.onChange(e.target.value ? Math.round(parseFloat(e.target.value) * 100) : null)} 
+                            value={field.value ?? ""} 
+                            onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)} 
                             data-testid="input-margin-percent" 
                           />
                         </FormControl>
