@@ -270,6 +270,57 @@ export const salesFunnelEntriesRelations = relations(salesFunnelEntries, ({ one 
   }),
 }));
 
+// Fire Sales Funnel Entries table
+export const fireSalesFunnelEntries = pgTable("fire_sales_funnel_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customer: varchar("customer", { length: 255 }).notNull(),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  species: varchar("species", { length: 100 }).notNull(),
+  quantity: integer("quantity").notNull().default(0),
+  uptake: integer("uptake"),
+  pricePerCube: integer("price_per_cube").notNull().default(0),
+  stage: varchar("stage", { length: 100 }).notNull(),
+  value: integer("value").notNull().default(0),
+  marginPercent: integer("margin_percent"),
+  marginPounds: integer("margin_pounds"),
+  dueOnSite: timestamp("due_on_site"),
+  wjNumber: varchar("wj_number", { length: 100 }),
+  customerRef: varchar("customer_ref", { length: 100 }),
+  notes: text("notes"),
+  monthYear: varchar("month_year", { length: 7 }).notNull(),
+  
+  dealId: varchar("deal_id").references(() => deals.id, { onDelete: 'set null' }),
+  
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertFireSalesFunnelEntrySchema = createInsertSchema(fireSalesFunnelEntries).omit({
+  id: true,
+  createdById: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertFireSalesFunnelEntry = z.infer<typeof insertFireSalesFunnelEntrySchema>;
+export type FireSalesFunnelEntry = typeof fireSalesFunnelEntries.$inferSelect;
+
+export const fireSalesFunnelEntriesRelations = relations(fireSalesFunnelEntries, ({ one }) => ({
+  company: one(companies, {
+    fields: [fireSalesFunnelEntries.companyId],
+    references: [companies.id],
+  }),
+  deal: one(deals, {
+    fields: [fireSalesFunnelEntries.dealId],
+    references: [deals.id],
+  }),
+  createdBy: one(users, {
+    fields: [fireSalesFunnelEntries.createdById],
+    references: [users.id],
+  }),
+}));
+
 // Relations
 export const companiesRelations = relations(companies, ({ many, one }) => ({
   contacts: many(contacts),
