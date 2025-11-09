@@ -1,27 +1,41 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Link as LinkIcon, Save, X, Edit } from "lucide-react";
+import { Plus, Trash2, Link as LinkIcon, Save, X, Edit, Check, ChevronsUpDown } from "lucide-react";
 import { format, addMonths, startOfMonth } from "date-fns";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+
+interface Company {
+  id: string;
+  name: string;
+}
 
 interface SalesFunnelEntry {
   id: string;
   division: string;
   customer: string;
+  companyId: string | null;
   product: string | null;
   quantity: number | null;
   stage: string;
   value: number;
   marginPercent: number | null;
-  marginValue: number | null;
+  marginPounds: number | null;
   dueOnSite: string | null;
   notes: string | null;
   monthYear: string;
@@ -31,7 +45,7 @@ interface SalesFunnelEntry {
   customerRef: string | null;
   kiln: string | null;
   pricePerLinearMeter: number | null;
-  greenTreatmentTHL: string | null;
+  treated: string | null;
   treatmentPricePerM3: number | null;
   jobNumber: string | null;
   customerOrderNumber: string | null;
@@ -39,6 +53,7 @@ interface SalesFunnelEntry {
   createdAt: string;
   updatedAt: string;
   deal?: Deal | null;
+  company?: Company | null;
 }
 
 interface Deal {
@@ -47,6 +62,26 @@ interface Deal {
   value: number;
   stage: string;
 }
+
+const deckwrightFormSchema = z.object({
+  customer: z.string().min(1, "Customer is required"),
+  companyId: z.string().nullable(),
+  product: z.string().nullable(),
+  quantity: z.coerce.number().nullable(),
+  pricePerLinearMeter: z.coerce.number().nullable(),
+  stage: z.string().min(1, "Stage is required"),
+  value: z.coerce.number().default(0),
+  marginPercent: z.coerce.number().nullable(),
+  marginPounds: z.coerce.number().nullable(),
+  dueOnSite: z.string().nullable(),
+  treated: z.string().nullable(),
+  customerOrderNumber: z.string().nullable(),
+  notes: z.string().nullable(),
+  division: z.string(),
+  monthYear: z.string(),
+});
+
+type DeckwrightFormValues = z.infer<typeof deckwrightFormSchema>;
 
 export default function SalesFunnel() {
   const { toast } = useToast();
@@ -58,6 +93,7 @@ export default function SalesFunnel() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [addDivision, setAddDivision] = useState<"DeckWright" | "FR Treatment">("DeckWright");
   const [addMonth, setAddMonth] = useState<string>("");
+  const [companySearchOpen, setCompanySearchOpen] = useState(false);
 
   const { data: entries = [], isLoading } = useQuery<SalesFunnelEntry[]>({
     queryKey: ["/api/sales-funnel-entries"],
@@ -69,9 +105,57 @@ export default function SalesFunnel() {
     refetchOnMount: true,
   });
 
+  const { data: companies = [] } = useQuery<Company[]>({
+    queryKey: ["/api/companies"],
+  });
+
   const currentMonth = format(startOfMonth(new Date()), "yyyy-MM");
   const nextMonth = format(addMonths(startOfMonth(new Date()), 1), "yyyy-MM");
   const followingMonth = format(addMonths(startOfMonth(new Date()), 2), "yyyy-MM");
+
+  const form = useForm<DeckwrightFormValues>({
+    resolver: zodResolver(deckwrightFormSchema),
+    defaultValues: {
+      customer: "",
+      companyId: null,
+      product: null,
+      quantity: null,
+      pricePerLinearMeter: null,
+      stage: "outstanding",
+      value: 0,
+      marginPercent: null,
+      marginPounds: null,
+      dueOnSite: null,
+      treated: null,
+      customerOrderNumber: null,
+      notes: null,
+      division: "DeckWright",
+      monthYear: "",
+    },
+  });
+
+  // Auto-calculate value and marginPounds when related fields change
+  useEffect(() => {
+    const subscription = form.watch((value, { name }) => {
+      if (name === "quantity" || name === "pricePerLinearMeter") {
+        const qty = value.quantity || 0;
+        const price = value.pricePerLinearMeter || 0;
+        const calculatedValue = qty * price;
+        form.setValue("value", calculatedValue);
+        
+        // Always recalculate margin (even if 0)
+        const marginPct = value.marginPercent || 0;
+        const calculatedMargin = Math.round(calculatedValue * marginPct / 100);
+        form.setValue("marginPounds", calculatedMargin);
+      } else if (name === "marginPercent" || name === "value") {
+        const val = value.value || 0;
+        const marginPct = value.marginPercent || 0;
+        const calculatedMargin = Math.round(val * marginPct / 100);
+        form.setValue("marginPounds", calculatedMargin);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -98,14 +182,10 @@ export default function SalesFunnel() {
 
   const linkMutation = useMutation({
     mutationFn: async ({ entryId, dealId }: { entryId: string; dealId: string }) => {
-      console.log("linkMutation.mutationFn called with:", { entryId, dealId });
       const res = await apiRequest("POST", `/api/sales-funnel-entries/${entryId}/link-to-deal`, { dealId });
-      const result = await res.json();
-      console.log("API request completed, result:", result);
-      return result;
+      return await res.json();
     },
-    onSuccess: (data) => {
-      console.log("linkMutation.onSuccess called with data:", data);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sales-funnel-entries"] });
       queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
       setShowLinkDialog(false);
@@ -113,38 +193,18 @@ export default function SalesFunnel() {
       setSelectedDealId(null);
       toast({ title: "Entry linked to deal and moved to Closed Won" });
     },
-    onError: (error) => {
-      console.error("linkMutation.onError called with error:", error);
-      toast({ 
-        title: "Failed to link entry to deal",
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive" 
-      });
-    },
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: Partial<SalesFunnelEntry>) => {
-      console.log("createMutation.mutationFn called with data:", data);
+    mutationFn: async (data: DeckwrightFormValues) => {
       const res = await apiRequest("POST", "/api/sales-funnel-entries", data);
-      const result = await res.json();
-      console.log("createMutation API response:", result);
-      return result;
+      return await res.json();
     },
-    onSuccess: (data) => {
-      console.log("createMutation.onSuccess called with:", data);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sales-funnel-entries"] });
       setShowAddDialog(false);
-      setEditFormData({});
+      form.reset();
       toast({ title: "Entry created successfully" });
-    },
-    onError: (error) => {
-      console.error("createMutation.onError called with error:", error);
-      toast({ 
-        title: "Failed to create entry",
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive" 
-      });
     },
   });
 
@@ -188,12 +248,8 @@ export default function SalesFunnel() {
   };
 
   const handleConfirmLink = () => {
-    console.log("handleConfirmLink called", { linkingEntryId, selectedDealId });
     if (linkingEntryId && selectedDealId) {
-      console.log("Calling linkMutation.mutate");
       linkMutation.mutate({ entryId: linkingEntryId, dealId: selectedDealId });
-    } else {
-      console.log("Missing required data:", { linkingEntryId, selectedDealId });
     }
   };
 
@@ -201,17 +257,27 @@ export default function SalesFunnel() {
     setAddDivision(division);
     setAddMonth(monthYear);
     setShowAddDialog(true);
-    setEditFormData({ monthYear, division, stage: "Outstanding", value: 0 });
+    form.reset({
+      monthYear,
+      division,
+      stage: "outstanding",
+      value: 0,
+      customer: "",
+      companyId: null,
+      product: null,
+      quantity: null,
+      pricePerLinearMeter: null,
+      marginPercent: null,
+      marginPounds: null,
+      dueOnSite: null,
+      treated: null,
+      customerOrderNumber: null,
+      notes: null,
+    });
   };
 
-  const handleCreateEntry = () => {
-    console.log("handleCreateEntry called with editFormData:", editFormData);
-    if (editFormData.customer && editFormData.stage) {
-      console.log("Validation passed, calling createMutation.mutate");
-      createMutation.mutate(editFormData);
-    } else {
-      console.log("Validation failed - customer or stage missing");
-    }
+  const onSubmit = (data: DeckwrightFormValues) => {
+    createMutation.mutate(data);
   };
 
   const formatCurrency = (value: number | null) => {
@@ -247,16 +313,15 @@ export default function SalesFunnel() {
               <TableRow>
                 <TableHead>Customer</TableHead>
                 <TableHead>Product</TableHead>
-                <TableHead>Qty</TableHead>
-                <TableHead>£ per lm</TableHead>
+                <TableHead className="text-right">Qty</TableHead>
+                <TableHead className="text-right">Price/LM</TableHead>
                 <TableHead>Stage</TableHead>
-                <TableHead>Value</TableHead>
-                <TableHead>Margin %</TableHead>
-                <TableHead>Margin £</TableHead>
-                <TableHead>Due on Site</TableHead>
-                <TableHead>Green Tmt THL</TableHead>
-                <TableHead>Job #</TableHead>
-                <TableHead>Customer Order #</TableHead>
+                <TableHead className="text-right">Value</TableHead>
+                <TableHead className="text-right">Margin %</TableHead>
+                <TableHead className="text-right">Margin £</TableHead>
+                <TableHead>Due On Site</TableHead>
+                <TableHead>Treated</TableHead>
+                <TableHead>Order #</TableHead>
                 <TableHead>Notes</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -264,7 +329,7 @@ export default function SalesFunnel() {
             <TableBody>
               {entries.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={14} className="text-center text-muted-foreground py-8">
+                  <TableCell colSpan={13} className="text-center text-muted-foreground py-8">
                     No entries for this month
                   </TableCell>
                 </TableRow>
@@ -273,19 +338,18 @@ export default function SalesFunnel() {
                   <TableRow key={entry.id}>
                     {editingId === entry.id ? (
                       <>
-                        <TableCell><Input className="w-32" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.pricePerLinearMeter || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerLinearMeter: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, value: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.marginPercent || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPercent: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginValue || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginValue: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
-                        <TableCell><Input className="w-20" value={editFormData.greenTreatmentTHL || ""} onChange={(e) => setEditFormData({ ...editFormData, greenTreatmentTHL: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-20" value={editFormData.jobNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, jobNumber: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-32" value={editFormData.customerOrderNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, customerOrderNumber: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-32" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} /></TableCell>
+                        <TableCell><Input className="w-32" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} data-testid={`input-edit-customer-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} data-testid={`input-edit-product-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-20" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} data-testid={`input-edit-quantity-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.pricePerLinearMeter || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerLinearMeter: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-price-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} data-testid={`input-edit-stage-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, value: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-value-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.marginPercent || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPercent: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-margin-percent-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-margin-pounds-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} data-testid={`input-edit-due-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-20" value={editFormData.treated || ""} onChange={(e) => setEditFormData({ ...editFormData, treated: e.target.value })} data-testid={`input-edit-treated-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-24" value={editFormData.customerOrderNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, customerOrderNumber: e.target.value })} data-testid={`input-edit-order-number-${entry.id}`} /></TableCell>
+                        <TableCell><Input className="w-32" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} data-testid={`input-edit-notes-${entry.id}`} /></TableCell>
                         <TableCell>
                           <div className="flex gap-1 justify-end">
                             <Button size="icon" variant="ghost" onClick={handleSave} data-testid={`button-save-${entry.id}`}><Save className="h-4 w-4" /></Button>
@@ -295,17 +359,16 @@ export default function SalesFunnel() {
                       </>
                     ) : (
                       <>
-                        <TableCell className="font-medium">{entry.customer}</TableCell>
+                        <TableCell className="font-medium">{entry.company?.name || entry.customer}</TableCell>
                         <TableCell>{entry.product}</TableCell>
                         <TableCell className="text-right">{entry.quantity}</TableCell>
                         <TableCell className="text-right">{formatCurrency(entry.pricePerLinearMeter)}</TableCell>
-                        <TableCell>{entry.stage}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.value)}</TableCell>
+                        <TableCell><Badge variant="outline">{entry.stage}</Badge></TableCell>
+                        <TableCell className="text-right font-medium">{formatCurrency(entry.value)}</TableCell>
                         <TableCell className="text-right">{formatPercent(entry.marginPercent)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.marginValue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(entry.marginPounds)}</TableCell>
                         <TableCell>{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yyyy") : ""}</TableCell>
-                        <TableCell>{entry.greenTreatmentTHL}</TableCell>
-                        <TableCell>{entry.jobNumber}</TableCell>
+                        <TableCell>{entry.treated}</TableCell>
                         <TableCell>{entry.customerOrderNumber}</TableCell>
                         <TableCell className="max-w-xs truncate">{entry.notes}</TableCell>
                         <TableCell>
@@ -357,15 +420,15 @@ export default function SalesFunnel() {
               <TableRow>
                 <TableHead>Customer</TableHead>
                 <TableHead>Product</TableHead>
-                <TableHead>Qty</TableHead>
-                <TableHead>Uptake</TableHead>
-                <TableHead>£ per Cube</TableHead>
+                <TableHead className="text-right">Qty</TableHead>
+                <TableHead className="text-right">Uptake</TableHead>
+                <TableHead className="text-right">Price/Cube</TableHead>
                 <TableHead>Stage</TableHead>
-                <TableHead>Value</TableHead>
-                <TableHead>Margin %</TableHead>
-                <TableHead>Margin Value</TableHead>
-                <TableHead>Due on Site</TableHead>
-                <TableHead>WJ No.</TableHead>
+                <TableHead className="text-right">Value</TableHead>
+                <TableHead className="text-right">Margin %</TableHead>
+                <TableHead className="text-right">Margin £</TableHead>
+                <TableHead>Due On Site</TableHead>
+                <TableHead>WJ Number</TableHead>
                 <TableHead>Customer Ref</TableHead>
                 <TableHead>Notes</TableHead>
                 <TableHead>Kiln</TableHead>
@@ -392,7 +455,7 @@ export default function SalesFunnel() {
                         <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} /></TableCell>
                         <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, value: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
                         <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.marginPercent || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPercent: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginValue || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginValue: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
+                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
                         <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
                         <TableCell><Input className="w-20" value={editFormData.wjNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, wjNumber: e.target.value })} /></TableCell>
                         <TableCell><Input className="w-32" value={editFormData.customerRef || ""} onChange={(e) => setEditFormData({ ...editFormData, customerRef: e.target.value })} /></TableCell>
@@ -415,7 +478,7 @@ export default function SalesFunnel() {
                         <TableCell>{entry.stage}</TableCell>
                         <TableCell className="text-right">{formatCurrency(entry.value)}</TableCell>
                         <TableCell className="text-right">{formatPercent(entry.marginPercent)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.marginValue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(entry.marginPounds)}</TableCell>
                         <TableCell>{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yyyy") : ""}</TableCell>
                         <TableCell>{entry.wjNumber}</TableCell>
                         <TableCell>{entry.customerRef}</TableCell>
@@ -491,10 +554,7 @@ export default function SalesFunnel() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <Select value={selectedDealId || ""} onValueChange={(value) => {
-              console.log("Select onValueChange called with:", value);
-              setSelectedDealId(value);
-            }}>
+            <Select value={selectedDealId || ""} onValueChange={setSelectedDealId}>
               <SelectTrigger data-testid="select-deal">
                 <SelectValue placeholder="Select a deal" />
               </SelectTrigger>
@@ -519,39 +579,308 @@ export default function SalesFunnel() {
       </Dialog>
 
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="sm:max-w-[500px]" data-testid="dialog-add-entry">
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" data-testid="dialog-add-entry">
           <DialogHeader>
-            <DialogTitle>Add Sales Funnel Entry</DialogTitle>
+            <DialogTitle>Add {addDivision} Entry</DialogTitle>
             <DialogDescription>
               Create a new entry for {addDivision} - {format(new Date(addMonth + "-01"), "MMMM yyyy")}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div>
-              <label className="text-sm font-medium">Customer *</label>
-              <Input value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} data-testid="input-customer" />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Product</label>
-              <Input value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} data-testid="input-product" />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Stage *</label>
-              <Input value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} placeholder="Outstanding, Invoiced, On-Site, etc." data-testid="input-stage" />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Value (£) *</label>
-              <Input type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, value: Math.round(parseFloat(e.target.value) * 100) })} data-testid="input-value" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)} data-testid="button-cancel-add">
-              Cancel
-            </Button>
-            <Button onClick={handleCreateEntry} disabled={!editFormData.customer || !editFormData.stage} data-testid="button-confirm-add">
-              Create Entry
-            </Button>
-          </DialogFooter>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              {addDivision === "DeckWright" ? (
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="companyId"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Customer *</FormLabel>
+                        <Popover open={companySearchOpen} onOpenChange={setCompanySearchOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                data-testid="button-company-search"
+                              >
+                                {field.value
+                                  ? companies.find((c) => c.id === field.value)?.name
+                                  : "Select customer from accounts"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[600px] p-0">
+                            <Command>
+                              <CommandInput placeholder="Search companies..." />
+                              <CommandList>
+                                <CommandEmpty>No company found.</CommandEmpty>
+                                <CommandGroup>
+                                  {companies.map((company) => (
+                                    <CommandItem
+                                      key={company.id}
+                                      value={company.name}
+                                      onSelect={() => {
+                                        form.setValue("companyId", company.id);
+                                        form.setValue("customer", company.name);
+                                        setCompanySearchOpen(false);
+                                      }}
+                                      data-testid={`company-option-${company.id}`}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          company.id === field.value ? "opacity-100" : "opacity-0"
+                                        )}
+                                      />
+                                      {company.name}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="product"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Product</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-product">
+                              <SelectValue placeholder="Select product" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Boards">Boards</SelectItem>
+                            <SelectItem value="Service">Service</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="stage"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Stage *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-stage">
+                              <SelectValue placeholder="Select stage" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="outstanding">Outstanding</SelectItem>
+                            <SelectItem value="on-site">On-Site</SelectItem>
+                            <SelectItem value="anti-slipped">Anti-Slipped</SelectItem>
+                            <SelectItem value="at thl">At THL</SelectItem>
+                            <SelectItem value="ready to collect">Ready to Collect</SelectItem>
+                            <SelectItem value="invoiced">Invoiced</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="quantity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Quantity</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="0" {...field} value={field.value || ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} data-testid="input-quantity" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="pricePerLinearMeter"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price per LM (£)</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            placeholder="0.00" 
+                            value={field.value ? (field.value / 100).toFixed(2) : ""} 
+                            onChange={(e) => field.onChange(e.target.value ? Math.round(parseFloat(e.target.value) * 100) : null)} 
+                            data-testid="input-price-per-lm" 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="value"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Value (£) - Auto-calculated</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            value={(field.value / 100).toFixed(2)} 
+                            readOnly 
+                            className="bg-muted" 
+                            data-testid="input-value" 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="marginPercent"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Margin %</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            placeholder="0.00" 
+                            value={field.value ? (field.value / 100).toFixed(2) : ""} 
+                            onChange={(e) => field.onChange(e.target.value ? Math.round(parseFloat(e.target.value) * 100) : null)} 
+                            data-testid="input-margin-percent" 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="marginPounds"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Margin £ - Auto-calculated</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            value={field.value ? (field.value / 100).toFixed(2) : "0.00"} 
+                            readOnly 
+                            className="bg-muted" 
+                            data-testid="input-margin-pounds" 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="dueOnSite"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Due On Site</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="date" 
+                            value={field.value?.split('T')[0] || ""} 
+                            onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} 
+                            data-testid="input-due-on-site" 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="treated"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Treated</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-treated">
+                              <SelectValue placeholder="Select treatment" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="No">No</SelectItem>
+                            <SelectItem value="UC2">UC2</SelectItem>
+                            <SelectItem value="UC3">UC3</SelectItem>
+                            <SelectItem value="UC4">UC4</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="customerOrderNumber"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Customer Order Number</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Order #" {...field} value={field.value || ""} data-testid="input-customer-order-number" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="notes"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Notes</FormLabel>
+                        <FormControl>
+                          <Textarea placeholder="Additional information..." {...field} value={field.value || ""} data-testid="input-notes" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">FR Treatment form - coming soon</p>
+                </div>
+              )}
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)} data-testid="button-cancel-add">
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={createMutation.isPending} data-testid="button-confirm-add">
+                  {createMutation.isPending ? "Creating..." : "Create Entry"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>
