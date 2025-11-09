@@ -8,6 +8,7 @@ import {
   orders,
   qualityIssues,
   salesFunnelEntries,
+  fireSalesFunnelEntries,
   type User,
   type UpsertUser,
   type Company,
@@ -25,6 +26,8 @@ import {
   type InsertQualityIssue,
   type SalesFunnelEntry,
   type InsertSalesFunnelEntry,
+  type FireSalesFunnelEntry,
+  type InsertFireSalesFunnelEntry,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
@@ -91,6 +94,14 @@ export interface IStorage {
   updateSalesFunnelEntry(id: string, entry: Partial<InsertSalesFunnelEntry>): Promise<SalesFunnelEntry>;
   deleteSalesFunnelEntry(id: string): Promise<void>;
   linkSalesFunnelEntryToDeal(entryId: string, dealId: string): Promise<{ entry: SalesFunnelEntry; deal: Deal }>;
+
+  // Fire Sales Funnel Entry operations
+  getAllFireSalesFunnelEntries(): Promise<Array<FireSalesFunnelEntry & { deal?: Deal | null; company?: Company | null }>>;
+  getFireSalesFunnelEntry(id: string): Promise<FireSalesFunnelEntry | undefined>;
+  createFireSalesFunnelEntry(entry: InsertFireSalesFunnelEntry): Promise<FireSalesFunnelEntry>;
+  updateFireSalesFunnelEntry(id: string, entry: Partial<InsertFireSalesFunnelEntry>): Promise<FireSalesFunnelEntry>;
+  deleteFireSalesFunnelEntry(id: string): Promise<void>;
+  linkFireSalesFunnelEntryToDeal(entryId: string, dealId: string): Promise<{ entry: FireSalesFunnelEntry; deal: Deal }>;
 
   // Dashboard stats
   getDashboardStats(): Promise<{
@@ -497,6 +508,79 @@ export class DatabaseStorage implements IStorage {
     
     if (!entry) {
       throw new Error("Sales funnel entry not found");
+    }
+
+    // Update the deal to closed_won
+    const [deal] = await db
+      .update(deals)
+      .set({ stage: "closed_won", updatedAt: new Date() })
+      .where(eq(deals.id, dealId))
+      .returning();
+    
+    if (!deal) {
+      throw new Error("Deal not found");
+    }
+
+    // Add stage history for the deal
+    await db.insert(dealStageHistory).values({
+      dealId: deal.id,
+      stage: "closed_won",
+      changedById: entry.createdById,
+    });
+
+    return { entry, deal };
+  }
+
+  // Fire Sales Funnel Entry operations
+  async getAllFireSalesFunnelEntries(): Promise<Array<FireSalesFunnelEntry & { deal?: Deal | null; company?: Company | null }>> {
+    return await db.query.fireSalesFunnelEntries.findMany({
+      with: {
+        deal: true,
+        company: true,
+      },
+      orderBy: (entries, { asc }) => [asc(entries.monthYear)],
+    });
+  }
+
+  async getFireSalesFunnelEntry(id: string): Promise<FireSalesFunnelEntry | undefined> {
+    const [entry] = await db.select().from(fireSalesFunnelEntries).where(eq(fireSalesFunnelEntries.id, id));
+    return entry;
+  }
+
+  async createFireSalesFunnelEntry(entryData: InsertFireSalesFunnelEntry): Promise<FireSalesFunnelEntry> {
+    const [entry] = await db.insert(fireSalesFunnelEntries).values(entryData).returning();
+    return entry;
+  }
+
+  async updateFireSalesFunnelEntry(id: string, entryData: Partial<InsertFireSalesFunnelEntry>): Promise<FireSalesFunnelEntry> {
+    const [entry] = await db
+      .update(fireSalesFunnelEntries)
+      .set({ ...entryData, updatedAt: new Date() })
+      .where(eq(fireSalesFunnelEntries.id, id))
+      .returning();
+    if (!entry) {
+      throw new Error("Fire sales funnel entry not found");
+    }
+    return entry;
+  }
+
+  async deleteFireSalesFunnelEntry(id: string): Promise<void> {
+    const result = await db.delete(fireSalesFunnelEntries).where(eq(fireSalesFunnelEntries.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Fire sales funnel entry not found");
+    }
+  }
+
+  async linkFireSalesFunnelEntryToDeal(entryId: string, dealId: string): Promise<{ entry: FireSalesFunnelEntry; deal: Deal }> {
+    // Update the funnel entry to link to the deal
+    const [entry] = await db
+      .update(fireSalesFunnelEntries)
+      .set({ dealId, updatedAt: new Date() })
+      .where(eq(fireSalesFunnelEntries.id, entryId))
+      .returning();
+    
+    if (!entry) {
+      throw new Error("Fire sales funnel entry not found");
     }
 
     // Update the deal to closed_won
