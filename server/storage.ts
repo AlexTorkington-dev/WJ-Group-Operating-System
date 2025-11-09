@@ -448,10 +448,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Sales Funnel Entry operations
-  async getAllSalesFunnelEntries(): Promise<Array<SalesFunnelEntry & { deal?: Deal | null }>> {
+  async getAllSalesFunnelEntries(): Promise<Array<SalesFunnelEntry & { deal?: Deal | null; company?: Company | null }>> {
     return await db.query.salesFunnelEntries.findMany({
       with: {
         deal: true,
+        company: true,
       },
       orderBy: (entries, { asc }) => [asc(entries.monthYear), asc(entries.division)],
     });
