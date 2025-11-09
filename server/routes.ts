@@ -489,7 +489,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertSalesFunnelEntrySchema.parse(req.body);
       const userId = req.user.claims.sub;
       const entry = await storage.createSalesFunnelEntry({
-        ...validated,
+        ...validated as any,
         createdById: userId,
       });
       res.json(entry);
@@ -599,7 +599,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertFireSalesFunnelEntrySchema.parse(req.body);
       const userId = req.user.claims.sub;
       const entry = await storage.createFireSalesFunnelEntry({
-        ...validated,
+        ...validated as any,
         createdById: userId,
       });
       res.json(entry);

@@ -56,6 +56,30 @@ interface SalesFunnelEntry {
   company?: Company | null;
 }
 
+interface FireSalesFunnelEntry {
+  id: string;
+  customer: string;
+  companyId: string | null;
+  species: string;
+  quantity: number;
+  uptake: number | null;
+  pricePerCube: number;
+  stage: string;
+  value: number;
+  marginPercent: number | null;
+  marginPounds: number | null;
+  dueOnSite: string | null;
+  wjNumber: string | null;
+  customerRef: string | null;
+  notes: string | null;
+  monthYear: string;
+  dealId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deal?: Deal | null;
+  company?: Company | null;
+}
+
 interface Deal {
   id: string;
   title: string;
@@ -83,6 +107,56 @@ const deckwrightFormSchema = z.object({
 
 type DeckwrightFormValues = z.infer<typeof deckwrightFormSchema>;
 
+const SPECIES_OPTIONS = [
+  "Eucalyptus Ply",
+  "BF Eucalyptus core Ply",
+  "Birch Ply",
+  "Pine Ply",
+  "Larch",
+  "Cedar",
+  "Spruce",
+  "Pine",
+  "Ash",
+  "Accoya",
+  "Oak",
+  "Thermo Pine",
+  "Thermo Ash",
+  "Thermo Ayous",
+  "Thermo Spruce",
+  "Thermo Tulipwood",
+  "Douglas Fir",
+  "Thermo Radiata Pine",
+] as const;
+
+const FIRE_SALES_STAGES = [
+  "outstanding",
+  "on-site",
+  "treated",
+  "kilning",
+  "ready to collect",
+  "invoiced",
+] as const;
+
+const fireSalesFormSchema = z.object({
+  customer: z.string().min(1, "Customer is required"),
+  companyId: z.string().nullable(),
+  species: z.string().min(1, "Species is required"),
+  quantity: z.coerce.number().min(0, "Quantity must be positive").default(0),
+  uptake: z.coerce.number().nullable(),
+  pricePerCube: z.coerce.number().min(0, "Price must be positive").default(0),
+  stage: z.string().min(1, "Stage is required"),
+  value: z.coerce.number().default(0),
+  marginPercent: z.coerce.number().nullable(),
+  marginPounds: z.coerce.number().nullable(),
+  dueOnSite: z.string().nullable(),
+  wjNumber: z.string().nullable(),
+  customerRef: z.string().nullable(),
+  notes: z.string().nullable(),
+  monthYear: z.string(),
+});
+
+type FireSalesFormValues = z.infer<typeof fireSalesFormSchema>;
+
 export default function SalesFunnel() {
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -91,12 +165,18 @@ export default function SalesFunnel() {
   const [linkingEntryId, setLinkingEntryId] = useState<string | null>(null);
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [addDivision, setAddDivision] = useState<"DeckWright" | "FR Treatment">("DeckWright");
+  const [addDivision, setAddDivision] = useState<"DeckWright" | "FR Treatment" | "Fire Sales">("DeckWright");
   const [addMonth, setAddMonth] = useState<string>("");
   const [companySearchOpen, setCompanySearchOpen] = useState(false);
+  const [fireEditingId, setFireEditingId] = useState<string | null>(null);
+  const [fireEditFormData, setFireEditFormData] = useState<Partial<FireSalesFunnelEntry>>({});
 
   const { data: entries = [], isLoading } = useQuery<SalesFunnelEntry[]>({
     queryKey: ["/api/sales-funnel-entries"],
+  });
+
+  const { data: fireEntries = [], isLoading: isLoadingFire } = useQuery<FireSalesFunnelEntry[]>({
+    queryKey: ["/api/fire-sales-funnel-entries"],
   });
 
   const { data: deals = [] } = useQuery<Deal[]>({
@@ -223,6 +303,12 @@ export default function SalesFunnel() {
 
     return { deckwright, frTreatment };
   }, [entries, currentMonth, nextMonth, followingMonth]);
+
+  const groupedFireEntries = useMemo(() => ({
+    current: fireEntries.filter(e => e.monthYear === currentMonth),
+    next: fireEntries.filter(e => e.monthYear === nextMonth),
+    following: fireEntries.filter(e => e.monthYear === followingMonth),
+  }), [fireEntries, currentMonth, nextMonth, followingMonth]);
 
   const handleEdit = (entry: SalesFunnelEntry) => {
     setEditingId(entry.id);
