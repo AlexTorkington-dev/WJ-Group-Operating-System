@@ -308,22 +308,22 @@ export default function SalesFunnel() {
           </Button>
         </div>
         <div className="overflow-x-auto">
-          <Table>
+          <Table className="text-xs">
             <TableHeader>
               <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead className="text-right">Qty</TableHead>
-                <TableHead className="text-right">Price/LM</TableHead>
-                <TableHead>Stage</TableHead>
-                <TableHead className="text-right">Value</TableHead>
-                <TableHead className="text-right">Margin %</TableHead>
-                <TableHead className="text-right">Margin £</TableHead>
-                <TableHead>Due On Site</TableHead>
-                <TableHead>Treated</TableHead>
-                <TableHead>Order #</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="px-2">Customer</TableHead>
+                <TableHead className="px-2">Product</TableHead>
+                <TableHead className="text-right px-2">Qty</TableHead>
+                <TableHead className="text-right px-2">£/LM</TableHead>
+                <TableHead className="px-2">Stage</TableHead>
+                <TableHead className="text-right px-2">Value</TableHead>
+                <TableHead className="text-right px-2">Margin %</TableHead>
+                <TableHead className="text-right px-2">Margin £</TableHead>
+                <TableHead className="px-2">Due</TableHead>
+                <TableHead className="px-2">Treated</TableHead>
+                <TableHead className="px-2">Order #</TableHead>
+                <TableHead className="px-2">Notes</TableHead>
+                <TableHead className="text-right px-2">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -338,59 +338,52 @@ export default function SalesFunnel() {
                   <TableRow key={entry.id}>
                     {editingId === entry.id ? (
                       <>
-                        <TableCell><Input className="w-32" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} data-testid={`input-edit-customer-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} data-testid={`input-edit-product-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} data-testid={`input-edit-quantity-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.pricePerLinearMeter || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerLinearMeter: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-price-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} data-testid={`input-edit-stage-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
+                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} data-testid={`input-edit-customer-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} data-testid={`input-edit-product-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} data-testid={`input-edit-quantity-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.pricePerLinearMeter || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerLinearMeter: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-price-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} data-testid={`input-edit-stage-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
                           const newValue = Math.round(parseFloat(e.target.value) * 100);
                           const marginPounds = Math.round(newValue * (editFormData.marginPercent || 0) / 100);
                           setEditFormData({ ...editFormData, value: newValue, marginPounds });
                         }} data-testid={`input-edit-value-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
                           const newMarginPercent = parseFloat(e.target.value) || 0;
                           const marginPounds = Math.round((editFormData.value || 0) * newMarginPercent / 100);
                           setEditFormData({ ...editFormData, marginPercent: newMarginPercent, marginPounds });
                         }} data-testid={`input-edit-margin-percent-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-margin-pounds-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} data-testid={`input-edit-due-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-20" value={editFormData.treated || ""} onChange={(e) => setEditFormData({ ...editFormData, treated: e.target.value })} data-testid={`input-edit-treated-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.customerOrderNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, customerOrderNumber: e.target.value })} data-testid={`input-edit-order-number-${entry.id}`} /></TableCell>
-                        <TableCell><Input className="w-32" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} data-testid={`input-edit-notes-${entry.id}`} /></TableCell>
-                        <TableCell>
-                          <div className="flex gap-1 justify-end">
-                            <Button size="icon" variant="ghost" onClick={handleSave} data-testid={`button-save-${entry.id}`}><Save className="h-4 w-4" /></Button>
-                            <Button size="icon" variant="ghost" onClick={handleCancel} data-testid={`button-cancel-${entry.id}`}><X className="h-4 w-4" /></Button>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} data-testid={`input-edit-margin-pounds-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-28 h-7 text-xs" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} data-testid={`input-edit-due-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" value={editFormData.treated || ""} onChange={(e) => setEditFormData({ ...editFormData, treated: e.target.value })} data-testid={`input-edit-treated-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.customerOrderNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, customerOrderNumber: e.target.value })} data-testid={`input-edit-order-number-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} data-testid={`input-edit-notes-${entry.id}`} /></TableCell>
+                        <TableCell className="px-2 py-1">
+                          <div className="flex gap-0.5 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleSave} data-testid={`button-save-${entry.id}`}><Save className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleCancel} data-testid={`button-cancel-${entry.id}`}><X className="h-3 w-3" /></Button>
                           </div>
                         </TableCell>
                       </>
                     ) : (
                       <>
-                        <TableCell className="font-medium">{entry.company?.name || entry.customer}</TableCell>
-                        <TableCell>{entry.product}</TableCell>
-                        <TableCell className="text-right">{entry.quantity}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.pricePerLinearMeter)}</TableCell>
-                        <TableCell><Badge variant="outline">{entry.stage}</Badge></TableCell>
-                        <TableCell className="text-right font-medium">{formatCurrency(entry.value)}</TableCell>
-                        <TableCell className="text-right">{formatPercent(entry.marginPercent)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.marginPounds)}</TableCell>
-                        <TableCell>{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yyyy") : ""}</TableCell>
-                        <TableCell>{entry.treated}</TableCell>
-                        <TableCell>{entry.customerOrderNumber}</TableCell>
-                        <TableCell className="max-w-xs truncate">{entry.notes}</TableCell>
-                        <TableCell>
-                          <div className="flex gap-2 items-center justify-end">
-                            {entry.deal && (
-                              <Badge variant="secondary" className="text-xs" data-testid={`badge-linked-${entry.id}`}>
-                                Linked: {entry.deal.title}
-                              </Badge>
-                            )}
-                            <div className="flex gap-1">
-                              <Button size="icon" variant="ghost" onClick={() => handleEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-4 w-4" /></Button>
-                              <Button size="icon" variant="ghost" onClick={() => handleLinkToDeal(entry.id)} data-testid={`button-link-${entry.id}`}><LinkIcon className="h-4 w-4" /></Button>
-                              <Button size="icon" variant="ghost" onClick={() => deleteMutation.mutate(entry.id)} data-testid={`button-delete-${entry.id}`}><Trash2 className="h-4 w-4" /></Button>
-                            </div>
+                        <TableCell className="font-medium px-2 py-1">{entry.company?.name || entry.customer}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.product}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{entry.quantity}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.pricePerLinearMeter)}</TableCell>
+                        <TableCell className="px-2 py-1"><Badge variant="outline" className="text-xs px-1 py-0">{entry.stage}</Badge></TableCell>
+                        <TableCell className="text-right font-medium px-2 py-1">{formatCurrency(entry.value)}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatPercent(entry.marginPercent)}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.marginPounds)}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yy") : ""}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.treated}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.customerOrderNumber}</TableCell>
+                        <TableCell className="max-w-[120px] truncate px-2 py-1">{entry.notes}</TableCell>
+                        <TableCell className="px-2 py-1">
+                          <div className="flex gap-0.5 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleLinkToDeal(entry.id)} data-testid={`button-link-${entry.id}`}><LinkIcon className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => deleteMutation.mutate(entry.id)} data-testid={`button-delete-${entry.id}`}><Trash2 className="h-3 w-3" /></Button>
                           </div>
                         </TableCell>
                       </>
@@ -423,24 +416,24 @@ export default function SalesFunnel() {
           </Button>
         </div>
         <div className="overflow-x-auto">
-          <Table>
+          <Table className="text-xs">
             <TableHeader>
               <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead className="text-right">Qty</TableHead>
-                <TableHead className="text-right">Uptake</TableHead>
-                <TableHead className="text-right">Price/Cube</TableHead>
-                <TableHead>Stage</TableHead>
-                <TableHead className="text-right">Value</TableHead>
-                <TableHead className="text-right">Margin %</TableHead>
-                <TableHead className="text-right">Margin £</TableHead>
-                <TableHead>Due On Site</TableHead>
-                <TableHead>WJ Number</TableHead>
-                <TableHead>Customer Ref</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead>Kiln</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="px-2">Customer</TableHead>
+                <TableHead className="px-2">Product</TableHead>
+                <TableHead className="text-right px-2">Qty</TableHead>
+                <TableHead className="text-right px-2">Uptake</TableHead>
+                <TableHead className="text-right px-2">£/Cube</TableHead>
+                <TableHead className="px-2">Stage</TableHead>
+                <TableHead className="text-right px-2">Value</TableHead>
+                <TableHead className="text-right px-2">Margin %</TableHead>
+                <TableHead className="text-right px-2">Margin £</TableHead>
+                <TableHead className="px-2">Due</TableHead>
+                <TableHead className="px-2">WJ #</TableHead>
+                <TableHead className="px-2">Cust Ref</TableHead>
+                <TableHead className="px-2">Notes</TableHead>
+                <TableHead className="px-2">Kiln</TableHead>
+                <TableHead className="text-right px-2">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -455,63 +448,56 @@ export default function SalesFunnel() {
                   <TableRow key={entry.id}>
                     {editingId === entry.id ? (
                       <>
-                        <TableCell><Input className="w-32" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" value={editFormData.uptake || ""} onChange={(e) => setEditFormData({ ...editFormData, uptake: parseInt(e.target.value) || 0 })} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={(editFormData.pricePerCube || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerCube: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-24" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
+                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={editFormData.uptake || ""} onChange={(e) => setEditFormData({ ...editFormData, uptake: parseInt(e.target.value) || 0 })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.pricePerCube || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerCube: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
                           const newValue = Math.round(parseFloat(e.target.value) * 100);
                           const marginPounds = Math.round(newValue * (editFormData.marginPercent || 0) / 100);
                           setEditFormData({ ...editFormData, value: newValue, marginPounds });
                         }} /></TableCell>
-                        <TableCell><Input className="w-20" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
                           const newMarginPercent = parseFloat(e.target.value) || 0;
                           const marginPounds = Math.round((editFormData.value || 0) * newMarginPercent / 100);
                           setEditFormData({ ...editFormData, marginPercent: newMarginPercent, marginPounds });
                         }} /></TableCell>
-                        <TableCell><Input className="w-24" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell><Input className="w-32" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
-                        <TableCell><Input className="w-20" value={editFormData.wjNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, wjNumber: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-32" value={editFormData.customerRef || ""} onChange={(e) => setEditFormData({ ...editFormData, customerRef: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-32" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} /></TableCell>
-                        <TableCell><Input className="w-20" value={editFormData.kiln || ""} onChange={(e) => setEditFormData({ ...editFormData, kiln: e.target.value })} /></TableCell>
-                        <TableCell>
-                          <div className="flex gap-1 justify-end">
-                            <Button size="icon" variant="ghost" onClick={handleSave} data-testid={`button-save-${entry.id}`}><Save className="h-4 w-4" /></Button>
-                            <Button size="icon" variant="ghost" onClick={handleCancel} data-testid={`button-cancel-${entry.id}`}><X className="h-4 w-4" /></Button>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-28 h-7 text-xs" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" value={editFormData.wjNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, wjNumber: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.customerRef || ""} onChange={(e) => setEditFormData({ ...editFormData, customerRef: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" value={editFormData.kiln || ""} onChange={(e) => setEditFormData({ ...editFormData, kiln: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1">
+                          <div className="flex gap-0.5 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleSave} data-testid={`button-save-${entry.id}`}><Save className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleCancel} data-testid={`button-cancel-${entry.id}`}><X className="h-3 w-3" /></Button>
                           </div>
                         </TableCell>
                       </>
                     ) : (
                       <>
-                        <TableCell className="font-medium">{entry.customer}</TableCell>
-                        <TableCell>{entry.product}</TableCell>
-                        <TableCell className="text-right">{entry.quantity}</TableCell>
-                        <TableCell className="text-right">{entry.uptake}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.pricePerCube)}</TableCell>
-                        <TableCell>{entry.stage}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.value)}</TableCell>
-                        <TableCell className="text-right">{formatPercent(entry.marginPercent)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(entry.marginPounds)}</TableCell>
-                        <TableCell>{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yyyy") : ""}</TableCell>
-                        <TableCell>{entry.wjNumber}</TableCell>
-                        <TableCell>{entry.customerRef}</TableCell>
-                        <TableCell className="max-w-xs truncate">{entry.notes}</TableCell>
-                        <TableCell>{entry.kiln}</TableCell>
-                        <TableCell>
-                          <div className="flex gap-2 items-center justify-end">
-                            {entry.deal && (
-                              <Badge variant="secondary" className="text-xs" data-testid={`badge-linked-${entry.id}`}>
-                                Linked: {entry.deal.title}
-                              </Badge>
-                            )}
-                            <div className="flex gap-1">
-                              <Button size="icon" variant="ghost" onClick={() => handleEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-4 w-4" /></Button>
-                              <Button size="icon" variant="ghost" onClick={() => handleLinkToDeal(entry.id)} data-testid={`button-link-${entry.id}`}><LinkIcon className="h-4 w-4" /></Button>
-                              <Button size="icon" variant="ghost" onClick={() => deleteMutation.mutate(entry.id)} data-testid={`button-delete-${entry.id}`}><Trash2 className="h-4 w-4" /></Button>
-                            </div>
+                        <TableCell className="font-medium px-2 py-1">{entry.customer}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.product}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{entry.quantity}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{entry.uptake}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.pricePerCube)}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.stage}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.value)}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatPercent(entry.marginPercent)}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.marginPounds)}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yy") : ""}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.wjNumber}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.customerRef}</TableCell>
+                        <TableCell className="max-w-[120px] truncate px-2 py-1">{entry.notes}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.kiln}</TableCell>
+                        <TableCell className="px-2 py-1">
+                          <div className="flex gap-0.5 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleLinkToDeal(entry.id)} data-testid={`button-link-${entry.id}`}><LinkIcon className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => deleteMutation.mutate(entry.id)} data-testid={`button-delete-${entry.id}`}><Trash2 className="h-3 w-3" /></Button>
                           </div>
                         </TableCell>
                       </>
