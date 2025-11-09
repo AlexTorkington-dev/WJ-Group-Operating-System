@@ -6,6 +6,29 @@ This is a comprehensive Customer Relationship Management (CRM) system built for 
 
 The application follows a modern full-stack architecture with a React-based frontend using shadcn/ui components and a Node.js/Express backend powered by PostgreSQL for data persistence.
 
+## Recent Changes (November 2025)
+
+### Margin Calculation Bug Fixes
+Fixed critical percentage scaling bug affecting the DeckWright sales funnel where marginPercent was incorrectly treated as currency (multiplied/divided by 100) instead of a plain percentage value:
+
+**Issues Resolved:**
+- CREATE form: marginPercent input was converting to/from pennies (20% stored as 2000 instead of 20)
+- Inline edit: marginPercent displayed incorrectly and didn't trigger auto-calculation of marginPounds
+- Display function: formatPercent was dividing by 100, showing "0.20%" instead of "20.00%"
+
+**Fixes Applied:**
+1. **Frontend CREATE form** - Removed currency conversion, marginPercent now stored as plain number (20 for 20%)
+2. **Frontend inline edit** - Added client-side auto-calculation when value or marginPercent changes:
+   - When user edits value: `marginPounds = Math.round(newValue × marginPercent / 100)`
+   - When user edits marginPercent: `marginPounds = Math.round(value × newMarginPercent / 100)`
+3. **Display function** - formatPercent now displays plain number without division
+4. **Backend PUT route** - Added defensive recalculation when value or marginPercent present in update
+
+**Testing:**
+- E2E tests passed for both CREATE and EDIT flows
+- Verified auto-calculation triggers immediately in UI before save
+- Confirmed persisted values are correct after all operations
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
