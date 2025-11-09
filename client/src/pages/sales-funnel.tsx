@@ -737,7 +737,7 @@ export default function SalesFunnel() {
                             type="number" 
                             step="0.01" 
                             placeholder="0.00" 
-                            value={field.value ? (field.value / 100).toFixed(2) : ""} 
+                            value={field.value ? field.value / 100 : ""} 
                             onChange={(e) => field.onChange(e.target.value ? Math.round(parseFloat(e.target.value) * 100) : null)} 
                             data-testid="input-price-per-lm" 
                           />
