@@ -10,6 +10,7 @@ import {
   insertOrderSchema,
   insertQualityIssueSchema,
   insertSalesFunnelEntrySchema,
+  insertFireSalesFunnelEntrySchema,
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -566,6 +567,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error linking sales funnel entry to deal:", error);
       res.status(400).json({ message: error.message || "Failed to link sales funnel entry to deal" });
+    }
+  });
+
+  // Fire Sales Funnel Entry routes
+  app.get('/api/fire-sales-funnel-entries', isAuthenticated, async (req, res) => {
+    try {
+      const entries = await storage.getAllFireSalesFunnelEntries();
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching fire sales funnel entries:", error);
+      res.status(500).json({ message: "Failed to fetch fire sales funnel entries" });
+    }
+  });
+
+  app.get('/api/fire-sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
+    try {
+      const entry = await storage.getFireSalesFunnelEntry(req.params.id);
+      if (!entry) {
+        return res.status(404).json({ message: "Fire sales funnel entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      console.error("Error fetching fire sales funnel entry:", error);
+      res.status(500).json({ message: "Failed to fetch fire sales funnel entry" });
+    }
+  });
+
+  app.post('/api/fire-sales-funnel-entries', isAuthenticated, async (req: any, res) => {
+    try {
+      const validated = insertFireSalesFunnelEntrySchema.parse(req.body);
+      const userId = req.user.claims.sub;
+      const entry = await storage.createFireSalesFunnelEntry({
+        ...validated,
+        createdById: userId,
+      });
+      res.json(entry);
+    } catch (error: any) {
+      console.error("Error creating fire sales funnel entry:", error);
+      res.status(400).json({ message: error.message || "Failed to create fire sales funnel entry" });
+    }
+  });
+
+  app.put('/api/fire-sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertFireSalesFunnelEntrySchema.partial().parse(req.body);
+      
+      // Auto-calculate marginPounds if value or marginPercent is being updated
+      if ('value' in validated || 'marginPercent' in validated) {
+        const current = await storage.getFireSalesFunnelEntry(req.params.id);
+        if (!current) {
+          return res.status(404).json({ message: "Fire sales funnel entry not found" });
+        }
+        
+        const value = validated.value !== undefined ? validated.value : current.value;
+        const marginPercent = validated.marginPercent !== undefined ? validated.marginPercent : current.marginPercent;
+        validated.marginPounds = Math.round(value * (marginPercent || 0) / 100);
+      }
+      
+      const entry = await storage.updateFireSalesFunnelEntry(req.params.id, validated);
+      res.json(entry);
+    } catch (error: any) {
+      console.error("Error updating fire sales funnel entry:", error);
+      if (error.message === "Fire sales funnel entry not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update fire sales funnel entry" });
+    }
+  });
+
+  app.delete('/api/fire-sales-funnel-entries/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteFireSalesFunnelEntry(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting fire sales funnel entry:", error);
+      if (error.message === "Fire sales funnel entry not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete fire sales funnel entry" });
+    }
+  });
+
+  app.post('/api/fire-sales-funnel-entries/:id/link-to-deal', isAuthenticated, async (req, res) => {
+    try {
+      const { dealId } = req.body;
+      if (!dealId) {
+        return res.status(400).json({ message: "dealId is required" });
+      }
+      const result = await storage.linkFireSalesFunnelEntryToDeal(req.params.id, dealId);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error linking fire sales funnel entry to deal:", error);
+      res.status(400).json({ message: error.message || "Failed to link fire sales funnel entry to deal" });
     }
   });
 
