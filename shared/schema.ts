@@ -321,6 +321,12 @@ export const fireSalesFunnelEntriesRelations = relations(fireSalesFunnelEntries,
   }),
 }));
 
+// Migrations ledger table to track completed migrations
+export const migrations = pgTable("migrations", {
+  id: varchar("id").primaryKey(),
+  appliedAt: timestamp("applied_at").defaultNow(),
+});
+
 // Relations
 export const companiesRelations = relations(companies, ({ many, one }) => ({
   contacts: many(contacts),

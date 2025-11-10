@@ -12,6 +12,11 @@ import {
   insertSalesFunnelEntrySchema,
   insertFireSalesFunnelEntrySchema,
 } from "@shared/schema";
+import { readFile } from "fs/promises";
+import { parse } from "csv-parse/sync";
+import { db } from "./db";
+import { companies, contacts, deals } from "@shared/schema";
+import { sql } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -683,6 +688,129 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching analytics:", error);
       res.status(500).json({ message: "Failed to fetch analytics" });
+    }
+  });
+
+  // Migration endpoint - run once to import data from development to production
+  app.post('/api/migrate-data', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Check if migration has already been completed using a ledger approach
+      const migrationId = 'initial_data_migration_v1';
+      const existingMigration = await db.execute(sql`
+        SELECT 1 FROM migrations WHERE id = ${migrationId} LIMIT 1
+      `).catch(() => ({ rows: [] }));
+      
+      if (existingMigration.rows && existingMigration.rows.length > 0) {
+        return res.status(400).json({ 
+          message: "Migration already completed",
+          migrationId 
+        });
+      }
+
+      console.log("=== Starting data migration ===");
+      
+      // Read all CSV files first
+      const companiesCSV = await readFile('data_migration/companies_export.csv', 'utf-8');
+      const contactsCSV = await readFile('data_migration/contacts_export.csv', 'utf-8');
+      const dealsCSV = await readFile('data_migration/deals_export.csv', 'utf-8');
+      
+      const companiesData = parse(companiesCSV, { columns: true, skip_empty_lines: true }) as any[];
+      const contactsData = parse(contactsCSV, { columns: true, skip_empty_lines: true }) as any[];
+      const dealsData = parse(dealsCSV, { columns: true, skip_empty_lines: true }) as any[];
+      
+      // Helper to parse timestamps as UTC
+      const parseUTCTimestamp = (timestamp: string | null) => {
+        if (!timestamp) return new Date();
+        // Ensure timezone is treated as UTC by appending 'Z' if not present
+        const utcTimestamp = timestamp.includes('Z') ? timestamp : timestamp.replace(' ', 'T') + 'Z';
+        return new Date(utcTimestamp);
+      };
+      
+      // Wrap everything in a transaction
+      await db.transaction(async (tx) => {
+        console.log("Importing companies...");
+        const companiesToInsert = companiesData.map((row: any) => ({
+          id: row.id,
+          name: row.name,
+          industry: row.industry || null,
+          website: row.website || null,
+          phone: row.phone || null,
+          address: row.address || null,
+          notes: row.notes || null,
+          division: row.division || null,
+          createdById: row.created_by_id || userId,
+          createdAt: parseUTCTimestamp(row.created_at),
+          updatedAt: parseUTCTimestamp(row.updated_at),
+        }));
+        
+        await tx.insert(companies).values(companiesToInsert);
+        console.log(`Imported ${companiesToInsert.length} companies`);
+
+        console.log("Importing contacts...");
+        const contactsToInsert = contactsData.map((row: any) => ({
+          id: row.id,
+          firstName: row.first_name,
+          lastName: row.last_name,
+          email: row.email || null,
+          phone: row.phone || null,
+          position: row.position || null,
+          companyId: row.company_id || null,
+          notes: row.notes || null,
+          division: row.division || null,
+          createdById: row.created_by_id || userId,
+          createdAt: parseUTCTimestamp(row.created_at),
+          updatedAt: parseUTCTimestamp(row.updated_at),
+        }));
+        
+        await tx.insert(contacts).values(contactsToInsert);
+        console.log(`Imported ${contactsToInsert.length} contacts`);
+
+        console.log("Importing deals...");
+        const dealsToInsert = dealsData.map((row: any) => ({
+          id: row.id,
+          title: row.title,
+          value: parseInt(row.value) || 0,
+          stage: row.stage,
+          probability: parseInt(row.probability) || 0,
+          expectedCloseDate: row.expected_close_date ? parseUTCTimestamp(row.expected_close_date) : null,
+          companyId: row.company_id || null,
+          contactId: row.contact_id || null,
+          notes: row.notes || null,
+          createdById: row.created_by_id || userId,
+          createdAt: parseUTCTimestamp(row.created_at),
+          updatedAt: parseUTCTimestamp(row.updated_at),
+        }));
+        
+        await tx.insert(deals).values(dealsToInsert);
+        console.log(`Imported ${dealsToInsert.length} deals`);
+
+        // Record migration completion
+        await tx.execute(sql`
+          INSERT INTO migrations (id, applied_at) 
+          VALUES (${migrationId}, NOW())
+          ON CONFLICT (id) DO NOTHING
+        `);
+        
+        console.log("=== Migration completed successfully ===");
+      });
+
+      res.json({
+        success: true,
+        message: "Data migration completed successfully",
+        imported: {
+          companies: companiesData.length,
+          contacts: contactsData.length,
+          deals: dealsData.length,
+        }
+      });
+    } catch (error: any) {
+      console.error("Migration error:", error);
+      res.status(500).json({ 
+        message: "Migration failed - all changes rolled back",
+        error: error.message 
+      });
     }
   });
 
