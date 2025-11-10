@@ -214,6 +214,27 @@ export default function SalesFunnel() {
     },
   });
 
+  const fireForm = useForm<FireSalesFormValues>({
+    resolver: zodResolver(fireSalesFormSchema),
+    defaultValues: {
+      customer: "",
+      companyId: null,
+      species: "",
+      quantity: 0,
+      uptake: null,
+      pricePerCube: 0,
+      stage: "outstanding",
+      value: 0,
+      marginPercent: null,
+      marginPounds: null,
+      dueOnSite: null,
+      wjNumber: null,
+      customerRef: null,
+      notes: null,
+      monthYear: "",
+    },
+  });
+
   // Auto-calculate value and marginPounds when related fields change
   useEffect(() => {
     const subscription = form.watch((value, { name }) => {
@@ -236,6 +257,28 @@ export default function SalesFunnel() {
     });
     return () => subscription.unsubscribe();
   }, [form]);
+
+  // Auto-calculate value and marginPounds for Fire Sales form
+  useEffect(() => {
+    const subscription = fireForm.watch((value, { name }) => {
+      if (name === "quantity" || name === "pricePerCube") {
+        const qty = value.quantity || 0;
+        const price = value.pricePerCube || 0;
+        const calculatedValue = qty * price;
+        fireForm.setValue("value", calculatedValue);
+        
+        const marginPct = value.marginPercent || 0;
+        const calculatedMargin = Math.round(calculatedValue * marginPct / 100);
+        fireForm.setValue("marginPounds", calculatedMargin);
+      } else if (name === "marginPercent" || name === "value") {
+        const val = value.value || 0;
+        const marginPct = value.marginPercent || 0;
+        const calculatedMargin = Math.round(val * marginPct / 100);
+        fireForm.setValue("marginPounds", calculatedMargin);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [fireForm]);
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -285,6 +328,41 @@ export default function SalesFunnel() {
       setShowAddDialog(false);
       form.reset();
       toast({ title: "Entry created successfully" });
+    },
+  });
+
+  const fireDeleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/fire-sales-funnel-entries/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/fire-sales-funnel-entries"] });
+      toast({ title: "Fire sales entry deleted successfully" });
+    },
+  });
+
+  const fireUpdateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<FireSalesFunnelEntry> }) => {
+      const res = await apiRequest("PUT", `/api/fire-sales-funnel-entries/${id}`, data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/fire-sales-funnel-entries"] });
+      setFireEditingId(null);
+      setFireEditFormData({});
+      toast({ title: "Fire sales entry updated successfully" });
+    },
+  });
+
+  const fireCreateMutation = useMutation({
+    mutationFn: async (data: FireSalesFormValues) => {
+      const res = await apiRequest("POST", "/api/fire-sales-funnel-entries", data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/fire-sales-funnel-entries"] });
+      setShowAddDialog(false);
+      toast({ title: "Fire sales entry created successfully" });
     },
   });
 
@@ -362,8 +440,35 @@ export default function SalesFunnel() {
     });
   };
 
+  const handleAddFireEntry = (monthYear: string) => {
+    setAddDivision("Fire Sales");
+    setAddMonth(monthYear);
+    setShowAddDialog(true);
+    fireForm.reset({
+      monthYear,
+      customer: "",
+      companyId: null,
+      species: "",
+      quantity: 0,
+      uptake: null,
+      pricePerCube: 0,
+      stage: "outstanding",
+      value: 0,
+      marginPercent: null,
+      marginPounds: null,
+      dueOnSite: null,
+      wjNumber: null,
+      customerRef: null,
+      notes: null,
+    });
+  };
+
   const onSubmit = (data: DeckwrightFormValues) => {
     createMutation.mutate(data);
+  };
+
+  const onFireSubmit = (data: FireSalesFormValues) => {
+    fireCreateMutation.mutate(data);
   };
 
   const formatCurrency = (value: number | null) => {
@@ -598,7 +703,133 @@ export default function SalesFunnel() {
     );
   };
 
-  if (isLoading) {
+  const renderFireSalesTable = (entries: FireSalesFunnelEntry[], monthLabel: string, monthYear: string) => {
+    const totalValue = entries.reduce((sum, e) => sum + e.value, 0);
+    
+    const handleFireEdit = (entry: FireSalesFunnelEntry) => {
+      setFireEditingId(entry.id);
+      setFireEditFormData(entry);
+    };
+
+    const handleFireSave = () => {
+      if (fireEditingId && fireEditFormData) {
+        fireUpdateMutation.mutate({ id: fireEditingId, data: fireEditFormData });
+      }
+    };
+
+    const handleFireCancel = () => {
+      setFireEditingId(null);
+      setFireEditFormData({});
+    };
+    
+    return (
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-semibold" data-testid={`heading-fire-${monthLabel.toLowerCase().replace(' ', '-')}`}>
+              {monthLabel} - {format(new Date(monthYear + "-01"), "MMMM yyyy")}
+            </h3>
+            <p className="text-sm text-muted-foreground">Total: {formatCurrency(totalValue)}</p>
+          </div>
+          <Button size="sm" onClick={() => handleAddFireEntry(monthYear)} data-testid={`button-add-fire-${monthLabel.toLowerCase().replace(' ', '-')}`}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Entry
+          </Button>
+        </div>
+        <div className="overflow-x-auto">
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="px-2">Customer</TableHead>
+                <TableHead className="px-2">Species</TableHead>
+                <TableHead className="text-right px-2">Qty</TableHead>
+                <TableHead className="text-right px-2">Uptake</TableHead>
+                <TableHead className="text-right px-2">£/Cube</TableHead>
+                <TableHead className="px-2">Stage</TableHead>
+                <TableHead className="text-right px-2">Value</TableHead>
+                <TableHead className="text-right px-2">Margin %</TableHead>
+                <TableHead className="text-right px-2">Margin £</TableHead>
+                <TableHead className="px-2">Due</TableHead>
+                <TableHead className="px-2">WJ #</TableHead>
+                <TableHead className="px-2">Cust Ref</TableHead>
+                <TableHead className="px-2">Notes</TableHead>
+                <TableHead className="text-right px-2">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {entries.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={14} className="text-center text-muted-foreground py-8">
+                    No entries for this month
+                  </TableCell>
+                </TableRow>
+              ) : (
+                entries.map((entry) => (
+                  <TableRow key={entry.id}>
+                    {fireEditingId === entry.id ? (
+                      <>
+                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={fireEditFormData.customer || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, customer: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={fireEditFormData.species || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, species: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={fireEditFormData.quantity || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, quantity: parseInt(e.target.value) || 0 })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={fireEditFormData.uptake || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, uptake: parseInt(e.target.value) || 0 })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(fireEditFormData.pricePerCube || 0) / 100} onChange={(e) => setFireEditFormData({ ...fireEditFormData, pricePerCube: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={fireEditFormData.stage || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, stage: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(fireEditFormData.value || 0) / 100} onChange={(e) => {
+                          const newValue = Math.round(parseFloat(e.target.value) * 100);
+                          const marginPounds = Math.round(newValue * (fireEditFormData.marginPercent || 0) / 100);
+                          setFireEditFormData({ ...fireEditFormData, value: newValue, marginPounds });
+                        }} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" type="number" step="0.01" value={fireEditFormData.marginPercent || 0} onChange={(e) => {
+                          const newMarginPercent = parseFloat(e.target.value) || 0;
+                          const marginPounds = Math.round((fireEditFormData.value || 0) * newMarginPercent / 100);
+                          setFireEditFormData({ ...fireEditFormData, marginPercent: newMarginPercent, marginPounds });
+                        }} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(fireEditFormData.marginPounds || 0) / 100} onChange={(e) => setFireEditFormData({ ...fireEditFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-28 h-7 text-xs" type="date" value={fireEditFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" value={fireEditFormData.wjNumber || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, wjNumber: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={fireEditFormData.customerRef || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, customerRef: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={fireEditFormData.notes || ""} onChange={(e) => setFireEditFormData({ ...fireEditFormData, notes: e.target.value })} /></TableCell>
+                        <TableCell className="px-2 py-1">
+                          <div className="flex gap-0.5 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleFireSave} data-testid={`button-save-${entry.id}`}><Save className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleFireCancel} data-testid={`button-cancel-${entry.id}`}><X className="h-3 w-3" /></Button>
+                          </div>
+                        </TableCell>
+                      </>
+                    ) : (
+                      <>
+                        <TableCell className="font-medium px-2 py-1">{entry.company?.name || entry.customer}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.species}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{entry.quantity}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{entry.uptake}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.pricePerCube)}</TableCell>
+                        <TableCell className="px-2 py-1"><Badge variant="outline" className="text-xs px-1 py-0">{entry.stage}</Badge></TableCell>
+                        <TableCell className="text-right font-medium px-2 py-1">{formatCurrency(entry.value)}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatPercent(entry.marginPercent)}</TableCell>
+                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.marginPounds)}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yy") : ""}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.wjNumber}</TableCell>
+                        <TableCell className="px-2 py-1">{entry.customerRef}</TableCell>
+                        <TableCell className="max-w-[120px] truncate px-2 py-1">{entry.notes}</TableCell>
+                        <TableCell className="px-2 py-1">
+                          <div className="flex gap-0.5 justify-end">
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleFireEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-3 w-3" /></Button>
+                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => fireDeleteMutation.mutate(entry.id)} data-testid={`button-delete-${entry.id}`}><Trash2 className="h-3 w-3" /></Button>
+                          </div>
+                        </TableCell>
+                      </>
+                    )}
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    );
+  };
+
+  if (isLoading || isLoadingFire) {
     return <div className="p-6">Loading sales funnel...</div>;
   }
 
@@ -606,7 +837,7 @@ export default function SalesFunnel() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold mb-2" data-testid="heading-sales-funnel">Sales Funnel</h1>
-        <p className="text-muted-foreground">Manage confirmed sales for DeckWright and Fire Retardant divisions by month</p>
+        <p className="text-muted-foreground">Manage confirmed sales for DeckWright, Fire Retardant, and Fire Sales divisions by month</p>
       </div>
 
       <Card data-testid="card-deckwright">
@@ -630,6 +861,18 @@ export default function SalesFunnel() {
           {renderFRTreatmentTable(groupedEntries.frTreatment.current, "Current Month", currentMonth)}
           {renderFRTreatmentTable(groupedEntries.frTreatment.next, "Next Month", nextMonth)}
           {renderFRTreatmentTable(groupedEntries.frTreatment.following, "Following Month", followingMonth)}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="card-fire-sales">
+        <CardHeader>
+          <CardTitle>Fire Sales</CardTitle>
+          <CardDescription>Track Fire Sales by month</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {renderFireSalesTable(groupedFireEntries.current, "Current Month", currentMonth)}
+          {renderFireSalesTable(groupedFireEntries.next, "Next Month", nextMonth)}
+          {renderFireSalesTable(groupedFireEntries.following, "Following Month", followingMonth)}
         </CardContent>
       </Card>
 
@@ -674,9 +917,295 @@ export default function SalesFunnel() {
               Create a new entry for {addDivision} - {format(new Date(addMonth + "-01"), "MMMM yyyy")}
             </DialogDescription>
           </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              {addDivision === "DeckWright" ? (
+          {addDivision === "Fire Sales" ? (
+            <Form {...fireForm}>
+              <form onSubmit={fireForm.handleSubmit(onFireSubmit)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={fireForm.control}
+                    name="companyId"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Customer *</FormLabel>
+                        <Popover open={companySearchOpen} onOpenChange={setCompanySearchOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                data-testid="button-company-search"
+                              >
+                                {field.value
+                                  ? companies.find((c) => c.id === field.value)?.name
+                                  : "Select customer from accounts"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[600px] p-0">
+                            <Command>
+                              <CommandInput placeholder="Search companies..." />
+                              <CommandList>
+                                <CommandEmpty>No company found.</CommandEmpty>
+                                <CommandGroup>
+                                  {companies.map((company) => (
+                                    <CommandItem
+                                      key={company.id}
+                                      value={company.name}
+                                      onSelect={() => {
+                                        fireForm.setValue("companyId", company.id);
+                                        fireForm.setValue("customer", company.name);
+                                        setCompanySearchOpen(false);
+                                      }}
+                                      data-testid={`company-option-${company.id}`}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          company.id === field.value ? "opacity-100" : "opacity-0"
+                                        )}
+                                      />
+                                      {company.name}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="species"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Species *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-species">
+                              <SelectValue placeholder="Select species" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Eucalyptus Ply">Eucalyptus Ply</SelectItem>
+                            <SelectItem value="BF Eucalyptus core Ply">BF Eucalyptus core Ply</SelectItem>
+                            <SelectItem value="Birch Ply">Birch Ply</SelectItem>
+                            <SelectItem value="Pine Ply">Pine Ply</SelectItem>
+                            <SelectItem value="Larch">Larch</SelectItem>
+                            <SelectItem value="Cedar">Cedar</SelectItem>
+                            <SelectItem value="Spruce">Spruce</SelectItem>
+                            <SelectItem value="Pine">Pine</SelectItem>
+                            <SelectItem value="Ash">Ash</SelectItem>
+                            <SelectItem value="Accoya">Accoya</SelectItem>
+                            <SelectItem value="Oak">Oak</SelectItem>
+                            <SelectItem value="Thermo Pine">Thermo Pine</SelectItem>
+                            <SelectItem value="Thermo Ash">Thermo Ash</SelectItem>
+                            <SelectItem value="Thermo Ayous">Thermo Ayous</SelectItem>
+                            <SelectItem value="Thermo Spruce">Thermo Spruce</SelectItem>
+                            <SelectItem value="Thermo Tulipwood">Thermo Tulipwood</SelectItem>
+                            <SelectItem value="Douglas Fir">Douglas Fir</SelectItem>
+                            <SelectItem value="Thermo Radiata Pine">Thermo Radiata Pine</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="stage"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Stage *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-stage">
+                              <SelectValue placeholder="Select stage" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="outstanding">Outstanding</SelectItem>
+                            <SelectItem value="on-site">On-Site</SelectItem>
+                            <SelectItem value="treated">Treated</SelectItem>
+                            <SelectItem value="kilning">Kilning</SelectItem>
+                            <SelectItem value="ready to collect">Ready to Collect</SelectItem>
+                            <SelectItem value="invoiced">Invoiced</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="quantity"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Quantity *</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="0" autoComplete="off" {...field} value={field.value || ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : 0)} data-testid="input-quantity" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="uptake"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Uptake</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="0" autoComplete="off" {...field} value={field.value || ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} data-testid="input-uptake" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="pricePerCube"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Price per Cube (£) *</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            step="0.01" 
+                            placeholder="0.00" 
+                            autoComplete="off"
+                            value={field.value ? field.value / 100 : ""} 
+                            onChange={(e) => field.onChange(e.target.value ? Math.round(parseFloat(e.target.value) * 100) : 0)} 
+                            data-testid="input-price-per-cube" 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="value"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Value (£) - Auto-calculated</FormLabel>
+                        <FormControl>
+                          <Input type="text" disabled value={formatCurrency(field.value || 0)} data-testid="input-value" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="marginPercent"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Margin %</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" autoComplete="off" {...field} value={field.value || ""} onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)} data-testid="input-margin-percent" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="marginPounds"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Margin £ - Auto-calculated</FormLabel>
+                        <FormControl>
+                          <Input type="text" disabled value={formatCurrency(field.value || 0)} data-testid="input-margin-pounds" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="dueOnSite"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Due On Site</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} value={field.value ? field.value.split('T')[0] : ""} onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} data-testid="input-due-on-site" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="wjNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>WJ Number</FormLabel>
+                        <FormControl>
+                          <Input placeholder="WJ#" {...field} value={field.value || ""} data-testid="input-wj-number" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="customerRef"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer Ref</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Reference" {...field} value={field.value || ""} data-testid="input-customer-ref" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={fireForm.control}
+                    name="notes"
+                    render={({ field }) => (
+                      <FormItem className="col-span-2">
+                        <FormLabel>Notes</FormLabel>
+                        <FormControl>
+                          <Textarea placeholder="Additional information..." {...field} value={field.value || ""} data-testid="input-notes" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)} data-testid="button-cancel-add">
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={fireCreateMutation.isPending} data-testid="button-confirm-add">
+                    {fireCreateMutation.isPending ? "Creating..." : "Create Entry"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          ) : (
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                {addDivision === "DeckWright" ? (
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -970,7 +1499,7 @@ export default function SalesFunnel() {
                 </Button>
               </DialogFooter>
             </form>
-          </Form>
+          </Form>)}
         </DialogContent>
       </Dialog>
     </div>
