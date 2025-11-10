@@ -38,10 +38,12 @@ import {
 } from "@/components/ui/select";
 import { WJ_DIVISIONS } from "@shared/constants";
 import { DivisionBadge } from "@/components/division-badge";
+import { useLocation } from "wouter";
 
 export default function Companies() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
 
   const { data: companies, isLoading } = useQuery<Company[]>({
@@ -141,7 +143,12 @@ export default function Companies() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredCompanies.map((company) => (
-            <Card key={company.id} className="hover-elevate" data-testid={`company-card-${company.id}`}>
+            <Card 
+              key={company.id} 
+              className="hover-elevate cursor-pointer active-elevate-2" 
+              data-testid={`company-card-${company.id}`}
+              onClick={() => setLocation(`/companies/${company.id}`)}
+            >
               <CardContent className="p-6">
                 <div className="flex items-start gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10">
