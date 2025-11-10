@@ -8,6 +8,25 @@ The application follows a modern full-stack architecture with a React-based fron
 
 ## Recent Changes (November 2025)
 
+### Authentication & UI Fixes for Published Deployment (November 10, 2025)
+Fixed critical issues preventing new users from accessing the published CRM:
+
+**Authentication Redirect:**
+- Added 401 error detection in Sales Funnel page to redirect unauthenticated users to login
+- New users (Adis, Zac) now properly redirected to `/api/login` when accessing protected pages
+- Error detection checks for both "401" and "Unauthorized" in error messages
+- Prevents silent failures where queries return empty arrays instead of prompting login
+
+**Fire Sales Dialog Fix:**
+- Fixed stale state issue where Fire Sales dialog showed "Add FR Treatment Entry" instead of "Add Fire Sales Entry"
+- Added `key={addDivision}` prop to DialogContent to force re-rendering when division changes
+- Dialog title now correctly updates based on the selected division
+
+**Implementation:**
+- Sales Funnel page (`client/src/pages/sales-funnel.tsx`): Added useEffect to monitor query errors and redirect on 401
+- All queries now include `retry: false` and error tracking for immediate 401 detection
+- Toast notification shown before redirect: "You are logged out. Logging in again..."
+
 ### Fire Sales Division Implementation (November 10, 2025)
 Implemented complete Fire Sales division as third funnel in Sales Funnel module with dedicated schema, specialized fields, and auto-calculating value/margin:
 
