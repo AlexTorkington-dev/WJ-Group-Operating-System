@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
 import Companies from "@/pages/companies";
+import CompanyDetail from "@/pages/company-detail";
 import Contacts from "@/pages/contacts";
 import Deals from "@/pages/deals";
 import Activities from "@/pages/activities";
@@ -43,6 +44,7 @@ function Router() {
           <main className="flex-1 overflow-auto p-6">
             <Switch>
               <Route path="/" component={Dashboard} />
+              <Route path="/companies/:id" component={CompanyDetail} />
               <Route path="/companies" component={Companies} />
               <Route path="/contacts" component={Contacts} />
               <Route path="/deals" component={Deals} />
