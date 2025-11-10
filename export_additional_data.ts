@@ -2,6 +2,17 @@ import { db } from "./server/db";
 import { activities, salesFunnelEntries, fireSalesFunnelEntries } from "./shared/schema";
 import { writeFile } from "fs/promises";
 
+// Helper function to properly escape CSV values
+function escapeCSVValue(val: any): string {
+  if (val === null || val === undefined) return '';
+  const str = String(val);
+  // Always wrap strings in quotes and escape internal quotes by doubling them
+  if (typeof val === 'string') {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 async function exportAllData() {
   console.log("Exporting activities...");
   const activitiesData = await db.select().from(activities);
@@ -10,11 +21,7 @@ async function exportAllData() {
   if (activitiesData.length > 0) {
     const headers = Object.keys(activitiesData[0]).join(',');
     const rows = activitiesData.map(row => 
-      Object.values(row).map(val => {
-        if (val === null) return '';
-        if (typeof val === 'string' && val.includes(',')) return `"${val}"`;
-        return val;
-      }).join(',')
+      Object.values(row).map(escapeCSVValue).join(',')
     );
     const csv = [headers, ...rows].join('\n');
     await writeFile('data_migration/activities_export.csv', csv);
@@ -28,11 +35,7 @@ async function exportAllData() {
   if (salesFunnelData.length > 0) {
     const headers = Object.keys(salesFunnelData[0]).join(',');
     const rows = salesFunnelData.map(row => 
-      Object.values(row).map(val => {
-        if (val === null) return '';
-        if (typeof val === 'string' && val.includes(',')) return `"${val}"`;
-        return val;
-      }).join(',')
+      Object.values(row).map(escapeCSVValue).join(',')
     );
     const csv = [headers, ...rows].join('\n');
     await writeFile('data_migration/sales_funnel_entries_export.csv', csv);
@@ -46,11 +49,7 @@ async function exportAllData() {
   if (fireSalesData.length > 0) {
     const headers = Object.keys(fireSalesData[0]).join(',');
     const rows = fireSalesData.map(row => 
-      Object.values(row).map(val => {
-        if (val === null) return '';
-        if (typeof val === 'string' && val.includes(',')) return `"${val}"`;
-        return val;
-      }).join(',')
+      Object.values(row).map(escapeCSVValue).join(',')
     );
     const csv = [headers, ...rows].join('\n');
     await writeFile('data_migration/fire_sales_funnel_entries_export.csv', csv);
