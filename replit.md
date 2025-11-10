@@ -8,6 +8,26 @@ The application follows a modern full-stack architecture with a React-based fron
 
 ## Recent Changes (November 2025)
 
+### Sales Funnel Division Restructure (November 10, 2025)
+Simplified sales funnel module to two divisions with updated branding:
+
+**Changes Made:**
+- **Removed FR Treatment Funnel**: Eliminated the Fire Retardant Treatment division entirely
+  - Deleted renderFRTreatmentTable function and associated UI components
+  - Removed FR Treatment from sales funnel entries grouping logic
+  - Updated handleAddEntry to only support DeckWright division
+- **Renamed Fire Sales to FireWright Sales**: Rebranded timber sales division for consistency
+  - Updated all references throughout the application
+  - Modified dialog titles, card headers, and state management
+  - Updated data-testid attributes for testing
+- **Renamed DeckWright Service Sales to DeckWright Sales**: Simplified division naming
+  - Streamlined card titles and descriptions
+  - Updated throughout the UI for cleaner branding
+
+**Result**: Sales Funnel now features two divisions:
+1. **DeckWright Sales** - Decking service sales
+2. **FireWright Sales** - Timber sales with species tracking, 6-stage workflow, auto-calculating value/margin
+
 ### Authentication & UI Fixes for Published Deployment (November 10, 2025)
 Fixed critical issues preventing new users from accessing the published CRM:
 

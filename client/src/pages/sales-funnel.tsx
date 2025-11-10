@@ -165,7 +165,7 @@ export default function SalesFunnel() {
   const [linkingEntryId, setLinkingEntryId] = useState<string | null>(null);
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [addDivision, setAddDivision] = useState<"DeckWright" | "FR Treatment" | "Fire Sales">("DeckWright");
+  const [addDivision, setAddDivision] = useState<"DeckWright" | "FireWright Sales">("DeckWright");
   const [addMonth, setAddMonth] = useState<string>("");
   const [companySearchOpen, setCompanySearchOpen] = useState(false);
   const [fireEditingId, setFireEditingId] = useState<string | null>(null);
@@ -281,7 +281,7 @@ export default function SalesFunnel() {
     return () => subscription.unsubscribe();
   }, [form]);
 
-  // Auto-calculate value and marginPounds for Fire Sales form
+  // Auto-calculate value and marginPounds for FireWright Sales form
   useEffect(() => {
     const subscription = fireForm.watch((value, { name }) => {
       if (name === "quantity" || name === "pricePerCube") {
@@ -395,14 +395,8 @@ export default function SalesFunnel() {
       next: entries.filter(e => e.division === "DeckWright" && e.monthYear === nextMonth),
       following: entries.filter(e => e.division === "DeckWright" && e.monthYear === followingMonth),
     };
-    
-    const frTreatment = {
-      current: entries.filter(e => e.division === "FR Treatment" && e.monthYear === currentMonth),
-      next: entries.filter(e => e.division === "FR Treatment" && e.monthYear === nextMonth),
-      following: entries.filter(e => e.division === "FR Treatment" && e.monthYear === followingMonth),
-    };
 
-    return { deckwright, frTreatment };
+    return { deckwright };
   }, [entries, currentMonth, nextMonth, followingMonth]);
 
   const groupedFireEntries = useMemo(() => ({
@@ -440,13 +434,13 @@ export default function SalesFunnel() {
     }
   };
 
-  const handleAddEntry = (monthYear: string, division: "DeckWright" | "FR Treatment") => {
-    setAddDivision(division);
+  const handleAddEntry = (monthYear: string) => {
+    setAddDivision("DeckWright");
     setAddMonth(monthYear);
     setShowAddDialog(true);
     form.reset({
       monthYear,
-      division,
+      division: "DeckWright",
       stage: "outstanding",
       value: 0,
       customer: "",
@@ -464,7 +458,7 @@ export default function SalesFunnel() {
   };
 
   const handleAddFireEntry = (monthYear: string) => {
-    setAddDivision("Fire Sales");
+    setAddDivision("FireWright Sales");
     setAddMonth(monthYear);
     setShowAddDialog(true);
     fireForm.reset({
@@ -516,7 +510,7 @@ export default function SalesFunnel() {
             </h3>
             <p className="text-sm text-muted-foreground">Total: {formatCurrency(totalValue)}</p>
           </div>
-          <Button size="sm" onClick={() => handleAddEntry(monthYear, "DeckWright")} data-testid={`button-add-deckwright-${monthLabel.toLowerCase().replace(' ', '-')}`}>
+          <Button size="sm" onClick={() => handleAddEntry(monthYear)} data-testid={`button-add-deckwright-${monthLabel.toLowerCase().replace(' ', '-')}`}>
             <Plus className="h-4 w-4 mr-2" />
             Add Entry
           </Button>
@@ -593,120 +587,6 @@ export default function SalesFunnel() {
                         <TableCell className="px-2 py-1">{entry.treated}</TableCell>
                         <TableCell className="px-2 py-1">{entry.customerOrderNumber}</TableCell>
                         <TableCell className="max-w-[120px] truncate px-2 py-1">{entry.notes}</TableCell>
-                        <TableCell className="px-2 py-1">
-                          <div className="flex gap-0.5 justify-end">
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-3 w-3" /></Button>
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleLinkToDeal(entry.id)} data-testid={`button-link-${entry.id}`}><LinkIcon className="h-3 w-3" /></Button>
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => deleteMutation.mutate(entry.id)} data-testid={`button-delete-${entry.id}`}><Trash2 className="h-3 w-3" /></Button>
-                          </div>
-                        </TableCell>
-                      </>
-                    )}
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
-    );
-  };
-
-  const renderFRTreatmentTable = (entries: SalesFunnelEntry[], monthLabel: string, monthYear: string) => {
-    const totalValue = entries.reduce((sum, e) => sum + e.value, 0);
-    
-    return (
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-lg font-semibold" data-testid={`heading-fr-${monthLabel.toLowerCase().replace(' ', '-')}`}>
-              {monthLabel} - {format(new Date(monthYear + "-01"), "MMMM yyyy")}
-            </h3>
-            <p className="text-sm text-muted-foreground">Total: {formatCurrency(totalValue)}</p>
-          </div>
-          <Button size="sm" onClick={() => handleAddEntry(monthYear, "FR Treatment")} data-testid={`button-add-fr-${monthLabel.toLowerCase().replace(' ', '-')}`}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Entry
-          </Button>
-        </div>
-        <div className="overflow-x-auto">
-          <Table className="text-xs">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="px-2">Customer</TableHead>
-                <TableHead className="px-2">Product</TableHead>
-                <TableHead className="text-right px-2">Qty</TableHead>
-                <TableHead className="text-right px-2">Uptake</TableHead>
-                <TableHead className="text-right px-2">£/Cube</TableHead>
-                <TableHead className="px-2">Stage</TableHead>
-                <TableHead className="text-right px-2">Value</TableHead>
-                <TableHead className="text-right px-2">Margin %</TableHead>
-                <TableHead className="text-right px-2">Margin £</TableHead>
-                <TableHead className="px-2">Due</TableHead>
-                <TableHead className="px-2">WJ #</TableHead>
-                <TableHead className="px-2">Cust Ref</TableHead>
-                <TableHead className="px-2">Notes</TableHead>
-                <TableHead className="px-2">Kiln</TableHead>
-                <TableHead className="text-right px-2">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entries.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={15} className="text-center text-muted-foreground py-8">
-                    No entries for this month
-                  </TableCell>
-                </TableRow>
-              ) : (
-                entries.map((entry) => (
-                  <TableRow key={entry.id}>
-                    {editingId === entry.id ? (
-                      <>
-                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={editFormData.customer || ""} onChange={(e) => setEditFormData({ ...editFormData, customer: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.product || ""} onChange={(e) => setEditFormData({ ...editFormData, product: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={editFormData.quantity || ""} onChange={(e) => setEditFormData({ ...editFormData, quantity: parseInt(e.target.value) || 0 })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-14 h-7 text-xs" type="number" value={editFormData.uptake || ""} onChange={(e) => setEditFormData({ ...editFormData, uptake: parseInt(e.target.value) || 0 })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.pricePerCube || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, pricePerCube: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.stage || ""} onChange={(e) => setEditFormData({ ...editFormData, stage: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.value || 0) / 100} onChange={(e) => {
-                          const newValue = Math.round(parseFloat(e.target.value) * 100);
-                          const marginPounds = Math.round(newValue * (editFormData.marginPercent || 0) / 100);
-                          setEditFormData({ ...editFormData, value: newValue, marginPounds });
-                        }} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" type="number" step="0.01" value={editFormData.marginPercent || 0} onChange={(e) => {
-                          const newMarginPercent = parseFloat(e.target.value) || 0;
-                          const marginPounds = Math.round((editFormData.value || 0) * newMarginPercent / 100);
-                          setEditFormData({ ...editFormData, marginPercent: newMarginPercent, marginPounds });
-                        }} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" type="number" step="0.01" value={(editFormData.marginPounds || 0) / 100} onChange={(e) => setEditFormData({ ...editFormData, marginPounds: Math.round(parseFloat(e.target.value) * 100) })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-28 h-7 text-xs" type="date" value={editFormData.dueOnSite?.split('T')[0] || ""} onChange={(e) => setEditFormData({ ...editFormData, dueOnSite: e.target.value ? new Date(e.target.value).toISOString() : null })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" value={editFormData.wjNumber || ""} onChange={(e) => setEditFormData({ ...editFormData, wjNumber: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-20 h-7 text-xs" value={editFormData.customerRef || ""} onChange={(e) => setEditFormData({ ...editFormData, customerRef: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-24 h-7 text-xs" value={editFormData.notes || ""} onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1"><Input className="w-16 h-7 text-xs" value={editFormData.kiln || ""} onChange={(e) => setEditFormData({ ...editFormData, kiln: e.target.value })} /></TableCell>
-                        <TableCell className="px-2 py-1">
-                          <div className="flex gap-0.5 justify-end">
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleSave} data-testid={`button-save-${entry.id}`}><Save className="h-3 w-3" /></Button>
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={handleCancel} data-testid={`button-cancel-${entry.id}`}><X className="h-3 w-3" /></Button>
-                          </div>
-                        </TableCell>
-                      </>
-                    ) : (
-                      <>
-                        <TableCell className="font-medium px-2 py-1">{entry.customer}</TableCell>
-                        <TableCell className="px-2 py-1">{entry.product}</TableCell>
-                        <TableCell className="text-right px-2 py-1">{entry.quantity}</TableCell>
-                        <TableCell className="text-right px-2 py-1">{entry.uptake}</TableCell>
-                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.pricePerCube)}</TableCell>
-                        <TableCell className="px-2 py-1">{entry.stage}</TableCell>
-                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.value)}</TableCell>
-                        <TableCell className="text-right px-2 py-1">{formatPercent(entry.marginPercent)}</TableCell>
-                        <TableCell className="text-right px-2 py-1">{formatCurrency(entry.marginPounds)}</TableCell>
-                        <TableCell className="px-2 py-1">{entry.dueOnSite ? format(new Date(entry.dueOnSite), "dd/MM/yy") : ""}</TableCell>
-                        <TableCell className="px-2 py-1">{entry.wjNumber}</TableCell>
-                        <TableCell className="px-2 py-1">{entry.customerRef}</TableCell>
-                        <TableCell className="max-w-[120px] truncate px-2 py-1">{entry.notes}</TableCell>
-                        <TableCell className="px-2 py-1">{entry.kiln}</TableCell>
                         <TableCell className="px-2 py-1">
                           <div className="flex gap-0.5 justify-end">
                             <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleEdit(entry)} data-testid={`button-edit-${entry.id}`}><Edit className="h-3 w-3" /></Button>
@@ -860,12 +740,12 @@ export default function SalesFunnel() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold mb-2" data-testid="heading-sales-funnel">Sales Funnel</h1>
-        <p className="text-muted-foreground">Manage confirmed sales for DeckWright, Fire Retardant, and Fire Sales divisions by month</p>
+        <p className="text-muted-foreground">Manage confirmed sales for DeckWright and FireWright divisions by month</p>
       </div>
 
       <Card data-testid="card-deckwright">
         <CardHeader>
-          <CardTitle>DeckWright Service Sales</CardTitle>
+          <CardTitle>DeckWright Sales</CardTitle>
           <CardDescription>Track DeckWright sales by month</CardDescription>
         </CardHeader>
         <CardContent>
@@ -875,22 +755,10 @@ export default function SalesFunnel() {
         </CardContent>
       </Card>
 
-      <Card data-testid="card-fr-treatment">
+      <Card data-testid="card-firewright-sales">
         <CardHeader>
-          <CardTitle>FR Treatment</CardTitle>
-          <CardDescription>Track Fire Retardant Treatment sales by month</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {renderFRTreatmentTable(groupedEntries.frTreatment.current, "Current Month", currentMonth)}
-          {renderFRTreatmentTable(groupedEntries.frTreatment.next, "Next Month", nextMonth)}
-          {renderFRTreatmentTable(groupedEntries.frTreatment.following, "Following Month", followingMonth)}
-        </CardContent>
-      </Card>
-
-      <Card data-testid="card-fire-sales">
-        <CardHeader>
-          <CardTitle>Fire Sales</CardTitle>
-          <CardDescription>Track Fire Sales by month</CardDescription>
+          <CardTitle>FireWright Sales</CardTitle>
+          <CardDescription>Track FireWright sales by month</CardDescription>
         </CardHeader>
         <CardContent>
           {renderFireSalesTable(groupedFireEntries.current, "Current Month", currentMonth)}
@@ -940,7 +808,7 @@ export default function SalesFunnel() {
               Create a new entry for {addDivision} - {format(new Date(addMonth + "-01"), "MMMM yyyy")}
             </DialogDescription>
           </DialogHeader>
-          {addDivision === "Fire Sales" ? (
+          {addDivision === "FireWright Sales" ? (
             <Form {...fireForm}>
               <form onSubmit={fireForm.handleSubmit(onFireSubmit)} className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
