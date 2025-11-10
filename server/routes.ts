@@ -11,6 +11,7 @@ import {
   insertQualityIssueSchema,
   insertSalesFunnelEntrySchema,
   insertFireSalesFunnelEntrySchema,
+  insertCompanyFileSchema,
 } from "@shared/schema";
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
@@ -118,6 +119,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: error.message });
       }
       res.status(500).json({ message: "Failed to delete company" });
+    }
+  });
+
+  app.get('/api/companies/:id/details', isAuthenticated, async (req, res) => {
+    try {
+      const details = await storage.getCompanyWithDetails(req.params.id);
+      if (!details) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      res.json(details);
+    } catch (error) {
+      console.error("Error fetching company details:", error);
+      res.status(500).json({ message: "Failed to fetch company details" });
+    }
+  });
+
+  app.get('/api/companies/:id/files', isAuthenticated, async (req, res) => {
+    try {
+      const company = await storage.getCompany(req.params.id);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+      
+      const files = await storage.getCompanyFiles(req.params.id);
+      res.json(files);
+    } catch (error) {
+      console.error("Error fetching company files:", error);
+      res.status(500).json({ message: "Failed to fetch company files" });
+    }
+  });
+
+  app.post('/api/companies/:id/files', isAuthenticated, async (req: any, res) => {
+    try {
+      const company = await storage.getCompany(req.params.id);
+      if (!company) {
+        return res.status(404).json({ message: "Company not found" });
+      }
+
+      const result = insertCompanyFileSchema.safeParse({
+        ...req.body,
+        companyId: req.params.id,
+        uploadedById: req.user.claims.sub,
+        fileSize: typeof req.body.fileSize === 'string' ? parseInt(req.body.fileSize, 10) : req.body.fileSize,
+      });
+      
+      if (!result.success) {
+        return res.status(400).json({ message: "Invalid file data", errors: result.error.errors });
+      }
+
+      const file = await storage.createCompanyFile(result.data);
+      res.status(201).json(file);
+    } catch (error) {
+      console.error("Error creating company file:", error);
+      res.status(500).json({ message: "Failed to create company file" });
+    }
+  });
+
+  app.delete('/api/companies/:companyId/files/:fileId', isAuthenticated, async (req, res) => {
+    try {
+      const file = await storage.getCompanyFile(req.params.fileId);
+      if (!file) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      
+      if (file.companyId !== req.params.companyId) {
+        return res.status(404).json({ message: "File not found" });
+      }
+
+      await storage.deleteCompanyFile(req.params.fileId);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting company file:", error);
+      if (error.message === "Company file not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(500).json({ message: "Failed to delete company file" });
     }
   });
 
