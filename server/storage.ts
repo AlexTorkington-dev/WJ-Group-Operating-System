@@ -9,6 +9,7 @@ import {
   qualityIssues,
   salesFunnelEntries,
   fireSalesFunnelEntries,
+  companyFiles,
   type User,
   type UpsertUser,
   type Company,
@@ -28,6 +29,8 @@ import {
   type InsertSalesFunnelEntry,
   type FireSalesFunnelEntry,
   type InsertFireSalesFunnelEntry,
+  type CompanyFile,
+  type InsertCompanyFile,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
@@ -46,6 +49,19 @@ export interface IStorage {
   createCompany(company: InsertCompany): Promise<Company>;
   updateCompany(id: string, company: Partial<InsertCompany>): Promise<Company>;
   deleteCompany(id: string): Promise<void>;
+  getCompanyWithDetails(id: string): Promise<{
+    company: Company;
+    contacts: Contact[];
+    deals: Deal[];
+    activities: Activity[];
+    files: CompanyFile[];
+  } | undefined>;
+
+  // Company File operations
+  getCompanyFiles(companyId: string): Promise<CompanyFile[]>;
+  getCompanyFile(id: string): Promise<CompanyFile | undefined>;
+  createCompanyFile(file: InsertCompanyFile): Promise<CompanyFile>;
+  deleteCompanyFile(id: string): Promise<void>;
 
   // Contact operations
   getAllContacts(): Promise<Contact[]>;
@@ -238,6 +254,56 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(companies).where(eq(companies.id, id)).returning();
     if (result.length === 0) {
       throw new Error("Company not found");
+    }
+  }
+
+  async getCompanyWithDetails(id: string): Promise<{
+    company: Company;
+    contacts: Contact[];
+    deals: Deal[];
+    activities: Activity[];
+    files: CompanyFile[];
+  } | undefined> {
+    const company = await this.getCompany(id);
+    if (!company) {
+      return undefined;
+    }
+
+    const [companyContacts, companyDeals, companyActivities, companyFilesData] = await Promise.all([
+      db.select().from(contacts).where(eq(contacts.companyId, id)).orderBy(desc(contacts.createdAt)),
+      db.select().from(deals).where(eq(deals.companyId, id)).orderBy(desc(deals.createdAt)),
+      db.select().from(activities).where(eq(activities.companyId, id)).orderBy(desc(activities.activityDate)),
+      db.select().from(companyFiles).where(eq(companyFiles.companyId, id)).orderBy(desc(companyFiles.createdAt)),
+    ]);
+
+    return {
+      company,
+      contacts: companyContacts,
+      deals: companyDeals,
+      activities: companyActivities,
+      files: companyFilesData,
+    };
+  }
+
+  // Company File operations
+  async getCompanyFiles(companyId: string): Promise<CompanyFile[]> {
+    return await db.select().from(companyFiles).where(eq(companyFiles.companyId, companyId)).orderBy(desc(companyFiles.createdAt));
+  }
+
+  async getCompanyFile(id: string): Promise<CompanyFile | undefined> {
+    const [file] = await db.select().from(companyFiles).where(eq(companyFiles.id, id));
+    return file;
+  }
+
+  async createCompanyFile(fileData: InsertCompanyFile): Promise<CompanyFile> {
+    const [file] = await db.insert(companyFiles).values(fileData).returning();
+    return file;
+  }
+
+  async deleteCompanyFile(id: string): Promise<void> {
+    const result = await db.delete(companyFiles).where(eq(companyFiles.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Company file not found");
     }
   }
 
