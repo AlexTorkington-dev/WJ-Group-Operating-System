@@ -739,7 +739,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           companyId: row.companyId || null,
           contactId: row.contactId || null,
           dealId: row.dealId || null,
-          userId: userId, // Use current logged-in user instead of CSV userId
+          userId: null, // Set to null since users weren't migrated to production
           createdAt: parseTimestamp(row.createdAt),
           updatedAt: parseTimestamp(row.updatedAt),
         }));
