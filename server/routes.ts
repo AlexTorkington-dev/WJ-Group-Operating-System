@@ -691,6 +691,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Activities migration endpoint - imports just the activities data
+  app.post('/api/migrate-activities', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Check if activities migration has already been completed
+      const migrationId = 'activities_migration_v1';
+      const existingMigration = await db.execute(sql`
+        SELECT 1 FROM migrations WHERE id = ${migrationId} LIMIT 1
+      `).catch(() => ({ rows: [] }));
+      
+      if (existingMigration.rows && existingMigration.rows.length > 0) {
+        return res.status(400).json({ 
+          message: "Activities migration already completed",
+          migrationId 
+        });
+      }
+
+      console.log("=== Starting activities migration ===");
+      
+      // Read activities CSV
+      const activitiesCSV = await readFile('data_migration/activities_export.csv', 'utf-8');
+      const activitiesData = parse(activitiesCSV, { columns: true, skip_empty_lines: true }) as any[];
+      
+      // Helper to parse timestamps as UTC
+      const parseUTCTimestamp = (timestamp: string | null) => {
+        if (!timestamp) return new Date();
+        const utcTimestamp = timestamp.includes('Z') ? timestamp : timestamp.replace(' ', 'T') + 'Z';
+        return new Date(utcTimestamp);
+      };
+      
+      // Wrap in transaction
+      await db.transaction(async (tx) => {
+        console.log("Importing activities...");
+        const activitiesToInsert = activitiesData.map((row: any) => ({
+          id: row.id,
+          type: row.type,
+          title: row.title,
+          description: row.description || null,
+          activityDate: parseUTCTimestamp(row.activityDate),
+          companyId: row.companyId || null,
+          contactId: row.contactId || null,
+          dealId: row.dealId || null,
+          userId: row.userId || userId,
+          createdAt: parseUTCTimestamp(row.createdAt),
+          updatedAt: parseUTCTimestamp(row.updatedAt),
+        }));
+        
+        await tx.insert(activities).values(activitiesToInsert);
+        console.log(`Imported ${activitiesToInsert.length} activities`);
+
+        // Record migration completion
+        await tx.execute(sql`
+          INSERT INTO migrations (id, applied_at) 
+          VALUES (${migrationId}, NOW())
+          ON CONFLICT (id) DO NOTHING
+        `);
+        
+        console.log("=== Activities migration completed successfully ===");
+      });
+
+      res.json({
+        success: true,
+        message: "Activities migration completed successfully",
+        imported: {
+          activities: activitiesData.length,
+        }
+      });
+    } catch (error: any) {
+      console.error("Activities migration error:", error);
+      res.status(500).json({ 
+        message: "Activities migration failed - all changes rolled back",
+        error: error.message 
+      });
+    }
+  });
+
   // Migration endpoint - run once to import data from development to production
   app.post('/api/migrate-data', isAuthenticated, async (req: any, res) => {
     try {
