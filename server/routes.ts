@@ -715,11 +715,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const activitiesCSV = await readFile('data_migration/activities_export.csv', 'utf-8');
       const activitiesData = parse(activitiesCSV, { columns: true, skip_empty_lines: true }) as any[];
       
-      // Helper to parse timestamps as UTC
-      const parseUTCTimestamp = (timestamp: string | null) => {
-        if (!timestamp) return new Date();
-        const utcTimestamp = timestamp.includes('Z') ? timestamp : timestamp.replace(' ', 'T') + 'Z';
-        return new Date(utcTimestamp);
+      // Helper to parse timestamps (handles both ISO and JavaScript toString formats)
+      const parseTimestamp = (timestamp: string | null) => {
+        if (!timestamp || timestamp === '') return new Date();
+        // JavaScript can parse its own toString() format directly
+        const date = new Date(timestamp);
+        if (isNaN(date.getTime())) {
+          console.error('Invalid date:', timestamp);
+          return new Date();
+        }
+        return date;
       };
       
       // Wrap in transaction
@@ -730,13 +735,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: row.type,
           title: row.title,
           description: row.description || null,
-          activityDate: parseUTCTimestamp(row.activityDate),
+          activityDate: parseTimestamp(row.activityDate),
           companyId: row.companyId || null,
           contactId: row.contactId || null,
           dealId: row.dealId || null,
           userId: row.userId || userId,
-          createdAt: parseUTCTimestamp(row.createdAt),
-          updatedAt: parseUTCTimestamp(row.updatedAt),
+          createdAt: parseTimestamp(row.createdAt),
+          updatedAt: parseTimestamp(row.updatedAt),
         }));
         
         await tx.insert(activities).values(activitiesToInsert);
