@@ -8,6 +8,30 @@ The application follows a modern full-stack architecture with a React-based fron
 
 ## Recent Changes (November 2025)
 
+### Fire Sales Division Implementation (November 10, 2025)
+Implemented complete Fire Sales division as third funnel in Sales Funnel module with dedicated schema, specialized fields, and auto-calculating value/margin:
+
+**Features Added:**
+- **Dedicated Table**: `fire_sales_funnel_entries` with specialized fields for timber sales
+- **Species Tracking**: 17 wood types (Eucalyptus Ply, BF Eucalyptus core Ply, Birch Ply, Pine Ply, Larch, Cedar, Spruce, Pine, Ash, Accoya, Oak, Thermo Pine, Thermo Ash, Thermo Ayous, Thermo Spruce, Thermo Tulipwood, Douglas Fir, Thermo Radiata Pine)
+- **Stage Workflow**: 6 stages (outstanding, on-site, treated, kilning, ready to collect, invoiced)
+- **Customer Linking**: Company search with typeahead (Command/Combobox pattern)
+- **Auto-Calculations**: Value = quantity × pricePerCube, Margin = value × marginPercent
+- **Monthly Grouping**: Current/Next/Following month tables with totals
+- **Inline Editing**: All fields editable with auto-calculation on change
+- **Currency Handling**: Prices stored as pence (integers), displayed as pounds (£)
+
+**Implementation Details:**
+1. **Schema** (`shared/schema.ts`): Added `fire_sales_funnel_entries` table with fields for customer, species, quantity, uptake, pricePerCube, stage, value, marginPercent, marginPounds, etc.
+2. **Storage** (`server/storage.ts`): CRUD methods for Fire Sales entries
+3. **API Routes** (`server/routes.ts`): GET/POST/PUT/DELETE endpoints with Zod validation and defensive recalculation
+4. **Frontend** (`client/src/pages/sales-funnel.tsx`): Fire Sales card with 3 monthly tables, CREATE form with auto-calculations, inline editing
+
+**Testing:**
+- E2E playwright test passed successfully
+- Verified CREATE flow, auto-calculations (Value £125.00, Margin £25.00), currency conversion, and data persistence
+- Confirmed species/stage dropdowns, customer search, and inline editing work correctly
+
 ### Margin Calculation Bug Fixes
 Fixed critical percentage scaling bug affecting the DeckWright sales funnel where marginPercent was incorrectly treated as currency (multiplied/divided by 100) instead of a plain percentage value:
 
@@ -100,7 +124,8 @@ The backend uses a traditional server-rendered approach with session-based auth 
 6. **Orders** - Sales funnel tracking (stage, value, dates, relationships to deals/companies)
 7. **Quality Issues** - Problem tracking (title, severity, status, description, relationships)
 8. **Sales Funnel Entries** - Division-specific (DeckWright/FR Treatment) sales tracking with monthly grouping, inline editing, and deal-linking capabilities. Entries can be linked to existing deals which automatically move to Closed Won status.
-9. **Sessions** - Session storage for authentication
+9. **Fire Sales Funnel Entries** - Timber sales tracking (dedicated table) with species selection (17 wood types), stage workflow (6 stages), customer linking, monthly grouping, and auto-calculating value/margin fields. All currency stored as pence (integers), displayed as pounds (£).
+10. **Sessions** - Session storage for authentication
 
 **Relationships:**
 - Foreign keys establish relationships between entities (e.g., contacts → companies, deals → contacts/companies)
