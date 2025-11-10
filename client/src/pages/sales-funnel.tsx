@@ -171,23 +171,46 @@ export default function SalesFunnel() {
   const [fireEditingId, setFireEditingId] = useState<string | null>(null);
   const [fireEditFormData, setFireEditFormData] = useState<Partial<FireSalesFunnelEntry>>({});
 
-  const { data: entries = [], isLoading } = useQuery<SalesFunnelEntry[]>({
+  const { data: entries = [], isLoading, error: entriesError } = useQuery<SalesFunnelEntry[]>({
     queryKey: ["/api/sales-funnel-entries"],
+    retry: false,
   });
 
-  const { data: fireEntries = [], isLoading: isLoadingFire } = useQuery<FireSalesFunnelEntry[]>({
+  const { data: fireEntries = [], isLoading: isLoadingFire, error: fireEntriesError } = useQuery<FireSalesFunnelEntry[]>({
     queryKey: ["/api/fire-sales-funnel-entries"],
+    retry: false,
   });
 
-  const { data: deals = [] } = useQuery<Deal[]>({
+  const { data: deals = [], error: dealsError } = useQuery<Deal[]>({
     queryKey: ["/api/deals"],
     staleTime: 0,
     refetchOnMount: true,
+    retry: false,
   });
 
-  const { data: companies = [] } = useQuery<Company[]>({
+  const { data: companies = [], error: companiesError } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+    retry: false,
   });
+
+  useEffect(() => {
+    const errors = [entriesError, fireEntriesError, dealsError, companiesError].filter(Boolean);
+    if (errors.length > 0) {
+      const hasUnauthorized = errors.some(err => 
+        err && (err.message.includes('401') || err.message.includes('Unauthorized'))
+      );
+      if (hasUnauthorized) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+      }
+    }
+  }, [entriesError, fireEntriesError, dealsError, companiesError, toast]);
 
   const currentMonth = format(startOfMonth(new Date()), "yyyy-MM");
   const nextMonth = format(addMonths(startOfMonth(new Date()), 1), "yyyy-MM");
@@ -910,7 +933,7 @@ export default function SalesFunnel() {
       </Dialog>
 
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" data-testid="dialog-add-entry">
+        <DialogContent key={addDivision} className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto" data-testid="dialog-add-entry">
           <DialogHeader>
             <DialogTitle>Add {addDivision} Entry</DialogTitle>
             <DialogDescription>
