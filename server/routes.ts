@@ -15,7 +15,7 @@ import {
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
 import { db } from "./db";
-import { companies, contacts, deals } from "@shared/schema";
+import { companies, contacts, deals, activities } from "@shared/schema";
 import { sql } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -715,10 +715,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const companiesCSV = await readFile('data_migration/companies_export.csv', 'utf-8');
       const contactsCSV = await readFile('data_migration/contacts_export.csv', 'utf-8');
       const dealsCSV = await readFile('data_migration/deals_export.csv', 'utf-8');
+      const activitiesCSV = await readFile('data_migration/activities_export.csv', 'utf-8');
       
       const companiesData = parse(companiesCSV, { columns: true, skip_empty_lines: true }) as any[];
       const contactsData = parse(contactsCSV, { columns: true, skip_empty_lines: true }) as any[];
       const dealsData = parse(dealsCSV, { columns: true, skip_empty_lines: true }) as any[];
+      const activitiesData = parse(activitiesCSV, { columns: true, skip_empty_lines: true }) as any[];
       
       // Helper to parse timestamps as UTC
       const parseUTCTimestamp = (timestamp: string | null) => {
@@ -777,6 +779,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           expectedCloseDate: row.expected_close_date ? parseUTCTimestamp(row.expected_close_date) : null,
           companyId: row.company_id || null,
           contactId: row.contact_id || null,
+          ownerId: row.owner_id || null,
+          division: row.division || null,
           notes: row.notes || null,
           createdById: row.created_by_id || userId,
           createdAt: parseUTCTimestamp(row.created_at),
@@ -785,6 +789,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         await tx.insert(deals).values(dealsToInsert);
         console.log(`Imported ${dealsToInsert.length} deals`);
+
+        console.log("Importing activities...");
+        const activitiesToInsert = activitiesData.map((row: any) => ({
+          id: row.id,
+          type: row.type,
+          title: row.title,
+          description: row.description || null,
+          activityDate: parseUTCTimestamp(row.activityDate),
+          companyId: row.companyId || null,
+          contactId: row.contactId || null,
+          dealId: row.dealId || null,
+          userId: row.userId || userId,
+          createdAt: parseUTCTimestamp(row.createdAt),
+          updatedAt: parseUTCTimestamp(row.updatedAt),
+        }));
+        
+        await tx.insert(activities).values(activitiesToInsert);
+        console.log(`Imported ${activitiesToInsert.length} activities`);
 
         // Record migration completion
         await tx.execute(sql`
@@ -803,6 +825,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           companies: companiesData.length,
           contacts: contactsData.length,
           deals: dealsData.length,
+          activities: activitiesData.length,
         }
       });
     } catch (error: any) {

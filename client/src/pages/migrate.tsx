@@ -53,7 +53,8 @@ export default function MigratePage() {
               <ul className="list-disc ml-6 mt-2">
                 <li>1,223 companies</li>
                 <li>1,997 contacts</li>
-                <li>873 deals</li>
+                <li>873 deals (with DeckWright/FireWright categorization)</li>
+                <li>5,024 activities (meetings, calls, site visits)</li>
               </ul>
             </AlertDescription>
           </Alert>
@@ -89,6 +90,7 @@ export default function MigratePage() {
                   <div>✓ Imported {result.imported?.companies || 0} companies</div>
                   <div>✓ Imported {result.imported?.contacts || 0} contacts</div>
                   <div>✓ Imported {result.imported?.deals || 0} deals</div>
+                  <div>✓ Imported {result.imported?.activities || 0} activities</div>
                 </div>
                 <div className="mt-4">
                   <p className="font-semibold">All users can now see the data!</p>

@@ -1,7 +1,13 @@
 # Production Data Migration - Simple Instructions
 
 ## Overview
-Your CRM development database has **1,223 companies**, **1,997 contacts**, and **873 deals**. This data needs to be imported into your published production app so Alex and all other users can see it.
+Your CRM development database has complete business data that needs to be imported into production:
+- **1,223 companies**
+- **1,997 contacts**
+- **873 deals** (with DeckWright/FireWright categorization)
+- **5,024 activities** (meetings, calls, site visits)
+
+This data needs to be imported into your published production app so all users can see everything.
 
 ## What I've Created
 
@@ -40,6 +46,7 @@ I've built an automatic migration system into your app. Here's how it works:
    ✓ Imported 1,223 companies
    ✓ Imported 1,997 contacts
    ✓ Imported 873 deals
+   ✓ Imported 5,024 activities
    ```
 
 ### Step 4: Verify
@@ -51,8 +58,9 @@ I've built an automatic migration system into your app. Here's how it works:
 
 The migration imports:
 - **Companies**: Name, industry, website, phone, address, notes, division
-- **Contacts**: First/last name, email, phone, position, company links
-- **Deals**: Title, value, stage, probability, dates, company/contact links
+- **Contacts**: First/last name, email, phone, position, company links, division
+- **Deals**: Title, value, stage, probability, dates, owner, **division** (DeckWright/FireWright), company/contact links
+- **Activities**: Meetings, calls, site visits - all logged interactions with dates and linked entities
 - **Metadata**: Original creation dates, user IDs, all relationships preserved
 
 ## Safety Features
@@ -83,6 +91,8 @@ The migration imports:
 
 Once migration is complete:
 - ✅ All users can see all data
+- ✅ Deals are categorized by DeckWright/FireWright divisions
+- ✅ All 5,024 activities visible (analytics will work!)
 - ✅ You can create new records normally
 - ✅ The `/migrate` page can be removed (optional - it won't run twice anyway)
 - ✅ Your CRM is fully operational!
@@ -96,6 +106,11 @@ After confirming the migration worked:
 
 ## Summary
 
-**Before Migration**: Production database is empty  
-**After Migration**: All 1,223 companies, 1,997 contacts, and 873 deals are available  
-**Result**: Alex and all users can see and work with all existing CRM data!
+**Before Migration**: Production database is empty (no activities, no deals, no business categorization)  
+**After Migration**: All data imported (1,223 companies, 1,997 contacts, 873 deals with divisions, 5,024 activities)  
+**Result**: 
+- ✅ All users can see complete data
+- ✅ Deals categorized by DeckWright/FireWright
+- ✅ Activities page populated (meetings, calls, visits)
+- ✅ Analytics page works (shows activity trends and opportunity reports)
+- ✅ Production is an exact replica of development!
