@@ -7,6 +7,7 @@ import { Phone, Calendar, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "wouter";
 import { useAnalyticsFilters } from "@/hooks/useAnalyticsFilters";
+import { useAnalyticsNavigation } from "@/hooks/useAnalyticsNavigation";
 import { AnalyticsFiltersComponent } from "@/components/analytics-filters";
 
 interface WeeklyDataPoint {
@@ -105,6 +106,7 @@ export default function ActivityAnalytics() {
     clearFilters,
     hasActiveFilters,
   } = useAnalyticsFilters();
+  const { getAnalyticsHref } = useAnalyticsNavigation();
 
   const { data: users } = useQuery<Array<{ id: string; firstName: string; lastName: string }>>({
     queryKey: ["/api/users/with-deals"],
@@ -256,13 +258,13 @@ export default function ActivityAnalytics() {
         <Tabs value="activity" className="mt-4">
           <TabsList>
             <TabsTrigger value="activity" asChild>
-              <Link href="/activity-analytics" data-testid="tab-activity">
+              <Link href={getAnalyticsHref("/activity-analytics")} data-testid="tab-activity">
                 <Phone className="h-4 w-4 mr-2" />
                 Activity
               </Link>
             </TabsTrigger>
             <TabsTrigger value="opportunities" asChild>
-              <Link href="/opportunities-analytics" data-testid="tab-opportunities">
+              <Link href={getAnalyticsHref("/opportunities-analytics")} data-testid="tab-opportunities">
                 <TrendingUp className="h-4 w-4 mr-2" />
                 Opportunities
               </Link>
