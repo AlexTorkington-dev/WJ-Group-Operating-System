@@ -57,6 +57,47 @@ Implemented comprehensive activity-company linking to ensure activities are prop
 - Data integrity enforced automatically
 - Historical data recovered through intelligent pattern matching
 
+### Activity Data Correction (November 11, 2025)
+
+Performed comprehensive data integrity audit and correction of all call and meeting activities, fixing critical mismatches where activities were linked to incorrect companies.
+
+**Problem Identified:**
+- Pattern-matching migration had linked activities to companies based on names in titles
+- Did not verify that contacts actually worked at those companies
+- Example: "Outgoing call to Mike Edwards" linked to Jon Walker Timber Products, but Mike Edwards actually works at International Plywood
+- 573 activities had incorrect company assignments
+
+**Activities Corrected:**
+- **573 activities** re-linked from wrong companies to correct companies based on contact relationships
+- **19 Arnold Laver meetings** linked to proper location-specific companies
+- **Notable corrections:**
+  - Richard Simmonds calls (9+) → C.B North Ltd ❌ → Falcon Timber ✓
+  - Mike Edwards calls → Jon Walker Timber ❌ → International Plywood ✓
+  - John Davidson calls (2) → Russwood Ltd ❌ → The Timber Group ✓
+  - Barry Sowersby calls → Park and Leisure ❌ → Jewsons ✓
+  - brian mackie calls (5+) → BW Timber ❌ → Meyer Timber Limited ✓
+  - Sam Deacon calls (20+) → Emmerson Kitney ❌ → Specialised Panel Products Ltd ✓
+  - Nigel Taylor calls (2) → Taylor Roberts LTD ❌ → Decor Acoustics ✓
+  - John Wood calls (3) → Russwood Ltd ❌ → Altripan UK ✓
+
+**Technical Implementation:**
+- SQL query to match activity titles with contact names (unique names only)
+- Automated linking of both `contact_id` and `company_id` based on contact relationships
+- Location-based matching for Arnold Laver branches (Bradford, Manchester, Borehamwood, etc.)
+- Verification queries to confirm zero contact-company mismatches remain
+
+**Final Statistics:**
+- Total calls & meetings: 5,029
+- Linked to companies: 2,918 (58.0%)
+- Remaining orphaned: 2,111 (42.0% - generic titles without identifiable contacts/companies)
+- **Contact-company mismatches: 0** (100% data integrity for linked activities)
+
+**User Value:**
+- Analytics now reflect accurate engagement with correct companies
+- Revenue-per-interaction ratios are reliable for decision-making
+- Company activity histories show true relationship patterns
+- No phantom activities on wrong company pages
+
 ### Activity-Revenue Analytics (November 11, 2025)
 
 Added comprehensive analytics with **efficiency-based classification** to identify which customer relationships deliver the best return on engagement effort. The system rewards high revenue with low effort as the ultimate success metric.
