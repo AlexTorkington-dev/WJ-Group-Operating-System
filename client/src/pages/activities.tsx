@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation, useSearch } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,8 @@ export default function Activities() {
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
+  const searchParams = new URLSearchParams(useSearch());
 
   const { data: activities, isLoading } = useQuery<Activity[]>({
     queryKey: ["/api/activities"],
@@ -104,6 +107,30 @@ export default function Activities() {
       });
     },
   });
+
+  // Handle query params for pre-selecting company and auto-opening dialog
+  useEffect(() => {
+    const companyId = searchParams.get('companyId');
+    const openDialog = searchParams.get('openDialog');
+    
+    if (openDialog === '1' && companyId && companies) {
+      // Auto-open dialog with company preselected
+      setIsCreateDialogOpen(true);
+      form.reset({
+        type: "meeting",
+        title: "",
+        description: "",
+        activityDate: new Date(),
+        companyId: companyId,
+        contactId: null,
+        dealId: null,
+        userId: user?.id || null,
+      });
+      
+      // Clear query params
+      window.history.replaceState({}, '', '/activities');
+    }
+  }, [searchParams, companies, form, user]);
 
   const getCompanyName = (companyId: string | null) => {
     if (!companyId) return null;

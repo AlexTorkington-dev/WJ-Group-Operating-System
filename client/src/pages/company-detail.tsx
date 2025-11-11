@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Users, Briefcase, Calendar, FileText, PoundSterling } from "lucide-react";
+import { ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Users, Briefcase, Calendar, FileText, PoundSterling, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import type { Company, Contact, Deal, Activity, CompanyFile } from "@shared/schema";
@@ -475,6 +475,15 @@ export default function CompanyDetail() {
         </TabsContent>
 
         <TabsContent value="activities" className="space-y-4 mt-6">
+          <div className="flex justify-end mb-4">
+            <Button 
+              onClick={() => setLocation(`/activities?companyId=${company.id}&openDialog=1`)}
+              data-testid="button-log-activity"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Log Activity
+            </Button>
+          </div>
           {activities.length === 0 ? (
             <Card>
               <CardContent className="py-8 text-center">
