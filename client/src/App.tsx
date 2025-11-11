@@ -15,9 +15,11 @@ import Deals from "@/pages/deals";
 import Activities from "@/pages/activities";
 import SalesFunnel from "@/pages/sales-funnel";
 import Quality from "@/pages/quality";
-import Analytics from "@/pages/analytics";
+import ActivityAnalytics from "@/pages/activity-analytics";
+import OpportunitiesAnalytics from "@/pages/opportunities-analytics";
 import MigratePage from "@/pages/migrate";
 import NotFound from "@/pages/not-found";
+import { Redirect } from "wouter";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -51,7 +53,11 @@ function Router() {
               <Route path="/activities" component={Activities} />
               <Route path="/sales-funnel" component={SalesFunnel} />
               <Route path="/quality" component={Quality} />
-              <Route path="/analytics" component={Analytics} />
+              <Route path="/activity-analytics" component={ActivityAnalytics} />
+              <Route path="/opportunities-analytics" component={OpportunitiesAnalytics} />
+              <Route path="/analytics">
+                {() => <Redirect to="/activity-analytics" />}
+              </Route>
               <Route path="/migrate" component={MigratePage} />
               <Route component={NotFound} />
             </Switch>

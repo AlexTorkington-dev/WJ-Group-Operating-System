@@ -1,4 +1,4 @@
-import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart } from "lucide-react";
+import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -56,9 +56,14 @@ const menuItems = [
     icon: BarChart3,
   },
   {
-    title: "Analytics",
-    url: "/analytics",
-    icon: LineChart,
+    title: "Activity Analytics",
+    url: "/activity-analytics",
+    icon: Phone,
+  },
+  {
+    title: "Opportunities Analytics",
+    url: "/opportunities-analytics",
+    icon: Target,
   },
   {
     title: "Quality Issues",
