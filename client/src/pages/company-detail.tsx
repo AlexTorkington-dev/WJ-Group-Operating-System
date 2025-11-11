@@ -1,14 +1,40 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Users, Briefcase, Calendar, FileText } from "lucide-react";
+import { ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Users, Briefcase, Calendar, FileText, PoundSterling } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import type { Company, Contact, Deal, Activity, CompanyFile } from "@shared/schema";
 import { DivisionBadge } from "@/components/division-badge";
+import {
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  useDroppable,
+  rectIntersection,
+  closestCenter,
+  CollisionDetection,
+} from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+
+const DEAL_STAGES = [
+  { value: "qualified", label: "Qualified" },
+  { value: "quoted", label: "Quoted" },
+  { value: "closed_won", label: "Closed Won" },
+  { value: "closed_lost", label: "Closed Lost" },
+];
 
 interface CompanyDetails {
   company: Company;
@@ -18,9 +44,104 @@ interface CompanyDetails {
   files: CompanyFile[];
 }
 
+function DraggableDealCard({ deal }: { deal: Deal }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: deal.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <Card 
+      ref={setNodeRef} 
+      style={style} 
+      {...attributes} 
+      {...listeners}
+      className="hover-elevate cursor-move" 
+      data-testid={`deal-card-${deal.id}`}
+    >
+      <CardContent className="p-4">
+        <div className="flex items-start gap-2 mb-2 flex-wrap">
+          <h4 className="font-medium text-sm truncate" data-testid={`deal-title-${deal.id}`}>
+            {deal.title}
+          </h4>
+          <DivisionBadge division={deal.division} />
+        </div>
+        <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1">
+            <PoundSterling className="h-3 w-3 text-muted-foreground" />
+            <span className="font-medium" data-testid={`text-deal-value-${deal.id}`}>
+              £{(deal.value / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DroppableStageColumn({ 
+  stage, 
+  children 
+}: { 
+  stage: string; 
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: stage,
+  });
+
+  return (
+    <div 
+      ref={setNodeRef}
+      className={`space-y-3 min-h-[200px] ${isOver ? 'bg-accent/20 rounded-lg' : ''}`}
+      data-testid={`drop-zone-${stage}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function CompanyDetail() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
+  const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
+  const { toast } = useToast();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    })
+  );
+
+  // Custom collision detection: prioritize droppable columns
+  const customCollisionDetection: CollisionDetection = (args) => {
+    const droppableContainers = args.droppableContainers.filter((container) => 
+      DEAL_STAGES.some((stage) => stage.value === container.id)
+    );
+    
+    const droppableCollisions = rectIntersection({
+      ...args,
+      droppableContainers,
+    });
+    
+    if (droppableCollisions.length > 0) {
+      return [droppableCollisions[0]];
+    }
+    
+    return closestCenter(args);
+  };
 
   const { data: details, isLoading } = useQuery<CompanyDetails>({
     queryKey: ["/api/companies", id, "details"],
@@ -33,6 +154,62 @@ export default function CompanyDetail() {
     },
     enabled: !!id,
   });
+
+  const updateStageMutation = useMutation({
+    mutationFn: async ({ dealId, stage }: { dealId: string; stage: string }) => {
+      return await apiRequest("PUT", `/api/deals/${dealId}`, { stage });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/companies", id, "details"] });
+      toast({
+        title: "Success",
+        description: "Deal stage updated",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const deal = details?.deals.find((d) => d.id === event.active.id);
+    if (deal) {
+      setActiveDeal(deal);
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveDeal(null);
+
+    if (!over) return;
+
+    const dealId = active.id as string;
+    const activeDeal = details?.deals.find((d) => d.id === dealId);
+    
+    if (!activeDeal) return;
+    
+    let targetStage: string | null = null;
+    
+    if (DEAL_STAGES.some((s) => s.value === over.id)) {
+      targetStage = over.id as string;
+    } else if (over.data?.current?.sortable?.containerId) {
+      targetStage = over.data.current.sortable.containerId as string;
+    }
+    
+    if (targetStage && activeDeal.stage !== targetStage) {
+      updateStageMutation.mutate({ dealId, stage: targetStage });
+    }
+  };
+
+  const getStageDeals = (stage: string) => {
+    return details?.deals.filter((deal) => deal.stage === stage) || [];
+  };
 
   if (isLoading) {
     return (
@@ -55,6 +232,12 @@ export default function CompanyDetail() {
   }
 
   const { company, contacts, deals, activities, files } = details;
+
+  // Calculate deals summary
+  const openDeals = deals.filter(d => d.stage === 'qualified' || d.stage === 'quoted');
+  const wonDeals = deals.filter(d => d.stage === 'closed_won');
+  const openTotal = openDeals.reduce((sum, deal) => sum + deal.value, 0);
+  const wonTotal = wonDeals.reduce((sum, deal) => sum + deal.value, 0);
 
   return (
     <div className="space-y-6">
@@ -132,6 +315,37 @@ export default function CompanyDetail() {
               </p>
             </div>
           )}
+          {deals.length > 0 && (
+            <div className="mt-4 pt-4 border-t">
+              <p className="text-sm font-medium mb-3">Deals Summary</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-start gap-3">
+                  <Briefcase className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Open Deals</p>
+                    <p className="text-lg font-semibold text-primary" data-testid="text-open-total">
+                      £{(openTotal / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {openDeals.length} deal{openDeals.length !== 1 ? 's' : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <PoundSterling className="h-4 w-4 mt-0.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Closed Won</p>
+                    <p className="text-lg font-semibold text-green-600 dark:text-green-500" data-testid="text-won-total">
+                      £{(wonTotal / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {wonDeals.length} deal{wonDeals.length !== 1 ? 's' : ''}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -204,26 +418,59 @@ export default function CompanyDetail() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-4">
-              {deals.map((deal: Deal) => (
-                <Card key={deal.id} data-testid={`card-deal-${deal.id}`}>
-                  <CardHeader className="flex flex-row items-start justify-between gap-1 space-y-0 pb-4">
-                    <div className="flex-1">
-                      <CardTitle className="text-base">{deal.title}</CardTitle>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {deal.expectedCloseDate && `Expected close: ${format(new Date(deal.expectedCloseDate), "PPP")}`}
-                      </p>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={customCollisionDetection}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {DEAL_STAGES.map((stage) => {
+                  const stageDeals = getStageDeals(stage.value);
+                  const stageTotal = stageDeals.reduce((sum, deal) => sum + deal.value, 0);
+                  
+                  return (
+                    <div key={stage.value} data-testid={`stage-column-${stage.value}`}>
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between gap-1 flex-wrap">
+                            <CardTitle className="text-sm font-medium">
+                              {stage.label}
+                            </CardTitle>
+                            <Badge variant="secondary">{stageDeals.length}</Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1" data-testid={`text-stage-total-${stage.value}`}>
+                            £{(stageTotal / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+                          </p>
+                        </CardHeader>
+                        <CardContent>
+                          <SortableContext 
+                            id={stage.value}
+                            items={stageDeals.map((d) => d.id)}
+                            strategy={verticalListSortingStrategy}
+                          >
+                            <DroppableStageColumn stage={stage.value}>
+                              {stageDeals.length === 0 ? (
+                                <p className="text-xs text-muted-foreground text-center py-4">
+                                  No deals
+                                </p>
+                              ) : (
+                                stageDeals.map((deal) => (
+                                  <DraggableDealCard key={deal.id} deal={deal} />
+                                ))
+                              )}
+                            </DroppableStageColumn>
+                          </SortableContext>
+                        </CardContent>
+                      </Card>
                     </div>
-                    <Badge variant="outline">{deal.stage}</Badge>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-lg font-semibold" data-testid={`text-deal-value-${deal.id}`}>
-                      £{(deal.value / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+              <DragOverlay>
+                {activeDeal ? <DraggableDealCard deal={activeDeal} /> : null}
+              </DragOverlay>
+            </DndContext>
           )}
         </TabsContent>
 
