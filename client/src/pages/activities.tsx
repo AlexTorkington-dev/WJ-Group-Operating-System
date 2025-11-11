@@ -22,7 +22,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2 } from "lucide-react";
+import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import type { Activity, Company, Contact, Deal, InsertActivity } from "@shared/schema";
@@ -74,10 +75,10 @@ export default function Activities() {
       title: "",
       description: "",
       activityDate: new Date(),
-      companyId: "",
-      contactId: "",
-      dealId: "",
-      userId: user?.id || "",
+      companyId: undefined,
+      contactId: null,
+      dealId: null,
+      userId: user?.id || null,
     },
   });
 
@@ -121,14 +122,7 @@ export default function Activities() {
   };
 
   const onSubmit = (data: InsertActivity) => {
-    const submitData = {
-      ...data,
-      companyId: data.companyId || null,
-      contactId: data.contactId || null,
-      dealId: data.dealId || null,
-      userId: data.userId || null,
-    };
-    createMutation.mutate(submitData);
+    createMutation.mutate(data);
   };
 
   const filteredActivities = selectedType
@@ -236,12 +230,19 @@ export default function Activities() {
                         </p>
                       )}
 
-                      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap gap-3 text-xs">
                         {activity.companyId && (
-                          <span>Company: {getCompanyName(activity.companyId)}</span>
+                          <Link href={`/companies/${activity.companyId}`}>
+                            <Badge variant="outline" className="hover-elevate cursor-pointer" data-testid={`link-company-${activity.companyId}`}>
+                              <Building2 className="h-3 w-3 mr-1" />
+                              {getCompanyName(activity.companyId)}
+                            </Badge>
+                          </Link>
                         )}
                         {activity.contactId && (
-                          <span>Contact: {getContactName(activity.contactId)}</span>
+                          <Badge variant="secondary" data-testid={`badge-contact-${activity.contactId}`}>
+                            Contact: {getContactName(activity.contactId)}
+                          </Badge>
                         )}
                       </div>
                     </div>
@@ -331,7 +332,7 @@ export default function Activities() {
                 name="companyId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Company</FormLabel>
+                    <FormLabel>Company *</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value || ""}>
                       <FormControl>
                         <SelectTrigger data-testid="select-company">
