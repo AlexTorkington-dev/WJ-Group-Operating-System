@@ -80,7 +80,7 @@ function DraggableDealCard({ deal }: { deal: Deal }) {
           <div className="flex items-center gap-1">
             <PoundSterling className="h-3 w-3 text-muted-foreground" />
             <span className="font-medium" data-testid={`text-deal-value-${deal.id}`}>
-              £{(deal.value / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+              £{deal.value.toLocaleString()}
             </span>
           </div>
         </div>
@@ -324,7 +324,7 @@ export default function CompanyDetail() {
                   <div>
                     <p className="text-sm font-medium">Open Deals</p>
                     <p className="text-lg font-semibold text-primary" data-testid="text-open-total">
-                      £{(openTotal / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+                      £{openTotal.toLocaleString()}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {openDeals.length} deal{openDeals.length !== 1 ? 's' : ''}
@@ -336,7 +336,7 @@ export default function CompanyDetail() {
                   <div>
                     <p className="text-sm font-medium">Closed Won</p>
                     <p className="text-lg font-semibold text-green-600 dark:text-green-500" data-testid="text-won-total">
-                      £{(wonTotal / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+                      £{wonTotal.toLocaleString()}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {wonDeals.length} deal{wonDeals.length !== 1 ? 's' : ''}
@@ -440,7 +440,7 @@ export default function CompanyDetail() {
                             <Badge variant="secondary">{stageDeals.length}</Badge>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1" data-testid={`text-stage-total-${stage.value}`}>
-                            £{(stageTotal / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
+                            £{stageTotal.toLocaleString()}
                           </p>
                         </CardHeader>
                         <CardContent>
