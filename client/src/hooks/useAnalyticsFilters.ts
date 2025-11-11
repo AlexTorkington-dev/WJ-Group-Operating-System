@@ -1,4 +1,5 @@
 import { useLocation } from "wouter";
+import { useMemo } from "react";
 
 export interface AnalyticsFilters {
   selectedYear: string;
@@ -7,15 +8,19 @@ export interface AnalyticsFilters {
 }
 
 export function useAnalyticsFilters() {
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   
-  const params = new URLSearchParams(window.location.search);
+  // Parse search params from current location
+  const searchParams = useMemo(() => {
+    const search = location.split('?')[1] || '';
+    return new URLSearchParams(search);
+  }, [location]);
   
-  const filters: AnalyticsFilters = {
-    selectedYear: params.get("year") || "all",
-    selectedMonth: params.get("month") || "all",
-    selectedUser: params.get("user") || "all",
-  };
+  const filters: AnalyticsFilters = useMemo(() => ({
+    selectedYear: searchParams.get("year") || "all",
+    selectedMonth: searchParams.get("month") || "all",
+    selectedUser: searchParams.get("user") || "all",
+  }), [searchParams]);
 
   const updateFilters = (newFilters: Partial<AnalyticsFilters>) => {
     const updatedFilters = { ...filters, ...newFilters };
@@ -31,7 +36,7 @@ export function useAnalyticsFilters() {
       newParams.set("user", updatedFilters.selectedUser);
     }
     
-    const currentPath = window.location.pathname;
+    const currentPath = location.split('?')[0];
     const newSearch = newParams.toString();
     setLocation(newSearch ? `${currentPath}?${newSearch}` : currentPath);
   };
@@ -41,7 +46,8 @@ export function useAnalyticsFilters() {
   const setSelectedUser = (user: string) => updateFilters({ selectedUser: user });
   
   const clearFilters = () => {
-    setLocation(window.location.pathname);
+    const currentPath = location.split('?')[0];
+    setLocation(currentPath);
   };
 
   const hasActiveFilters = filters.selectedYear !== "all" || filters.selectedMonth !== "all" || filters.selectedUser !== "all";
