@@ -88,7 +88,7 @@ export default function Activities() {
 
   const createMutation = useMutation({
     mutationFn: async (data: InsertActivity) => {
-      return await apiRequest<Activity>("POST", "/api/activities", data);
+      return await apiRequest("POST", "/api/activities", data);
     },
     onSuccess: (newActivity) => {
       // Optimistically update cache with new activity

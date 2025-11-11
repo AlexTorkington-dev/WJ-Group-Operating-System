@@ -573,12 +573,53 @@ export default function CompanyDetail() {
   );
 }
 
+interface MonthlyTrend {
+  bucketStart: string;
+  bucketEnd: string;
+  label: string;
+  calls: number;
+  meetings: number;
+  interactions: number;
+  closedWonPounds: number;
+  funnelPounds: number;
+  fireFunnelPounds: number;
+  totalRevenuePounds: number;
+  marginPounds?: number;
+  marginPercent?: number;
+}
+
+interface ActivityRevenueData {
+  scope: 'organization' | 'company';
+  range: {
+    from: string;
+    to: string;
+    granularity: 'day' | 'week' | 'month';
+  };
+  activity: {
+    totalCalls: number;
+    totalMeetings: number;
+    totalInteractions: number;
+    averagePerBucket: number;
+    latestBucketDelta: number;
+  };
+  revenue: {
+    closedWonPounds: number;
+    funnelPounds: number;
+    fireFunnelPounds: number;
+    totalRevenuePounds: number;
+    marginPounds?: number;
+    marginPercent?: number;
+    averagePerBucket: number;
+  };
+  trends: MonthlyTrend[];
+}
+
 interface CompanyAnalyticsProps {
   companyId: string;
 }
 
 function CompanyAnalytics({ companyId }: CompanyAnalyticsProps) {
-  const { data: analytics, isLoading, error } = useQuery({
+  const { data: analytics, isLoading, error } = useQuery<ActivityRevenueData>({
     queryKey: [`/api/analytics/activity-revenue?companyId=${companyId}`],
   });
 
@@ -688,7 +729,7 @@ function CompanyAnalytics({ companyId }: CompanyAnalyticsProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {trends.map((trend, idx) => (
+                    {trends.map((trend: MonthlyTrend, idx: number) => (
                       <tr key={idx} className="border-b last:border-0" data-testid={`row-trend-${idx}`}>
                         <td className="p-3 font-medium">{trend.label}</td>
                         <td className="p-3 text-right text-muted-foreground">{trend.calls}</td>
