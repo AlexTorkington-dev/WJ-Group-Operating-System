@@ -10,6 +10,40 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
+### Activity-Revenue Analytics (November 11, 2025)
+
+Added comprehensive analytics to show the correlation between customer engagement (calls and meetings) and revenue, helping identify which customers are worth the time and which represent time-wasting areas.
+
+**Organization-Wide Analytics Dashboard:**
+- **Summary Cards**: Total interactions, total revenue, and efficiency metrics
+- **Scatter Plot Visualization**: Visual correlation between activity and revenue with color-coded companies
+  - Green dots: Success pattern (high activity + high revenue)
+  - Red dots: Time-wasting pattern (high activity + low revenue)
+  - Gray dots: Average performance
+- **Percentile-Based Classification**: Companies ranked using 25th/50th/75th percentile thresholds for both activity and revenue
+- **Comparison Table**: Full company breakdown with interactions, revenue, ratios, and classifications
+
+**Company-Level Analytics Tab:**
+- **Engagement Metrics**: Call count, meeting count, total interactions
+- **Revenue Breakdown**: Revenue by source (closed won deals, DeckWright funnel, FireWright funnel)
+- **Monthly Trends**: Activity and revenue trends over the past 90 days
+- **Efficiency Indicators**: Activity-to-revenue ratio showing return on engagement effort
+
+**Technical Implementation:**
+- Backend aggregation method `getActivityRevenueAnalytics()` in storage layer
+- Revenue normalization: deals stored in pounds, funnel entries stored in pence (converted to pounds for analysis)
+- API endpoint `/api/analytics/activity-revenue` with optional `companyId` parameter
+- 90-day default time window with monthly granularity
+- Activity types limited to calls and meetings (excludes notes and emails)
+- Standard TanStack Query patterns for consistent error handling and caching
+- Recharts library for scatter plot visualization
+
+**User Value:**
+- Quickly identify high-value customers requiring continued engagement
+- Spot time-wasting relationships with high effort but low returns
+- Make data-driven decisions about where to focus sales and relationship efforts
+- Track engagement effectiveness over time
+
 ### Company Detail Kanban Board & Deals Summary (November 11, 2025)
 
 Transformed the company detail page Deals tab into a drag-and-drop kanban board with visual deal summaries for quick pipeline insights.
