@@ -735,7 +735,7 @@ interface ActivityRevenueData {
       threshold50: number;
       threshold75: number;
     };
-    classification: 'success' | 'lagging' | 'average';
+    classification: 'efficient' | 'engaged' | 'time-wasting' | 'balanced';
   }>;
 }
 
@@ -772,15 +772,17 @@ function ActivityRevenueAnalytics() {
 
   const { activity, revenue, comparisonMeta, comparison } = analytics;
 
-  // Helper to get badge color based on classification
-  const getClassificationBadge = (classification: 'success' | 'lagging' | 'average') => {
+  // Helper to get badge color based on efficiency classification
+  const getClassificationBadge = (classification: 'efficient' | 'engaged' | 'time-wasting' | 'balanced') => {
     switch (classification) {
-      case 'success':
-        return { variant: 'default' as const, label: 'Success', className: 'bg-green-600 text-white hover:bg-green-700' };
-      case 'lagging':
+      case 'efficient':
+        return { variant: 'default' as const, label: 'Efficient Success', className: 'bg-green-600 text-white hover:bg-green-700' };
+      case 'engaged':
+        return { variant: 'default' as const, label: 'Engaged Success', className: 'bg-primary text-primary-foreground' };
+      case 'time-wasting':
         return { variant: 'destructive' as const, label: 'Time Wasting', className: '' };
-      case 'average':
-        return { variant: 'secondary' as const, label: 'Average', className: '' };
+      case 'balanced':
+        return { variant: 'secondary' as const, label: 'Balanced', className: '' };
     }
   };
 
@@ -844,15 +846,15 @@ function ActivityRevenueAnalytics() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Success Companies</CardTitle>
+            <CardTitle className="text-sm font-medium">Efficient Companies</CardTitle>
             <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600 dark:text-green-500" data-testid="text-org-success-count">
-              {comparison?.filter(c => c.classification === 'success').length || 0}
+            <div className="text-2xl font-bold text-green-600 dark:text-green-500" data-testid="text-org-efficient-count">
+              {comparison?.filter(c => c.classification === 'efficient').length || 0}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              High activity & revenue
+              Low effort, high revenue
             </p>
           </CardContent>
         </Card>
@@ -862,10 +864,10 @@ function ActivityRevenueAnalytics() {
       {comparison && comparison.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Activity-Revenue Correlation</CardTitle>
+            <CardTitle>Activity-Revenue Efficiency</CardTitle>
             <CardDescription>
-              Visual relationship between customer interactions and revenue. Success pattern companies (green) show high activity with high revenue, 
-              while time-wasting patterns (red) show high activity with low revenue.
+              Visual relationship showing efficiency. Efficient Success (green) = high revenue with low effort. 
+              Engaged Success (orange) = high revenue with high effort. Time-Wasting (red) = high effort with low revenue.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -924,9 +926,12 @@ function ActivityRevenueAnalytics() {
                   dot={(props: any) => {
                     const { cx, cy, payload } = props;
                     const badge = getClassificationBadge(payload.classification);
-                    const color = payload.classification === 'success' 
+                    // Color mapping: efficient=green, engaged=orange, time-wasting=red, balanced=grey
+                    const color = payload.classification === 'efficient' 
                       ? 'rgb(22, 163, 74)' 
-                      : payload.classification === 'lagging'
+                      : payload.classification === 'engaged'
+                      ? 'hsl(var(--primary))'
+                      : payload.classification === 'time-wasting'
                       ? 'hsl(var(--destructive))'
                       : 'hsl(var(--muted-foreground))';
                     return (
@@ -953,8 +958,8 @@ function ActivityRevenueAnalytics() {
           <CardHeader>
             <CardTitle>Company Performance Comparison</CardTitle>
             <CardDescription>
-              Companies ranked by activity and revenue correlation. "Success" indicates high activity with high revenue, 
-              while "Time Wasting" shows high activity but low revenue returns.
+              Companies ranked by efficiency. "Efficient Success" = high revenue with low effort (best ROI). 
+              "Engaged Success" = high revenue with high effort. "Time Wasting" = high effort with low revenue.
             </CardDescription>
           </CardHeader>
           <CardContent>
