@@ -8,6 +8,36 @@ This comprehensive Customer Relationship Management (CRM) system manages busines
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Updates
+
+### Company Detail Kanban Board & Deals Summary (November 11, 2025)
+
+Transformed the company detail page Deals tab into a drag-and-drop kanban board with visual deal summaries for quick pipeline insights.
+
+**Kanban Board Features:**
+- **4-Stage Pipeline**: Qualified → Quoted → Closed Won → Closed Lost
+- **Drag-and-Drop**: Move deals between stages by dragging cards
+- **Stage Metrics**: Each column shows count and total value
+- **Real-time Updates**: Changes sync immediately via API mutation
+- **Responsive Layout**: Adapts from 1 column (mobile) to 4 columns (desktop)
+
+**Deals Summary (Company Overview):**
+- **Open Deals Total**: Combined value of Qualified + Quoted deals
+- **Closed Won Total**: Total value of all won deals
+- **Deal Counts**: Number of deals in each category
+- **Auto-updates**: Refreshes when deal stages change
+
+**Technical Implementation:**
+- DndKit library for drag-and-drop with sortable/droppable components
+- Mutation invalidates both `/api/deals` and `/api/companies/:id/details` queries
+- Stage totals calculated client-side and displayed in pounds (£)
+- Fixed critical bug: Added `id={stage.value}` to SortableContext for proper drag target resolution
+
+**User Value:**
+- Quickly see "what is live and what is not" at a glance
+- Manage deals without leaving company view
+- Visual pipeline shows deal progression instantly
+
 ## System Architecture
 
 ### Frontend Architecture
