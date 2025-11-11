@@ -1333,11 +1333,18 @@ export class DatabaseStorage implements IStorage {
         const revenueBand: 'lagging' | 'average' | 'leading' =
           c.revenue >= revenueP75 ? 'leading' : c.revenue <= revenueP25 ? 'lagging' : 'average';
 
-        // Efficiency-based classification: reward low effort + high returns
+        // Low-revenue threshold: companies below this are not generating meaningful revenue
+        const LOW_REVENUE_THRESHOLD = 250;
+        const MIN_ACTIVITY_THRESHOLD = 3; // Require at least 3 interactions to be considered "meaningful activity"
+
+        // Efficiency-based classification with explicit low-revenue guard
+        // Companies with meaningful activity but very low revenue are always time-wasting
+        // Use Math.max to ensure we only flag companies with actual multiple interactions (not single-touch)
         const classification: 'efficient' | 'engaged' | 'time-wasting' | 'balanced' =
-          revenueBand === 'leading' && activityBand === 'lagging' ? 'efficient' :      // Best: low activity + high revenue
-          revenueBand === 'leading' && activityBand === 'leading' ? 'engaged' :        // Good: high activity + high revenue
-          revenueBand === 'lagging' && activityBand === 'leading' ? 'time-wasting' :   // Bad: high activity + low revenue
+          c.revenue <= LOW_REVENUE_THRESHOLD && c.interactions > Math.max(activityP50, MIN_ACTIVITY_THRESHOLD) ? 'time-wasting' :  // Explicit guard: low revenue + meaningful activity = time-wasting
+          revenueBand === 'leading' && activityBand === 'lagging' ? 'efficient' :                                                  // Best: low activity + high revenue
+          revenueBand === 'leading' && activityBand === 'leading' ? 'engaged' :                                                    // Good: high activity + high revenue
+          revenueBand === 'lagging' && activityBand === 'leading' ? 'time-wasting' :                                               // Bad: high activity + low revenue
           'balanced';
 
         return {

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Briefcase, TrendingUp, Calendar, AlertTriangle, DollarSign } from "lucide-react";
+import { Users, Briefcase, TrendingUp, Calendar, AlertTriangle, DollarSign, Phone, CheckCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Activity, Deal, QualityIssue } from "@shared/schema";
 import { format } from "date-fns";
@@ -17,9 +17,28 @@ interface DashboardStats {
   dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
 }
 
+interface ActivityRevenueData {
+  scope: 'organization' | 'company';
+  activity: {
+    totalCalls: number;
+    totalMeetings: number;
+    totalInteractions: number;
+  };
+  revenue: {
+    totalRevenuePounds: number;
+  };
+  comparison?: Array<{
+    classification: 'efficient' | 'engaged' | 'time-wasting' | 'balanced';
+  }>;
+}
+
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"],
+  });
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<ActivityRevenueData>({
+    queryKey: ['/api/analytics/activity-revenue'],
   });
 
   const { data: recentActivities, isLoading: activitiesLoading } = useQuery<Activity[]>({
@@ -34,42 +53,54 @@ export default function Dashboard() {
     queryKey: ["/api/quality-issues/recent"],
   });
 
+  const totalInteractions = analytics?.activity?.totalInteractions ?? 0;
+  const totalRevenue = analytics?.revenue?.totalRevenuePounds ?? 0;
+  const efficientCount = (analytics?.comparison?.filter(c => c.classification === 'efficient') ?? []).length;
+  
   const statCards = [
     {
-      title: "Total Contacts",
-      value: stats?.totalContacts || 0,
-      icon: Users,
-      testId: "stat-contacts",
+      title: "Total Interactions",
+      value: totalInteractions,
+      icon: Phone,
+      testId: "stat-interactions",
+      loading: analyticsLoading,
     },
     {
-      title: "Total Companies",
-      value: stats?.totalCompanies || 0,
-      icon: Briefcase,
-      testId: "stat-companies",
+      title: "Total Revenue",
+      value: `£${Math.round(totalRevenue).toLocaleString()}`,
+      icon: DollarSign,
+      testId: "stat-revenue",
+      loading: analyticsLoading,
+    },
+    {
+      title: "Revenue per Interaction",
+      value: totalInteractions > 0
+        ? `£${Math.round(totalRevenue / totalInteractions).toLocaleString()}`
+        : '£0',
+      icon: TrendingUp,
+      testId: "stat-revenue-per-interaction",
+      loading: analyticsLoading,
+    },
+    {
+      title: "Efficient Companies",
+      value: efficientCount,
+      icon: CheckCircle,
+      testId: "stat-efficient-companies",
+      loading: analyticsLoading,
     },
     {
       title: "Open Deals",
       value: stats?.openDeals || 0,
-      icon: TrendingUp,
+      icon: Briefcase,
       testId: "stat-deals",
-    },
-    {
-      title: "Open Deal Value",
-      value: `£${(stats?.openDealValue || 0).toLocaleString()}`,
-      icon: DollarSign,
-      testId: "stat-deal-value",
-    },
-    {
-      title: "Activities This Week",
-      value: stats?.activitiesThisWeek || 0,
-      icon: Calendar,
-      testId: "stat-activities",
+      loading: statsLoading,
     },
     {
       title: "Open Quality Issues",
       value: stats?.openQualityIssues || 0,
       icon: AlertTriangle,
       testId: "stat-issues",
+      loading: statsLoading,
     },
   ];
 
@@ -116,7 +147,7 @@ export default function Dashboard() {
               <card.icon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              {statsLoading ? (
+              {card.loading ? (
                 <Skeleton className="h-8 w-24" />
               ) : (
                 <div className="text-2xl font-bold" data-testid={card.testId}>
