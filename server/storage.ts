@@ -278,12 +278,39 @@ export class DatabaseStorage implements IStorage {
       return undefined;
     }
 
-    const [companyContacts, companyDeals, companyActivities, companyFilesData] = await Promise.all([
+    const [companyContacts, companyDeals, directActivities, contactActivities, companyFilesData] = await Promise.all([
       db.select().from(contacts).where(eq(contacts.companyId, id)).orderBy(desc(contacts.createdAt)),
       db.select().from(deals).where(eq(deals.companyId, id)).orderBy(desc(deals.createdAt)),
+      // Activities linked directly to the company
       db.select().from(activities).where(eq(activities.companyId, id)).orderBy(desc(activities.activityDate)),
+      // Activities linked to contacts who work for this company
+      db.select({
+        id: activities.id,
+        type: activities.type,
+        title: activities.title,
+        description: activities.description,
+        activityDate: activities.activityDate,
+        companyId: activities.companyId,
+        contactId: activities.contactId,
+        dealId: activities.dealId,
+        userId: activities.userId,
+        createdAt: activities.createdAt,
+        updatedAt: activities.updatedAt,
+      })
+      .from(activities)
+      .innerJoin(contacts, eq(activities.contactId, contacts.id))
+      .where(eq(contacts.companyId, id))
+      .orderBy(desc(activities.activityDate)),
       db.select().from(companyFiles).where(eq(companyFiles.companyId, id)).orderBy(desc(companyFiles.createdAt)),
     ]);
+
+    // Merge and deduplicate activities (in case an activity has both company and contact link)
+    const activityMap = new Map<string, Activity>();
+    [...directActivities, ...contactActivities].forEach(activity => {
+      activityMap.set(activity.id, activity);
+    });
+    const companyActivities = Array.from(activityMap.values())
+      .sort((a, b) => new Date(b.activityDate).getTime() - new Date(a.activityDate).getTime());
 
     return {
       company,
@@ -417,14 +444,60 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createActivity(activityData: InsertActivity): Promise<Activity> {
-    const [activity] = await db.insert(activities).values(activityData).returning();
+    // Auto-resolve companyId from contactId if not provided
+    let finalData = { ...activityData };
+    
+    if (activityData.contactId && !activityData.companyId) {
+      const contact = await db.select().from(contacts).where(eq(contacts.id, activityData.contactId)).limit(1);
+      if (contact[0]?.companyId) {
+        finalData.companyId = contact[0].companyId;
+      }
+    }
+    
+    // Validate that contact and company are aligned (prevent mismatch)
+    if (finalData.contactId && finalData.companyId) {
+      const contact = await db.select().from(contacts).where(eq(contacts.id, finalData.contactId)).limit(1);
+      if (contact[0] && contact[0].companyId && contact[0].companyId !== finalData.companyId) {
+        throw new Error(`Contact belongs to a different company. Cannot link activity to both.`);
+      }
+    }
+    
+    const [activity] = await db.insert(activities).values(finalData).returning();
     return activity;
   }
 
   async updateActivity(id: string, activityData: Partial<InsertActivity>): Promise<Activity> {
+    // Get current activity to merge with updates
+    const [currentActivity] = await db.select().from(activities).where(eq(activities.id, id));
+    if (!currentActivity) {
+      throw new Error("Activity not found");
+    }
+    
+    // Merge current data with updates
+    let finalData = { ...activityData };
+    const mergedContactId = finalData.contactId !== undefined ? finalData.contactId : currentActivity.contactId;
+    const mergedCompanyId = finalData.companyId !== undefined ? finalData.companyId : currentActivity.companyId;
+    
+    // Auto-resolve companyId from contactId if contactId changed but companyId didn't
+    if (finalData.contactId && finalData.contactId !== currentActivity.contactId && !finalData.companyId) {
+      const contact = await db.select().from(contacts).where(eq(contacts.id, finalData.contactId)).limit(1);
+      if (contact[0]?.companyId) {
+        finalData.companyId = contact[0].companyId;
+      }
+    }
+    
+    // Validate that contact and company are aligned (prevent mismatch)
+    if (mergedContactId && (finalData.companyId !== undefined ? finalData.companyId : mergedCompanyId)) {
+      const contact = await db.select().from(contacts).where(eq(contacts.id, mergedContactId)).limit(1);
+      const targetCompanyId = finalData.companyId !== undefined ? finalData.companyId : mergedCompanyId;
+      if (contact[0] && contact[0].companyId && contact[0].companyId !== targetCompanyId) {
+        throw new Error(`Contact belongs to a different company. Cannot link activity to both.`);
+      }
+    }
+    
     const [activity] = await db
       .update(activities)
-      .set({ ...activityData, updatedAt: new Date() })
+      .set({ ...finalData, updatedAt: new Date() })
       .where(eq(activities.id, id))
       .returning();
     if (!activity) {

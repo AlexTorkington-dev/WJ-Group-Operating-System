@@ -88,16 +88,20 @@ export default function Activities() {
 
   const createMutation = useMutation({
     mutationFn: async (data: InsertActivity) => {
-      return await apiRequest("POST", "/api/activities", data);
+      const response = await apiRequest("POST", "/api/activities", data);
+      return await response.json();
     },
-    onSuccess: (newActivity) => {
+    onSuccess: (newActivity: Activity) => {
       // Optimistically update cache with new activity
       queryClient.setQueryData(["/api/activities"], (old: Activity[] | undefined) => {
         return old ? [newActivity, ...old] : [newActivity];
       });
       
-      // Also invalidate recent activities
+      // Also invalidate recent activities and company details
       queryClient.invalidateQueries({ queryKey: ["/api/activities/recent"] });
+      if (newActivity.companyId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/companies", newActivity.companyId, "details"] });
+      }
       
       setIsCreateDialogOpen(false);
       form.reset();
@@ -114,6 +118,32 @@ export default function Activities() {
       });
     },
   });
+
+  // Auto-populate company when contact is selected
+  useEffect(() => {
+    const subscription = form.watch((value, { name }) => {
+      if (name === "contactId") {
+        if (value.contactId) {
+          // Contact selected - align company with contact's company
+          const selectedContact = contacts?.find(c => c.id === value.contactId);
+          if (selectedContact?.companyId) {
+            form.setValue("companyId", selectedContact.companyId);
+          } else {
+            // Contact has no company - clear companyId to prevent mismatch and show warning
+            form.setValue("companyId", undefined as any);
+            toast({
+              title: "Notice",
+              description: "This contact is not linked to a company. Please select a company manually if needed.",
+              variant: "default",
+            });
+          }
+        }
+        // If contactId is cleared, don't automatically clear companyId
+        // User might want activity linked to company without specific contact
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form, contacts, toast]);
 
   // Handle query params for pre-selecting company and auto-opening dialog
   useEffect(() => {

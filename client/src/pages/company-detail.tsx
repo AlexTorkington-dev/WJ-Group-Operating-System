@@ -500,6 +500,9 @@ export default function CompanyDetail() {
                 <Card key={activity.id} data-testid={`card-activity-${activity.id}`}>
                   <CardHeader className="flex flex-row items-start justify-between gap-1 space-y-0 pb-4">
                     <div className="flex-1">
+                      <CardTitle className="text-base mb-2" data-testid={`activity-title-${activity.id}`}>
+                        {activity.title}
+                      </CardTitle>
                       <div className="flex items-center gap-2">
                         <Badge variant="outline">{activity.type}</Badge>
                         <span className="text-sm text-muted-foreground">
