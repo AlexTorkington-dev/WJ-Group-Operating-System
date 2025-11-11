@@ -517,7 +517,11 @@ export interface CompanyAnalyticsSummary {
   activityToRevenueRatio: number; // revenue per interaction
   activityPercentile: PercentileSummary;
   revenuePercentile: PercentileSummary;
-  classification: 'success' | 'lagging' | 'average'; // success = high activity + high revenue, lagging = high activity + low revenue
+  classification: 'efficient' | 'engaged' | 'time-wasting' | 'balanced'; 
+  // efficient = low activity + high revenue (best ROI)
+  // engaged = high activity + high revenue (good but less efficient)
+  // time-wasting = high activity + low revenue (poor ROI)
+  // balanced = all other combinations
 }
 
 export interface ComparisonMeta {
