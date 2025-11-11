@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -53,7 +53,8 @@ export default function Activities() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const searchParams = new URLSearchParams(useSearch());
+  const search = useSearch();
+  const hasProcessedParams = useRef(false);
 
   const { data: activities, isLoading } = useQuery<Activity[]>({
     queryKey: ["/api/activities"],
@@ -87,11 +88,17 @@ export default function Activities() {
 
   const createMutation = useMutation({
     mutationFn: async (data: InsertActivity) => {
-      return await apiRequest("POST", "/api/activities", data);
+      return await apiRequest<Activity>("POST", "/api/activities", data);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
+    onSuccess: (newActivity) => {
+      // Optimistically update cache with new activity
+      queryClient.setQueryData(["/api/activities"], (old: Activity[] | undefined) => {
+        return old ? [newActivity, ...old] : [newActivity];
+      });
+      
+      // Also invalidate recent activities
       queryClient.invalidateQueries({ queryKey: ["/api/activities/recent"] });
+      
       setIsCreateDialogOpen(false);
       form.reset();
       toast({
@@ -110,10 +117,15 @@ export default function Activities() {
 
   // Handle query params for pre-selecting company and auto-opening dialog
   useEffect(() => {
+    if (hasProcessedParams.current || !search || !companies) return;
+    
+    const searchParams = new URLSearchParams(search);
     const companyId = searchParams.get('companyId');
     const openDialog = searchParams.get('openDialog');
     
-    if (openDialog === '1' && companyId && companies) {
+    if (openDialog === '1' && companyId) {
+      hasProcessedParams.current = true;
+      
       // Auto-open dialog with company preselected
       setIsCreateDialogOpen(true);
       form.reset({
@@ -130,7 +142,7 @@ export default function Activities() {
       // Clear query params
       window.history.replaceState({}, '', '/activities');
     }
-  }, [searchParams, companies, form, user]);
+  }, [search, companies, form, user]);
 
   const getCompanyName = (companyId: string | null) => {
     if (!companyId) return null;
@@ -149,7 +161,12 @@ export default function Activities() {
   };
 
   const onSubmit = (data: InsertActivity) => {
-    createMutation.mutate(data);
+    // Ensure activityDate is a Date object
+    const submitData = {
+      ...data,
+      activityDate: data.activityDate instanceof Date ? data.activityDate : new Date(data.activityDate),
+    };
+    createMutation.mutate(submitData);
   };
 
   const filteredActivities = selectedType
@@ -244,9 +261,11 @@ export default function Activities() {
                             <Badge variant="secondary" className="capitalize">
                               {activity.type}
                             </Badge>
-                            <span className="text-xs text-muted-foreground">
-                              {format(new Date(activity.activityDate), "MMM d, yyyy 'at' h:mm a")}
-                            </span>
+                            {activity.activityDate && (
+                              <span className="text-xs text-muted-foreground">
+                                {format(new Date(activity.activityDate), "MMM d, yyyy 'at' h:mm a")}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>

@@ -177,6 +177,7 @@ export const insertActivitySchema = createInsertSchema(activities)
   })
   .extend({
     companyId: z.string().min(1, "Company is required"),
+    activityDate: z.coerce.date(),
   });
 
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
