@@ -10,6 +10,53 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
+### Activity-Company Linking System (November 11, 2025)
+
+Implemented comprehensive activity-company linking to ensure activities are properly connected to companies, solving a critical data integrity issue where 99.9% of activities lacked company associations.
+
+**Problem Solved:**
+- Only 5 out of 5,029 activities (0.1%) were linked to companies
+- Company detail pages showed no activities despite thousands existing in the system
+- No automatic linking when creating activities via contacts
+
+**Solution Implemented:**
+
+1. **Automatic Linking on Creation:**
+   - Contact selection auto-populates `companyId` from contact's company
+   - Frontend validates and shows toast notification if contact has no company
+   - Cache invalidation ensures company pages refresh immediately
+
+2. **Backend Validation & Reconciliation:**
+   - `createActivity()` and `updateActivity()` auto-resolve `companyId` from `contactId`
+   - Validates contact/company alignment to prevent mismatched data
+   - Rejects submissions with conflicting contact/company pairs
+
+3. **Dual-Source Activity Queries:**
+   - Company detail pages show activities from TWO sources:
+     - Direct: `activities.companyId = companyId`
+     - Contact-based: Activities linked via `contactId → contact.companyId`
+   - Database-level ordering and map-based deduplication
+   - Complete activity history visible on company pages
+
+4. **Historical Data Migration:**
+   - Pattern-matching migration linked 2,894 legacy activities:
+     - 967 linked via company name in title (e.g., "Meeting with Acme Corp")
+     - 1,927 linked via contact full name in title (e.g., "Call with John Smith")
+   - Increased company linkage from 0.1% to 57.6%
+   - Remaining 2,130 activities (42.4%) have generic titles without clear company/contact references
+
+**Technical Implementation:**
+- Frontend: `client/src/pages/activities.tsx` with watch-based form updates
+- Backend: `server/storage.ts` reconciliation in create/update methods
+- UI: `client/src/pages/company-detail.tsx` with dual-source activity display
+- Migration: SQL pattern matching using `LOWER()` and `LIKE` operations
+
+**User Value:**
+- Complete activity history visible on company pages
+- No manual linking required when logging activities
+- Data integrity enforced automatically
+- Historical data recovered through intelligent pattern matching
+
 ### Activity-Revenue Analytics (November 11, 2025)
 
 Added comprehensive analytics to show the correlation between customer engagement (calls and meetings) and revenue, helping identify which customers are worth the time and which represent time-wasting areas.
