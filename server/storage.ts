@@ -1333,10 +1333,12 @@ export class DatabaseStorage implements IStorage {
         const revenueBand: 'lagging' | 'average' | 'leading' =
           c.revenue >= revenueP75 ? 'leading' : c.revenue <= revenueP25 ? 'lagging' : 'average';
 
-        const classification: 'success' | 'lagging' | 'average' =
-          activityBand === 'leading' && revenueBand === 'leading' ? 'success' :
-          activityBand === 'leading' && revenueBand === 'lagging' ? 'lagging' :
-          'average';
+        // Efficiency-based classification: reward low effort + high returns
+        const classification: 'efficient' | 'engaged' | 'time-wasting' | 'balanced' =
+          revenueBand === 'leading' && activityBand === 'lagging' ? 'efficient' :      // Best: low activity + high revenue
+          revenueBand === 'leading' && activityBand === 'leading' ? 'engaged' :        // Good: high activity + high revenue
+          revenueBand === 'lagging' && activityBand === 'leading' ? 'time-wasting' :   // Bad: high activity + low revenue
+          'balanced';
 
         return {
           companyId: c.companyId,
