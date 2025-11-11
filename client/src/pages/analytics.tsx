@@ -659,7 +659,392 @@ export default function Analytics() {
             </Card>
           </div>
         </div>
+
+        {/* Activity-Revenue Analytics Section */}
+        <ActivityRevenueAnalytics />
       </div>
+    </div>
+  );
+}
+
+interface MonthlyTrend {
+  bucketStart: string;
+  bucketEnd: string;
+  label: string;
+  calls: number;
+  meetings: number;
+  interactions: number;
+  closedWonPounds: number;
+  funnelPounds: number;
+  fireFunnelPounds: number;
+  totalRevenuePounds: number;
+  marginPounds?: number;
+  marginPercent?: number;
+}
+
+interface ActivityRevenueData {
+  scope: 'organization' | 'company';
+  range: {
+    from: string;
+    to: string;
+    granularity: 'day' | 'week' | 'month';
+  };
+  activity: {
+    totalCalls: number;
+    totalMeetings: number;
+    totalInteractions: number;
+    averagePerBucket: number;
+    latestBucketDelta: number;
+  };
+  revenue: {
+    closedWonPounds: number;
+    funnelPounds: number;
+    fireFunnelPounds: number;
+    totalRevenuePounds: number;
+    marginPounds?: number;
+    marginPercent?: number;
+    averagePerBucket: number;
+  };
+  trends: MonthlyTrend[];
+  comparisonMeta?: {
+    totalCompanies: number;
+    activityThresholds: { p25: number; p50: number; p75: number };
+    revenueThresholds: { p25: number; p50: number; p75: number };
+  };
+  comparison?: Array<{
+    companyId: string;
+    companyName: string;
+    division: string | null;
+    callCount: number;
+    meetingCount: number;
+    interactionCount: number;
+    totalRevenuePounds: number;
+    marginPounds?: number;
+    activityToRevenueRatio: number;
+    activityPercentile: {
+      percentileRank: number;
+      percentileBand: 'lagging' | 'average' | 'leading';
+      threshold25: number;
+      threshold50: number;
+      threshold75: number;
+    };
+    revenuePercentile: {
+      percentileRank: number;
+      percentileBand: 'lagging' | 'average' | 'leading';
+      threshold25: number;
+      threshold50: number;
+      threshold75: number;
+    };
+    classification: 'success' | 'lagging' | 'average';
+  }>;
+}
+
+function ActivityRevenueAnalytics() {
+  const { data: analytics, isLoading, error } = useQuery<ActivityRevenueData>({
+    queryKey: ['/api/analytics/activity-revenue'],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 mt-8">
+        <h2 className="text-2xl font-bold">Activity & Revenue Analysis</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card><CardContent className="h-32" /></Card>
+          <Card><CardContent className="h-32" /></Card>
+          <Card><CardContent className="h-32" /></Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !analytics) {
+    return (
+      <div className="space-y-4 mt-8">
+        <h2 className="text-2xl font-bold">Activity & Revenue Analysis</h2>
+        <Card>
+          <CardContent className="py-8 text-center">
+            <p className="text-destructive">Failed to load activity-revenue analytics</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const { activity, revenue, comparisonMeta, comparison } = analytics;
+
+  // Helper to get badge color based on classification
+  const getClassificationBadge = (classification: 'success' | 'lagging' | 'average') => {
+    switch (classification) {
+      case 'success':
+        return { variant: 'default' as const, label: 'Success', className: 'bg-green-600 text-white hover:bg-green-700' };
+      case 'lagging':
+        return { variant: 'destructive' as const, label: 'Time Wasting', className: '' };
+      case 'average':
+        return { variant: 'secondary' as const, label: 'Average', className: '' };
+    }
+  };
+
+  return (
+    <div className="space-y-4 mt-8" data-testid="activity-revenue-analytics">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold">Activity & Revenue Analysis</h2>
+        <p className="text-sm text-muted-foreground">
+          {comparisonMeta && `${comparisonMeta.totalCompanies} companies analyzed`}
+        </p>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Interactions</CardTitle>
+            <Phone className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-org-total-interactions">
+              {activity.totalInteractions.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {activity.totalCalls} calls, {activity.totalMeetings} meetings
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-org-total-revenue">
+              £{Math.round(revenue.totalRevenuePounds).toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Past 90 days
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Revenue per Interaction</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-org-revenue-per-interaction">
+              £{activity.totalInteractions > 0 
+                ? Math.round(revenue.totalRevenuePounds / activity.totalInteractions).toLocaleString()
+                : '0'}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Organization average
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Success Companies</CardTitle>
+            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600 dark:text-green-500" data-testid="text-org-success-count">
+              {comparison?.filter(c => c.classification === 'success').length || 0}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              High activity & revenue
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Scatter Plot: Activity vs Revenue Correlation */}
+      {comparison && comparison.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Activity-Revenue Correlation</CardTitle>
+            <CardDescription>
+              Visual relationship between customer interactions and revenue. Success pattern companies (green) show high activity with high revenue, 
+              while time-wasting patterns (red) show high activity with low revenue.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={400}>
+              <LineChart
+                data={comparison.map(c => ({
+                  name: c.companyName,
+                  interactions: c.interactionCount,
+                  revenue: Math.round(c.totalRevenuePounds),
+                  classification: c.classification,
+                }))}
+                margin={{ top: 20, right: 30, left: 20, bottom: 80 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis 
+                  dataKey="interactions" 
+                  type="number"
+                  label={{ value: 'Total Interactions (Calls + Meetings)', position: 'insideBottom', offset: -10 }}
+                  className="text-xs"
+                />
+                <YAxis 
+                  dataKey="revenue" 
+                  type="number"
+                  label={{ value: 'Revenue (£)', angle: -90, position: 'insideLeft' }}
+                  className="text-xs"
+                />
+                <Tooltip 
+                  contentStyle={{ 
+                    backgroundColor: 'hsl(var(--card))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: '6px'
+                  }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload[0]) return null;
+                    const data = payload[0].payload;
+                    const badge = getClassificationBadge(data.classification);
+                    return (
+                      <div className="bg-card border border-border rounded-md p-3 text-xs space-y-1">
+                        <p className="font-medium">{data.name}</p>
+                        <p>Interactions: {data.interactions}</p>
+                        <p>Revenue: £{data.revenue.toLocaleString()}</p>
+                        <p>
+                          <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${badge.className || ''}`}>
+                            {badge.label}
+                          </span>
+                        </p>
+                      </div>
+                    );
+                  }}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey="revenue" 
+                  stroke="hsl(var(--primary))" 
+                  strokeWidth={2}
+                  dot={(props: any) => {
+                    const { cx, cy, payload } = props;
+                    const badge = getClassificationBadge(payload.classification);
+                    const color = payload.classification === 'success' 
+                      ? 'rgb(22, 163, 74)' 
+                      : payload.classification === 'lagging'
+                      ? 'hsl(var(--destructive))'
+                      : 'hsl(var(--muted-foreground))';
+                    return (
+                      <circle 
+                        cx={cx} 
+                        cy={cy} 
+                        r={6} 
+                        fill={color}
+                        stroke="white"
+                        strokeWidth={2}
+                      />
+                    );
+                  }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Company Comparison Table */}
+      {comparison && comparison.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Company Performance Comparison</CardTitle>
+            <CardDescription>
+              Companies ranked by activity and revenue correlation. "Success" indicates high activity with high revenue, 
+              while "Time Wasting" shows high activity but low revenue returns.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/50">
+                      <th className="p-3 text-left font-medium">Company</th>
+                      <th className="p-3 text-center font-medium">Division</th>
+                      <th className="p-3 text-right font-medium">Calls</th>
+                      <th className="p-3 text-right font-medium">Meetings</th>
+                      <th className="p-3 text-right font-medium">Total</th>
+                      <th className="p-3 text-right font-medium">Revenue</th>
+                      <th className="p-3 text-right font-medium">Per Interaction</th>
+                      <th className="p-3 text-center font-medium">Classification</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.map((company) => {
+                      const badge = getClassificationBadge(company.classification);
+                      return (
+                        <tr 
+                          key={company.companyId} 
+                          className="border-b last:border-0 hover-elevate"
+                          data-testid={`row-company-${company.companyId}`}
+                        >
+                          <td className="p-3 font-medium">{company.companyName}</td>
+                          <td className="p-3 text-center">
+                            {company.division && (
+                              <span className="text-xs text-muted-foreground">{company.division}</span>
+                            )}
+                          </td>
+                          <td className="p-3 text-right text-muted-foreground">{company.callCount}</td>
+                          <td className="p-3 text-right text-muted-foreground">{company.meetingCount}</td>
+                          <td className="p-3 text-right font-medium">{company.interactionCount}</td>
+                          <td className="p-3 text-right font-medium">£{Math.round(company.totalRevenuePounds).toLocaleString()}</td>
+                          <td className="p-3 text-right text-muted-foreground">
+                            £{company.interactionCount > 0 
+                              ? Math.round(company.activityToRevenueRatio).toLocaleString()
+                              : '0'}
+                          </td>
+                          <td className="p-3 text-center">
+                            <span 
+                              className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${badge.className || ''}`}
+                              data-testid={`badge-classification-${company.companyId}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Percentile Information */}
+            {comparisonMeta && (
+              <div className="mt-4 p-4 rounded-md bg-muted/50 text-xs space-y-2">
+                <p className="font-medium">Classification Criteria:</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-muted-foreground mb-1">Activity Thresholds:</p>
+                    <div className="space-y-0.5">
+                      <p>Leading: ≥{Math.round(comparisonMeta.activityThresholds.p75)} interactions</p>
+                      <p>Average: {Math.round(comparisonMeta.activityThresholds.p25)}–{Math.round(comparisonMeta.activityThresholds.p75)}</p>
+                      <p>Lagging: ≤{Math.round(comparisonMeta.activityThresholds.p25)}</p>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground mb-1">Revenue Thresholds:</p>
+                    <div className="space-y-0.5">
+                      <p>Leading: ≥£{Math.round(comparisonMeta.revenueThresholds.p75).toLocaleString()}</p>
+                      <p>Average: £{Math.round(comparisonMeta.revenueThresholds.p25).toLocaleString()}–£{Math.round(comparisonMeta.revenueThresholds.p75).toLocaleString()}</p>
+                      <p>Lagging: ≤£{Math.round(comparisonMeta.revenueThresholds.p25).toLocaleString()}</p>
+                    </div>
+                  </div>
+                </div>
+                <p className="text-muted-foreground mt-2">
+                  <strong>Success:</strong> High activity + High revenue | 
+                  <strong className="ml-2">Time Wasting:</strong> High activity + Low revenue | 
+                  <strong className="ml-2">Average:</strong> All other combinations
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

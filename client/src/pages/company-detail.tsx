@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Users, Briefcase, Calendar, FileText, PoundSterling, Plus } from "lucide-react";
+import { ArrowLeft, Building2, Mail, Phone, MapPin, Globe, Users, Briefcase, Calendar, FileText, PoundSterling, Plus, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import type { Company, Contact, Deal, Activity, CompanyFile } from "@shared/schema";
@@ -350,7 +350,7 @@ export default function CompanyDetail() {
       </Card>
 
       <Tabs defaultValue="contacts" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="contacts" data-testid="tab-contacts">
             <Users className="h-4 w-4 mr-2" />
             Contacts ({contacts.length})
@@ -362,6 +362,10 @@ export default function CompanyDetail() {
           <TabsTrigger value="activities" data-testid="tab-activities">
             <Calendar className="h-4 w-4 mr-2" />
             Activities ({activities.length})
+          </TabsTrigger>
+          <TabsTrigger value="analytics" data-testid="tab-analytics">
+            <TrendingUp className="h-4 w-4 mr-2" />
+            Analytics
           </TabsTrigger>
           <TabsTrigger value="files" data-testid="tab-files">
             <FileText className="h-4 w-4 mr-2" />
@@ -515,6 +519,10 @@ export default function CompanyDetail() {
           )}
         </TabsContent>
 
+        <TabsContent value="analytics" className="space-y-4 mt-6">
+          <CompanyAnalytics companyId={id!} />
+        </TabsContent>
+
         <TabsContent value="files" className="space-y-4 mt-6">
           {files.length === 0 ? (
             <Card>
@@ -561,6 +569,162 @@ export default function CompanyDetail() {
           )}
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+interface CompanyAnalyticsProps {
+  companyId: string;
+}
+
+function CompanyAnalytics({ companyId }: CompanyAnalyticsProps) {
+  const { data: analytics, isLoading, error } = useQuery({
+    queryKey: [`/api/analytics/activity-revenue?companyId=${companyId}`],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="py-8 text-center">
+          <p className="text-destructive">Failed to load analytics</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!analytics) return null;
+
+  const { activity, revenue, trends } = analytics;
+
+  return (
+    <div className="space-y-4" data-testid="analytics-container">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Interactions</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-interactions">
+              {activity.totalInteractions.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {activity.totalCalls} calls, {activity.totalMeetings} meetings
+            </p>
+            {activity.latestBucketDelta !== 0 && (
+              <p className={`text-xs mt-1 ${activity.latestBucketDelta > 0 ? 'text-green-600 dark:text-green-500' : 'text-red-600 dark:text-red-500'}`}>
+                {activity.latestBucketDelta > 0 ? '+' : ''}{activity.latestBucketDelta} vs previous period
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <PoundSterling className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-revenue">
+              £{revenue.totalRevenuePounds.toLocaleString()}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Avg £{Math.round(revenue.averagePerBucket).toLocaleString()} per period
+            </p>
+            {revenue.marginPounds !== undefined && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Margin: £{Math.round(revenue.marginPounds).toLocaleString()} ({revenue.marginPercent?.toFixed(1)}%)
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Revenue per Interaction</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-revenue-per-interaction">
+              £{activity.totalInteractions > 0 
+                ? Math.round(revenue.totalRevenuePounds / activity.totalInteractions).toLocaleString()
+                : '0'}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Efficiency metric
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Trends Table */}
+      {trends && trends.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Activity & Revenue Trends</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-md border">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/50">
+                      <th className="p-3 text-left font-medium">Period</th>
+                      <th className="p-3 text-right font-medium">Calls</th>
+                      <th className="p-3 text-right font-medium">Meetings</th>
+                      <th className="p-3 text-right font-medium">Total</th>
+                      <th className="p-3 text-right font-medium">Revenue</th>
+                      <th className="p-3 text-right font-medium">Per Interaction</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trends.map((trend, idx) => (
+                      <tr key={idx} className="border-b last:border-0" data-testid={`row-trend-${idx}`}>
+                        <td className="p-3 font-medium">{trend.label}</td>
+                        <td className="p-3 text-right text-muted-foreground">{trend.calls}</td>
+                        <td className="p-3 text-right text-muted-foreground">{trend.meetings}</td>
+                        <td className="p-3 text-right font-medium">{trend.interactions}</td>
+                        <td className="p-3 text-right font-medium">£{Math.round(trend.totalRevenuePounds).toLocaleString()}</td>
+                        <td className="p-3 text-right text-muted-foreground">
+                          £{trend.interactions > 0 ? Math.round(trend.totalRevenuePounds / trend.interactions).toLocaleString() : '0'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {revenue.closedWonPounds > 0 && (
+              <div className="mt-4 text-xs text-muted-foreground space-y-1">
+                <p>Revenue breakdown:</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>Closed Won: £{Math.round(revenue.closedWonPounds).toLocaleString()}</div>
+                  <div>Sales Funnel: £{Math.round(revenue.funnelPounds).toLocaleString()}</div>
+                  <div>Fire Funnel: £{Math.round(revenue.fireFunnelPounds).toLocaleString()}</div>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {trends.length === 0 && (
+        <Card>
+          <CardContent className="py-8 text-center">
+            <p className="text-muted-foreground">No activity or revenue data available for the selected period</p>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
