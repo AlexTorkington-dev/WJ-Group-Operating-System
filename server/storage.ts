@@ -148,6 +148,15 @@ export interface IStorage {
       closedLostCount: number;
     }>;
   }>;
+
+  // Activity/Revenue Analytics
+  getActivityRevenueAnalytics(params: {
+    companyId?: string;
+    from?: Date;
+    to?: Date;
+    granularity?: 'day' | 'week' | 'month';
+    includeMargin?: boolean;
+  }): Promise<import("@shared/schema").AnalyticsResponse>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -867,6 +876,437 @@ export class DatabaseStorage implements IStorage {
         closedWonCount: Number(row.closedWonCount || 0),
         closedLostCount: Number(row.closedLostCount || 0),
       })),
+    };
+  }
+
+  async getActivityRevenueAnalytics(params: {
+    companyId?: string;
+    from?: Date;
+    to?: Date;
+    granularity?: 'day' | 'week' | 'month';
+    includeMargin?: boolean;
+  }): Promise<import("@shared/schema").AnalyticsResponse> {
+    const { format: formatDate, startOfDay, endOfDay, startOfMonth, endOfMonth, parseISO } = await import("date-fns");
+    
+    // Set defaults: 90 days ago to today, month granularity
+    const to = params.to || new Date();
+    const from = params.from || sub(to, { days: 90 });
+    const granularity = params.granularity || 'month';
+    const includeMargin = params.includeMargin ?? true;
+    const isCompanyScope = !!params.companyId;
+
+    // Build date truncation expression based on granularity
+    const dateTrunc = (dateField: any) => {
+      switch (granularity) {
+        case 'day':
+          return sql`date_trunc('day', ${dateField})`;
+        case 'week':
+          return sql`date_trunc('week', ${dateField})`;
+        case 'month':
+        default:
+          return sql`date_trunc('month', ${dateField})`;
+      }
+    };
+
+    const formatBucketLabel = (isoDate: string) => {
+      const date = parseISO(isoDate);
+      switch (granularity) {
+        case 'day':
+          return formatDate(date, 'MMM d, yyyy');
+        case 'week':
+          return formatDate(date, "'Week of' MMM d, yyyy");
+        case 'month':
+        default:
+          return formatDate(date, 'MMM yyyy');
+      }
+    };
+
+    // 1. Query activity data (calls + meetings only)
+    const activityWhere = [
+      gte(activities.activityDate, from),
+      sql`${activities.activityDate} <= ${to}`,
+      sql`${activities.type} IN ('call', 'meeting')`,
+      ...(isCompanyScope && params.companyId ? [eq(activities.companyId, params.companyId)] : []),
+    ];
+
+    const activityData = await db
+      .select({
+        companyId: activities.companyId,
+        companyName: companies.name,
+        division: companies.division,
+        bucket: sql<string>`to_char(${dateTrunc(activities.activityDate)}, 'YYYY-MM-DD"T00:00:00Z"')`,
+        callCount: sql<number>`count(*) filter (where ${activities.type} = 'call')`,
+        meetingCount: sql<number>`count(*) filter (where ${activities.type} = 'meeting')`,
+      })
+      .from(activities)
+      .leftJoin(companies, eq(activities.companyId, companies.id))
+      .where(and(...activityWhere))
+      .groupBy(
+        activities.companyId,
+        companies.name,
+        companies.division,
+        sql`date_trunc('${sql.raw(granularity)}', ${activities.activityDate})`
+      )
+      .orderBy(sql`date_trunc('${sql.raw(granularity)}', ${activities.activityDate})`);
+
+    // 2. Query revenue data from closed_won deals (already in pounds)
+    const dealWhere = [
+      gte(deals.createdAt, from),
+      sql`${deals.createdAt} <= ${to}`,
+      eq(deals.stage, 'closed_won'),
+      ...(isCompanyScope && params.companyId ? [eq(deals.companyId, params.companyId)] : []),
+    ];
+
+    const dealsRevenue = await db
+      .select({
+        companyId: deals.companyId,
+        companyName: companies.name,
+        division: companies.division,
+        bucket: sql<string>`to_char(${dateTrunc(deals.createdAt)}, 'YYYY-MM-DD"T00:00:00Z"')`,
+        closedWonPounds: sql<number>`coalesce(sum(${deals.value}), 0)`,
+      })
+      .from(deals)
+      .leftJoin(companies, eq(deals.companyId, companies.id))
+      .where(and(...dealWhere))
+      .groupBy(
+        deals.companyId,
+        companies.name,
+        companies.division,
+        sql`date_trunc('${sql.raw(granularity)}', ${deals.createdAt})`
+      );
+
+    // 3. Query sales funnel revenue (convert pence to pounds)
+    const funnelWhere = [
+      gte(salesFunnelEntries.createdAt, from),
+      sql`${salesFunnelEntries.createdAt} <= ${to}`,
+      ...(isCompanyScope && params.companyId ? [eq(salesFunnelEntries.companyId, params.companyId)] : []),
+    ];
+
+    const funnelRevenue = await db
+      .select({
+        companyId: salesFunnelEntries.companyId,
+        companyName: companies.name,
+        division: companies.division,
+        bucket: sql<string>`to_char(${dateTrunc(salesFunnelEntries.createdAt)}, 'YYYY-MM-DD"T00:00:00Z"')`,
+        funnelPounds: sql<number>`coalesce(sum(${salesFunnelEntries.value}) / 100.0, 0)`,
+        marginPounds: includeMargin ? sql<number>`coalesce(sum(${salesFunnelEntries.marginPounds}) / 100.0, 0)` : sql<number>`0`,
+      })
+      .from(salesFunnelEntries)
+      .leftJoin(companies, eq(salesFunnelEntries.companyId, companies.id))
+      .where(and(...funnelWhere))
+      .groupBy(
+        salesFunnelEntries.companyId,
+        companies.name,
+        companies.division,
+        sql`date_trunc('${sql.raw(granularity)}', ${salesFunnelEntries.createdAt})`
+      );
+
+    // 4. Query fire funnel revenue (convert pence to pounds)
+    const fireFunnelWhere = [
+      gte(fireSalesFunnelEntries.createdAt, from),
+      sql`${fireSalesFunnelEntries.createdAt} <= ${to}`,
+      ...(isCompanyScope && params.companyId ? [eq(fireSalesFunnelEntries.companyId, params.companyId)] : []),
+    ];
+
+    const fireFunnelRevenue = await db
+      .select({
+        companyId: fireSalesFunnelEntries.companyId,
+        companyName: companies.name,
+        division: companies.division,
+        bucket: sql<string>`to_char(${dateTrunc(fireSalesFunnelEntries.createdAt)}, 'YYYY-MM-DD"T00:00:00Z"')`,
+        fireFunnelPounds: sql<number>`coalesce(sum(${fireSalesFunnelEntries.value}) / 100.0, 0)`,
+        marginPounds: includeMargin ? sql<number>`coalesce(sum(${fireSalesFunnelEntries.marginPounds}) / 100.0, 0)` : sql<number>`0`,
+      })
+      .from(fireSalesFunnelEntries)
+      .leftJoin(companies, eq(fireSalesFunnelEntries.companyId, companies.id))
+      .where(and(...fireFunnelWhere))
+      .groupBy(
+        fireSalesFunnelEntries.companyId,
+        companies.name,
+        companies.division,
+        sql`date_trunc('${sql.raw(granularity)}', ${fireSalesFunnelEntries.createdAt})`
+      );
+
+    // 5. Aggregate all data by company and bucket
+    type BucketKey = string;
+    type CompanyKey = string;
+    type AggregatedBucket = {
+      bucket: string;
+      calls: number;
+      meetings: number;
+      closedWonPounds: number;
+      funnelPounds: number;
+      fireFunnelPounds: number;
+      marginPounds: number;
+    };
+    type CompanyData = {
+      companyId: string;
+      companyName: string;
+      division: string | null;
+      buckets: Map<BucketKey, AggregatedBucket>;
+    };
+
+    const companyMap = new Map<CompanyKey, CompanyData>();
+    const allBuckets = new Set<string>();
+
+    // Helper to get or create company data
+    const getCompanyData = (companyId: string | null, name: string | null, division: string | null): CompanyData => {
+      const id = companyId || 'unknown';
+      if (!companyMap.has(id)) {
+        companyMap.set(id, {
+          companyId: id,
+          companyName: name || 'Unknown Company',
+          division,
+          buckets: new Map(),
+        });
+      }
+      return companyMap.get(id)!;
+    };
+
+    // Helper to get or create bucket
+    const getBucket = (company: CompanyData, bucket: string): AggregatedBucket => {
+      allBuckets.add(bucket);
+      if (!company.buckets.has(bucket)) {
+        company.buckets.set(bucket, {
+          bucket,
+          calls: 0,
+          meetings: 0,
+          closedWonPounds: 0,
+          funnelPounds: 0,
+          fireFunnelPounds: 0,
+          marginPounds: 0,
+        });
+      }
+      return company.buckets.get(bucket)!;
+    };
+
+    // Aggregate activity data
+    activityData.forEach((row) => {
+      const company = getCompanyData(row.companyId, row.companyName, row.division);
+      const bucket = getBucket(company, row.bucket);
+      bucket.calls += Number(row.callCount || 0);
+      bucket.meetings += Number(row.meetingCount || 0);
+    });
+
+    // Aggregate deal revenue
+    dealsRevenue.forEach((row) => {
+      const company = getCompanyData(row.companyId, row.companyName, row.division);
+      const bucket = getBucket(company, row.bucket);
+      bucket.closedWonPounds += Number(row.closedWonPounds || 0);
+    });
+
+    // Aggregate sales funnel revenue
+    funnelRevenue.forEach((row) => {
+      const company = getCompanyData(row.companyId, row.companyName, row.division);
+      const bucket = getBucket(company, row.bucket);
+      bucket.funnelPounds += Number(row.funnelPounds || 0);
+      if (includeMargin) {
+        bucket.marginPounds += Number(row.marginPounds || 0);
+      }
+    });
+
+    // Aggregate fire funnel revenue
+    fireFunnelRevenue.forEach((row) => {
+      const company = getCompanyData(row.companyId, row.companyName, row.division);
+      const bucket = getBucket(company, row.bucket);
+      bucket.fireFunnelPounds += Number(row.fireFunnelPounds || 0);
+      if (includeMargin) {
+        bucket.marginPounds += Number(row.marginPounds || 0);
+      }
+    });
+
+    // 6. Build trends array sorted by bucket
+    const sortedBuckets = Array.from(allBuckets).sort();
+    const trends: import("@shared/schema").MonthlyTrend[] = sortedBuckets.map((bucket, idx) => {
+      let totalCalls = 0;
+      let totalMeetings = 0;
+      let totalClosedWon = 0;
+      let totalFunnel = 0;
+      let totalFireFunnel = 0;
+      let totalMargin = 0;
+
+      companyMap.forEach((company) => {
+        const bucketData = company.buckets.get(bucket);
+        if (bucketData) {
+          totalCalls += bucketData.calls;
+          totalMeetings += bucketData.meetings;
+          totalClosedWon += bucketData.closedWonPounds;
+          totalFunnel += bucketData.funnelPounds;
+          totalFireFunnel += bucketData.fireFunnelPounds;
+          totalMargin += bucketData.marginPounds;
+        }
+      });
+
+      const bucketDate = parseISO(bucket);
+      const bucketEnd = granularity === 'month' ? endOfMonth(bucketDate) : granularity === 'day' ? endOfDay(bucketDate) : bucketDate;
+
+      return {
+        bucketStart: bucket,
+        bucketEnd: bucketEnd.toISOString().split('T')[0] + 'T00:00:00Z',
+        label: formatBucketLabel(bucket),
+        calls: totalCalls,
+        meetings: totalMeetings,
+        interactions: totalCalls + totalMeetings,
+        closedWonPounds: totalClosedWon,
+        funnelPounds: totalFunnel,
+        fireFunnelPounds: totalFireFunnel,
+        totalRevenuePounds: totalClosedWon + totalFunnel + totalFireFunnel,
+        ...(includeMargin && { marginPounds: totalMargin }),
+        ...(includeMargin && { marginPercent: (totalClosedWon + totalFunnel + totalFireFunnel) > 0 ? (totalMargin / (totalClosedWon + totalFunnel + totalFireFunnel)) * 100 : 0 }),
+      };
+    });
+
+    // 7. Calculate totals for ActivityMetrics and RevenueMetrics
+    const totalCalls = trends.reduce((sum, t) => sum + t.calls, 0);
+    const totalMeetings = trends.reduce((sum, t) => sum + t.meetings, 0);
+    const totalInteractions = totalCalls + totalMeetings;
+    const totalClosedWon = trends.reduce((sum, t) => sum + t.closedWonPounds, 0);
+    const totalFunnel = trends.reduce((sum, t) => sum + t.funnelPounds, 0);
+    const totalFireFunnel = trends.reduce((sum, t) => sum + t.fireFunnelPounds, 0);
+    const totalRevenue = totalClosedWon + totalFunnel + totalFireFunnel;
+    const totalMargin = trends.reduce((sum, t) => sum + (t.marginPounds || 0), 0);
+
+    const latestBucketDelta = trends.length >= 2 
+      ? (trends[trends.length - 1].interactions - trends[trends.length - 2].interactions)
+      : 0;
+
+    const activity: import("@shared/schema").ActivityMetrics = {
+      totalCalls,
+      totalMeetings,
+      totalInteractions,
+      averagePerBucket: trends.length > 0 ? totalInteractions / trends.length : 0,
+      latestBucketDelta,
+    };
+
+    const revenue: import("@shared/schema").RevenueMetrics = {
+      closedWonPounds: totalClosedWon,
+      funnelPounds: totalFunnel,
+      fireFunnelPounds: totalFireFunnel,
+      totalRevenuePounds: totalRevenue,
+      ...(includeMargin && { marginPounds: totalMargin }),
+      ...(includeMargin && { marginPercent: totalRevenue > 0 ? (totalMargin / totalRevenue) * 100 : 0 }),
+      averagePerBucket: trends.length > 0 ? totalRevenue / trends.length : 0,
+    };
+
+    // 8. For organization-wide, build comparison data with percentiles
+    let comparisonMeta: import("@shared/schema").ComparisonMeta | undefined;
+    let comparison: import("@shared/schema").CompanyAnalyticsSummary[] | undefined;
+
+    if (!isCompanyScope) {
+      // Build company summaries
+      const companySummaries: Array<{
+        companyId: string;
+        companyName: string;
+        division: string | null;
+        interactions: number;
+        revenue: number;
+        margin: number;
+      }> = Array.from(companyMap.values()).map((company) => {
+        let interactions = 0;
+        let revenue = 0;
+        let margin = 0;
+        company.buckets.forEach((bucket) => {
+          interactions += bucket.calls + bucket.meetings;
+          revenue += bucket.closedWonPounds + bucket.funnelPounds + bucket.fireFunnelPounds;
+          margin += bucket.marginPounds;
+        });
+        return {
+          companyId: company.companyId,
+          companyName: company.companyName,
+          division: company.division,
+          interactions,
+          revenue,
+          margin,
+        };
+      }).filter((c) => c.companyId !== 'unknown'); // Exclude unknown companies
+
+      // Calculate percentiles
+      const calculatePercentile = (values: number[], rank: number): number => {
+        if (values.length === 0) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        const idx = Math.floor((rank / 100) * (sorted.length - 1));
+        return sorted[idx] || 0;
+      };
+
+      const getPercentileRank = (value: number, values: number[]): number => {
+        if (values.length === 0) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        const rank = sorted.filter((v) => v < value).length;
+        return (rank / sorted.length) * 100;
+      };
+
+      const activityValues = companySummaries.map((c) => c.interactions);
+      const revenueValues = companySummaries.map((c) => c.revenue);
+
+      const activityP25 = calculatePercentile(activityValues, 25);
+      const activityP50 = calculatePercentile(activityValues, 50);
+      const activityP75 = calculatePercentile(activityValues, 75);
+      const revenueP25 = calculatePercentile(revenueValues, 25);
+      const revenueP50 = calculatePercentile(revenueValues, 50);
+      const revenueP75 = calculatePercentile(revenueValues, 75);
+
+      comparisonMeta = {
+        totalCompanies: companySummaries.length,
+        activityThresholds: { p25: activityP25, p50: activityP50, p75: activityP75 },
+        revenueThresholds: { p25: revenueP25, p50: revenueP50, p75: revenueP75 },
+      };
+
+      comparison = companySummaries.map((c) => {
+        const activityRank = getPercentileRank(c.interactions, activityValues);
+        const revenueRank = getPercentileRank(c.revenue, revenueValues);
+
+        const activityBand: 'lagging' | 'average' | 'leading' =
+          c.interactions >= activityP75 ? 'leading' : c.interactions <= activityP25 ? 'lagging' : 'average';
+        const revenueBand: 'lagging' | 'average' | 'leading' =
+          c.revenue >= revenueP75 ? 'leading' : c.revenue <= revenueP25 ? 'lagging' : 'average';
+
+        const classification: 'success' | 'lagging' | 'average' =
+          activityBand === 'leading' && revenueBand === 'leading' ? 'success' :
+          activityBand === 'leading' && revenueBand === 'lagging' ? 'lagging' :
+          'average';
+
+        return {
+          companyId: c.companyId,
+          companyName: c.companyName,
+          division: c.division,
+          callCount: Array.from(companyMap.get(c.companyId)?.buckets.values() || []).reduce((sum, b) => sum + b.calls, 0),
+          meetingCount: Array.from(companyMap.get(c.companyId)?.buckets.values() || []).reduce((sum, b) => sum + b.meetings, 0),
+          interactionCount: c.interactions,
+          totalRevenuePounds: c.revenue,
+          ...(includeMargin && { marginPounds: c.margin }),
+          activityToRevenueRatio: c.interactions > 0 ? c.revenue / c.interactions : 0,
+          activityPercentile: {
+            percentileRank: activityRank,
+            percentileBand: activityBand,
+            threshold25: activityP25,
+            threshold50: activityP50,
+            threshold75: activityP75,
+          },
+          revenuePercentile: {
+            percentileRank: revenueRank,
+            percentileBand: revenueBand,
+            threshold25: revenueP25,
+            threshold50: revenueP50,
+            threshold75: revenueP75,
+          },
+          classification,
+        };
+      }).sort((a, b) => b.totalRevenuePounds - a.totalRevenuePounds);
+    }
+
+    // 9. Build and return response
+    return {
+      scope: isCompanyScope ? 'company' : 'organization',
+      range: {
+        from: from.toISOString().split('T')[0],
+        to: to.toISOString().split('T')[0],
+        granularity,
+      },
+      activity,
+      revenue,
+      trends,
+      comparisonMeta,
+      comparison,
     };
   }
 }

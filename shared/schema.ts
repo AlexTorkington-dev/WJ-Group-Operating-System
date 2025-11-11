@@ -454,3 +454,96 @@ export const qualityIssuesRelations = relations(qualityIssues, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// Analytics Types
+export interface AnalyticsRequest {
+  companyId?: string;
+  from?: string; // ISO8601 date string
+  to?: string; // ISO8601 date string
+  granularity?: 'day' | 'week' | 'month';
+  includeMargin?: boolean;
+}
+
+export interface ActivityMetrics {
+  totalCalls: number;
+  totalMeetings: number;
+  totalInteractions: number; // calls + meetings
+  averagePerBucket: number;
+  latestBucketDelta: number; // change from previous bucket
+}
+
+export interface RevenueMetrics {
+  closedWonPounds: number;
+  funnelPounds: number;
+  fireFunnelPounds: number;
+  totalRevenuePounds: number;
+  marginPounds?: number;
+  marginPercent?: number;
+  averagePerBucket: number;
+}
+
+export interface MonthlyTrend {
+  bucketStart: string; // ISO date (e.g., "2025-01-01" for month granularity)
+  bucketEnd: string; // ISO date
+  label: string; // Human-readable (e.g., "Jan 2025")
+  calls: number;
+  meetings: number;
+  interactions: number;
+  closedWonPounds: number;
+  funnelPounds: number;
+  fireFunnelPounds: number;
+  totalRevenuePounds: number;
+  marginPounds?: number;
+  marginPercent?: number;
+}
+
+export interface PercentileSummary {
+  percentileRank: number; // 0-100
+  percentileBand: 'lagging' | 'average' | 'leading';
+  threshold25: number;
+  threshold50: number;
+  threshold75: number;
+}
+
+export interface CompanyAnalyticsSummary {
+  companyId: string;
+  companyName: string;
+  division: string | null;
+  callCount: number;
+  meetingCount: number;
+  interactionCount: number;
+  totalRevenuePounds: number;
+  marginPounds?: number;
+  activityToRevenueRatio: number; // revenue per interaction
+  activityPercentile: PercentileSummary;
+  revenuePercentile: PercentileSummary;
+  classification: 'success' | 'lagging' | 'average'; // success = high activity + high revenue, lagging = high activity + low revenue
+}
+
+export interface ComparisonMeta {
+  totalCompanies: number;
+  activityThresholds: {
+    p25: number;
+    p50: number;
+    p75: number;
+  };
+  revenueThresholds: {
+    p25: number;
+    p50: number;
+    p75: number;
+  };
+}
+
+export interface AnalyticsResponse {
+  scope: 'company' | 'organization';
+  range: {
+    from: string; // ISO date
+    to: string; // ISO date
+    granularity: 'day' | 'week' | 'month';
+  };
+  activity: ActivityMetrics;
+  revenue: RevenueMetrics;
+  trends: MonthlyTrend[];
+  comparisonMeta?: ComparisonMeta;
+  comparison?: CompanyAnalyticsSummary[]; // Only for organization-wide
+}

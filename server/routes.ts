@@ -768,6 +768,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Activity-Revenue Analytics
+  app.get('/api/analytics/activity-revenue', isAuthenticated, async (req, res) => {
+    try {
+      const { companyId, from, to, granularity, includeMargin } = req.query;
+      
+      const params: {
+        companyId?: string;
+        from?: Date;
+        to?: Date;
+        granularity?: 'day' | 'week' | 'month';
+        includeMargin?: boolean;
+      } = {};
+
+      if (companyId && typeof companyId === 'string') {
+        params.companyId = companyId;
+      }
+      if (from && typeof from === 'string') {
+        params.from = new Date(from);
+      }
+      if (to && typeof to === 'string') {
+        params.to = new Date(to);
+      }
+      if (granularity && (granularity === 'day' || granularity === 'week' || granularity === 'month')) {
+        params.granularity = granularity;
+      }
+      if (includeMargin !== undefined) {
+        params.includeMargin = includeMargin === 'true' || includeMargin === true;
+      }
+
+      const analytics = await storage.getActivityRevenueAnalytics(params);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching activity-revenue analytics:", error);
+      res.status(500).json({ message: "Failed to fetch activity-revenue analytics" });
+    }
+  });
+
   // Activities migration endpoint - imports just the activities data
   app.post('/api/migrate-activities', isAuthenticated, async (req: any, res) => {
     try {
