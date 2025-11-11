@@ -59,16 +59,21 @@ Implemented comprehensive activity-company linking to ensure activities are prop
 
 ### Activity-Revenue Analytics (November 11, 2025)
 
-Added comprehensive analytics to show the correlation between customer engagement (calls and meetings) and revenue, helping identify which customers are worth the time and which represent time-wasting areas.
+Added comprehensive analytics with **efficiency-based classification** to identify which customer relationships deliver the best return on engagement effort. The system rewards high revenue with low effort as the ultimate success metric.
 
 **Organization-Wide Analytics Dashboard:**
-- **Summary Cards**: Total interactions, total revenue, and efficiency metrics
-- **Scatter Plot Visualization**: Visual correlation between activity and revenue with color-coded companies
-  - Green dots: Success pattern (high activity + high revenue)
-  - Red dots: Time-wasting pattern (high activity + low revenue)
-  - Gray dots: Average performance
-- **Percentile-Based Classification**: Companies ranked using 25th/50th/75th percentile thresholds for both activity and revenue
-- **Comparison Table**: Full company breakdown with interactions, revenue, ratios, and classifications
+- **Summary Cards**: Total interactions, total revenue, and count of efficient success companies
+- **Scatter Plot Visualization**: Efficiency analysis with color-coded classifications
+  - **Green dots**: Efficient Success (low activity + high revenue = best ROI)
+  - **Orange dots**: Engaged Success (high activity + high revenue = good but less efficient)
+  - **Red dots**: Time-Wasting (high activity + low revenue = poor ROI)
+  - **Gray dots**: Balanced (all other combinations)
+- **Percentile-Based Classification**: Companies ranked using 25th/75th percentile thresholds
+  - Efficient: P75+ revenue + P25- activity
+  - Engaged: P75+ revenue + P75+ activity
+  - Time-Wasting: P75+ activity + P25- revenue
+  - Balanced: All other combinations
+- **Comparison Table**: Full company breakdown with interactions, revenue, efficiency ratios, and classifications
 
 **Company-Level Analytics Tab:**
 - **Engagement Metrics**: Call count, meeting count, total interactions
