@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 import { 
   insertCompanySchema,
   insertContactSchema,
@@ -1142,6 +1142,164 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "Failed to import spending data",
         error: error.message 
       });
+    }
+  });
+
+  // Admin: Get unlinked activities with suggested matches
+  app.get('/api/admin/unlinked-activities', isAdmin, async (req, res) => {
+    try {
+      // Get all activities missing company or contact links
+      const unlinkedActivities = await db.select()
+        .from(activities)
+        .where(sql`${activities.companyId} IS NULL OR ${activities.contactId} IS NULL`)
+        .orderBy(activities.activityDate);
+
+      // Get all companies, contacts, and deals for matching
+      const allCompanies = await db.select().from(companies);
+      const allContacts = await db.select().from(contacts);
+      const allDeals = await db.select().from(deals);
+
+      // For each unlinked activity, suggest matches
+      const suggestedMatches = await Promise.all(unlinkedActivities.map(async (activity) => {
+        const suggestions: any = {
+          activity,
+          suggestedCompany: null,
+          suggestedContact: null,
+          matchReason: null,
+        };
+
+        // If activity has a dealId, use that to find company/contact
+        if (activity.dealId) {
+          const deal = allDeals.find(d => d.id === activity.dealId);
+          if (deal) {
+            if (deal.companyId && !activity.companyId) {
+              suggestions.suggestedCompany = allCompanies.find(c => c.id === deal.companyId);
+              suggestions.matchReason = 'Matched via deal';
+            }
+            if (deal.contactId && !activity.contactId) {
+              suggestions.suggestedContact = allContacts.find(c => c.id === deal.contactId);
+              suggestions.matchReason = suggestions.matchReason 
+                ? 'Matched via deal' 
+                : 'Contact matched via deal';
+            }
+          }
+        }
+
+        return suggestions;
+      }));
+
+      res.json({
+        total: unlinkedActivities.length,
+        activities: suggestedMatches,
+      });
+    } catch (error: any) {
+      console.error("Error fetching unlinked activities:", error);
+      res.status(500).json({ message: "Failed to fetch unlinked activities" });
+    }
+  });
+
+  // Admin: Bulk update activity linkages
+  app.post('/api/admin/link-activities', isAdmin, async (req, res) => {
+    try {
+      const { updates, dryRun = false } = req.body;
+
+      if (!Array.isArray(updates)) {
+        return res.status(400).json({ message: "Updates must be an array" });
+      }
+
+      const results = {
+        success: 0,
+        failed: 0,
+        errors: [] as string[],
+      };
+
+      await db.transaction(async (tx) => {
+        for (const update of updates) {
+          try {
+            const { activityId, companyId, contactId } = update;
+
+            if (!activityId) {
+              results.errors.push("Missing activity ID");
+              results.failed++;
+              continue;
+            }
+
+            // Verify activity exists
+            const activity = await tx.select()
+              .from(activities)
+              .where(sql`${activities.id} = ${activityId}`)
+              .limit(1);
+
+            if (!activity || activity.length === 0) {
+              results.errors.push(`Activity ${activityId} not found`);
+              results.failed++;
+              continue;
+            }
+
+            // Verify company exists if provided
+            if (companyId) {
+              const company = await tx.select()
+                .from(companies)
+                .where(sql`${companies.id} = ${companyId}`)
+                .limit(1);
+
+              if (!company || company.length === 0) {
+                results.errors.push(`Company ${companyId} not found for activity ${activityId}`);
+                results.failed++;
+                continue;
+              }
+            }
+
+            // Verify contact exists if provided
+            if (contactId) {
+              const contact = await tx.select()
+                .from(contacts)
+                .where(sql`${contacts.id} = ${contactId}`)
+                .limit(1);
+
+              if (!contact || contact.length === 0) {
+                results.errors.push(`Contact ${contactId} not found for activity ${activityId}`);
+                results.failed++;
+                continue;
+              }
+            }
+
+            if (!dryRun) {
+              // Update the activity
+              await tx.update(activities)
+                .set({
+                  companyId: companyId || null,
+                  contactId: contactId || null,
+                  updatedAt: new Date(),
+                })
+                .where(sql`${activities.id} = ${activityId}`);
+            }
+
+            results.success++;
+          } catch (error: any) {
+            results.errors.push(`Error updating activity: ${error.message}`);
+            results.failed++;
+          }
+        }
+
+        // If dry run, rollback the transaction
+        if (dryRun) {
+          throw new Error('DRY_RUN');
+        }
+      }).catch((error) => {
+        // If it's a dry run, that's expected
+        if (error.message !== 'DRY_RUN') {
+          throw error;
+        }
+      });
+
+      res.json({
+        ...results,
+        dryRun,
+      });
+    } catch (error: any) {
+      console.error("Error linking activities:", error);
+      res.status(500).json({ message: "Failed to link activities" });
     }
   });
 
