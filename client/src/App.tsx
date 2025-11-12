@@ -18,6 +18,7 @@ import Quality from "@/pages/quality";
 import ActivityAnalytics from "@/pages/activity-analytics";
 import OpportunitiesAnalytics from "@/pages/opportunities-analytics";
 import ImportSpending from "@/pages/import-spending";
+import AdminFixActivities from "@/pages/admin-fix-activities";
 import MigratePage from "@/pages/migrate";
 import NotFound from "@/pages/not-found";
 import { Redirect } from "wouter";
@@ -60,6 +61,7 @@ function Router() {
                 {() => <Redirect to="/activity-analytics" />}
               </Route>
               <Route path="/import-spending" component={ImportSpending} />
+              <Route path="/admin/fix-activities" component={AdminFixActivities} />
               <Route path="/migrate" component={MigratePage} />
               <Route component={NotFound} />
             </Switch>

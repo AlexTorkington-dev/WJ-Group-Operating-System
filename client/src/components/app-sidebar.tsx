@@ -1,4 +1,4 @@
-import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target, Upload } from "lucide-react";
+import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target, Upload, Wrench } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -76,6 +76,12 @@ const menuItems = [
     url: "/import-spending",
     icon: Upload,
   },
+  {
+    title: "Fix Activity Links",
+    url: "/admin/fix-activities",
+    icon: Wrench,
+    adminOnly: true,
+  },
 ];
 
 export function AppSidebar() {
@@ -101,16 +107,18 @@ export function AppSidebar() {
           <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={location === item.url}>
-                    <Link href={getAnalyticsHref(item.url)} data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {menuItems
+                .filter((item) => !(item as any).adminOnly || user?.role === "admin")
+                .map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={location === item.url}>
+                      <Link href={getAnalyticsHref(item.url)} data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
