@@ -28,6 +28,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { SpendingMetrics } from "@/components/spending-metrics";
 
 const DEAL_STAGES = [
   { value: "qualified", label: "Qualified" },
@@ -348,6 +349,8 @@ export default function CompanyDetail() {
           )}
         </CardContent>
       </Card>
+
+      <SpendingMetrics company={company} />
 
       <Tabs defaultValue="contacts" className="w-full">
         <TabsList className="grid w-full grid-cols-5">
