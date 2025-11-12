@@ -34,10 +34,18 @@ export default function ImportSpending() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await apiRequest("POST", "/api/import/spending", formData, {
-        headers: {},
+      const res = await fetch("/api/import/spending", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
       });
 
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(errorText || res.statusText);
+      }
+
+      const response = await res.json();
       setResult(response);
       
       if (response.errors.length === 0) {
