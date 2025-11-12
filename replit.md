@@ -30,9 +30,11 @@ Companies now include spending data fields imported from Qlik Cloud:
 
 A CSV import feature allows bulk updates of customer spending data, with data displayed on company detail pages via the SpendingMetrics component.
 
-### Authentication
+### Authentication & Authorization
 
 Authentication is handled via Replit Auth (OpenID Connect) integrated using Passport.js, with session storage in PostgreSQL via `connect-pg-simple`. This ensures secure session cookies and synchronized user profile data from the OIDC provider.
+
+Authorization uses role-based access control with an `isAdmin` middleware protecting admin-only endpoints. Admin users have access to special tools like the Activity Linkage Auto-Fix utility at `/admin/fix-activities`, which automatically links activities to companies/contacts using deal relationships. The admin-only sidebar links are filtered based on user role.
 
 ### Development & Deployment
 
