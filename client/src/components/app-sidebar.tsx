@@ -1,4 +1,4 @@
-import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target } from "lucide-react";
+import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target, Upload } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -70,6 +70,11 @@ const menuItems = [
     title: "Quality Issues",
     url: "/quality",
     icon: AlertTriangle,
+  },
+  {
+    title: "Import Spending",
+    url: "/import-spending",
+    icon: Upload,
   },
 ];
 

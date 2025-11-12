@@ -17,7 +17,10 @@ import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
 import { db } from "./db";
 import { companies, contacts, deals, activities } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import { sql, ilike } from "drizzle-orm";
+import multer from "multer";
+
+const upload = multer({ storage: multer.memoryStorage() });
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -1028,6 +1031,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Migration error:", error);
       res.status(500).json({ 
         message: "Migration failed - all changes rolled back",
+        error: error.message 
+      });
+    }
+  });
+
+  // Import spending data from CSV
+  app.post('/api/import/spending', isAuthenticated, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parse<Record<string, string>>(csvContent, {
+        columns: true,
+        skip_empty_lines: true,
+        trim: true,
+      });
+
+      let successCount = 0;
+      const errors: string[] = [];
+
+      for (let i = 0; i < records.length; i++) {
+        const row = records[i];
+        const rowNum = i + 2; // +2 because of header and 0-index
+
+        try {
+          const companyName = row['Company Name'];
+          if (!companyName) {
+            errors.push(`Row ${rowNum}: Missing company name`);
+            continue;
+          }
+
+          // Find company by name (case-insensitive)
+          const [company] = await db
+            .select()
+            .from(companies)
+            .where(ilike(companies.name, companyName))
+            .limit(1);
+
+          if (!company) {
+            errors.push(`Row ${rowNum}: Company "${companyName}" not found`);
+            continue;
+          }
+
+          // Parse spending data
+          const currentYearSpend = row['Current Year Spend'];
+          const yearlySpending: Record<string, number> = {};
+          const productsTreated = row['Products Treated'];
+          const productsAntiSlipped = row['Products Anti-Slipped'];
+
+          // Parse current year spend (convert pounds to pence)
+          let currentYearSpendPence = 0;
+          if (currentYearSpend) {
+            const spend = parseFloat(currentYearSpend.replace(/[£,]/g, ''));
+            if (!isNaN(spend)) {
+              currentYearSpendPence = Math.round(spend * 100);
+            }
+          }
+
+          // Parse yearly spending columns (2024 Spend, 2023 Spend, etc.)
+          for (const key of Object.keys(row)) {
+            const yearMatch = key.match(/^(\d{4})\s+Spend$/);
+            if (yearMatch) {
+              const year = yearMatch[1];
+              const value = row[key];
+              if (value) {
+                const spend = parseFloat(value.replace(/[£,]/g, ''));
+                if (!isNaN(spend)) {
+                  yearlySpending[year] = Math.round(spend * 100);
+                }
+              }
+            }
+          }
+
+          // Parse products arrays
+          const productsTreatedArray = productsTreated 
+            ? productsTreated.split(',').map((p: string) => p.trim()).filter(Boolean)
+            : [];
+          const productsAntiSlippedArray = productsAntiSlipped
+            ? productsAntiSlipped.split(',').map((p: string) => p.trim()).filter(Boolean)
+            : [];
+
+          // Update company
+          await db
+            .update(companies)
+            .set({
+              currentYearSpend: currentYearSpendPence,
+              yearlySpending: Object.keys(yearlySpending).length > 0 ? yearlySpending : null,
+              productsTreated: productsTreatedArray.length > 0 ? productsTreatedArray : null,
+              productsAntiSlipped: productsAntiSlippedArray.length > 0 ? productsAntiSlippedArray : null,
+              updatedAt: new Date(),
+            })
+            .where(sql`${companies.id} = ${company.id}`);
+
+          successCount++;
+        } catch (error: any) {
+          errors.push(`Row ${rowNum}: ${error.message}`);
+        }
+      }
+
+      res.json({
+        success: successCount,
+        errors,
+      });
+    } catch (error: any) {
+      console.error("Error importing spending data:", error);
+      res.status(500).json({ 
+        message: "Failed to import spending data",
         error: error.message 
       });
     }
