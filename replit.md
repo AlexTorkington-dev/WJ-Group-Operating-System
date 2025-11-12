@@ -2,7 +2,7 @@
 
 ## Overview
 
-This CRM system manages business relationships across the entire customer lifecycle, allowing users to track companies, contacts, deals, activities, orders, and quality issues. It features an intuitive web interface for sales teams, coordinators, and quality assurance personnel to manage customer interactions, monitor sales pipelines, and ensure quality standards. The system boasts a modern full-stack architecture with a React frontend using shadcn/ui and a Node.js/Express backend powered by PostgreSQL. Key capabilities include detailed company views with file attachments, a streamlined sales funnel with two divisions (DeckWright Sales and FireWright Sales), and robust authentication. The ambition is to provide a comprehensive tool that streamlines operations, enhances customer engagement, and improves sales efficiency and quality management for businesses.
+This CRM system manages business relationships across the entire customer lifecycle, allowing users to track companies, contacts, deals, activities, orders, and quality issues. It features an intuitive web interface for sales teams, coordinators, and quality assurance personnel to manage customer interactions, monitor sales pipelines, and ensure quality standards. The system boasts a modern full-stack architecture with a React frontend using shadcn/ui and a Node.js/Express backend powered by PostgreSQL. Key capabilities include detailed company views with file attachments, a streamlined sales funnel with two divisions (DeckWright Sales and FireWright Sales), robust authentication, and customer spending data integration from Qlik Cloud dashboards. The system tracks current year spending, historical spending by year, lifetime totals, and products treated/anti-slipped for each customer. The ambition is to provide a comprehensive tool that streamlines operations, enhances customer engagement, and improves sales efficiency and quality management for businesses.
 
 ## User Preferences
 
@@ -21,6 +21,14 @@ The backend is developed with Express.js, Node.js, TypeScript, and ESM modules. 
 ### Data Storage & Schema
 
 The database is PostgreSQL, provisioned via Neon serverless. Core entities include Users, Companies, Contacts, Deals, Activities, Orders, Quality Issues, and Sales Funnel Entries. Sales Funnel Entries are division-specific (DeckWright/FireWright), support inline editing, deal-linking, and specialized fields for timber sales with a 6-stage workflow and species tracking. All currency is stored as pence and displayed as pounds. Foreign keys establish relationships between entities, and audit fields track changes.
+
+Companies now include spending data fields imported from Qlik Cloud:
+- `currentYearSpend` (integer, pence): Current year spending
+- `yearlySpending` (jsonb): Historical spending by year stored as {year: amount in pence}
+- `productsTreated` (text array): List of products treated for the customer
+- `productsAntiSlipped` (text array): List of products anti-slipped for the customer
+
+A CSV import feature allows bulk updates of customer spending data, with data displayed on company detail pages via the SpendingMetrics component.
 
 ### Authentication
 
