@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -49,7 +49,9 @@ import {
   Edit,
   Phone,
   Mail,
-  MapPin
+  MapPin,
+  Upload,
+  Trash2
 } from "lucide-react";
 import { WJ_DIVISIONS } from "@shared/constants";
 import { DivisionBadge } from "@/components/division-badge";
@@ -178,6 +180,96 @@ export default function DealDetail() {
 
   const onSubmit = (data: InsertDeal) => {
     updateMutation.mutate(data);
+  };
+
+  // File upload functionality
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const deleteQuotationMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("DELETE", `/api/deals/${id}/quotation`, {});
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/deals", id] });
+      toast({
+        title: "Success",
+        description: "Quotation deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete quotation",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !deal) return;
+
+    // Check file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      toast({
+        title: "Error",
+        description: "File size must be less than 10MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      // Create form data to send file to backend
+      const formData = new FormData();
+      formData.append("file", file);
+
+      // Upload file via backend
+      const response = await fetch(`/api/deals/${id}/quotation/upload`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Upload failed");
+      }
+
+      const updatedDeal = await response.json();
+      
+      // Update cache
+      queryClient.setQueryData(["/api/deals", id], updatedDeal);
+      
+      toast({
+        title: "Success",
+        description: "Quotation uploaded successfully",
+      });
+    } catch (error: any) {
+      console.error("Error uploading file:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to upload file",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleDeleteQuotation = () => {
+    if (window.confirm("Are you sure you want to delete this quotation?")) {
+      deleteQuotationMutation.mutate();
+    }
   };
 
   if (dealLoading) {
@@ -390,6 +482,85 @@ export default function DealDetail() {
               </CardContent>
             </Card>
           )}
+
+          {/* Quotation Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Quotation</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleFileSelected}
+                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                data-testid="input-file-upload"
+              />
+              
+              {deal.quotationFileName ? (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3 p-3 rounded-md border">
+                    <FileText className="h-5 w-5 text-muted-foreground mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate" data-testid="text-quotation-filename">
+                        {deal.quotationFileName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {deal.quotationFileSize && `${(deal.quotationFileSize / 1024).toFixed(0)} KB`}
+                        {deal.quotationUploadedAt && (
+                          <span> • Uploaded {format(new Date(deal.quotationUploadedAt), "PPp")}</span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    {deal.quotationFileUrl && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.open(deal.quotationFileUrl!, "_blank")}
+                        className="flex-1"
+                        data-testid="button-download-quotation"
+                      >
+                        <FileText className="mr-2 h-4 w-4" />
+                        Download
+                      </Button>
+                    )}
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDeleteQuotation}
+                      disabled={deleteQuotationMutation.isPending}
+                      className="flex-1"
+                      data-testid="button-delete-quotation"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No quotation attached to this deal yet
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleUploadClick}
+                    disabled={isUploading}
+                    className="w-full"
+                    data-testid="button-upload-quotation"
+                  >
+                    <Upload className="mr-2 h-4 w-4" />
+                    {isUploading ? "Uploading..." : "Upload Quotation"}
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
 

@@ -326,6 +326,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Upload quotation to deal (multipart file upload)
+  app.post('/api/deals/:id/quotation/upload', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const deal = await storage.getDeal(req.params.id);
+      if (!deal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
+      if (req.file.size > maxSize) {
+        return res.status(400).json({ message: "File size must be less than 10MB" });
+      }
+
+      // Validate file type
+      const allowedTypes = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ];
+
+      if (!allowedTypes.includes(req.file.mimetype)) {
+        return res.status(400).json({ message: "File type not supported. Please upload PDF, Word, or Excel files" });
+      }
+
+      // Upload to object storage
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client();
+      
+      const fileName = `${Date.now()}-${req.file.originalname}`;
+      const filePath = `.private/quotations/${fileName}`;
+      
+      // Convert Buffer to Uint8Array for object storage
+      const uint8Array = new Uint8Array(req.file.buffer);
+      const { ok, error } = await client.uploadFromBytes(filePath, uint8Array);
+      
+      if (!ok) {
+        console.error("Error uploading to storage:", error);
+        return res.status(500).json({ message: "Failed to upload file to storage" });
+      }
+
+      // Update deal with file metadata
+      const updatedDeal = await storage.updateDeal(req.params.id, {
+        quotationFileName: req.file.originalname,
+        quotationFileUrl: filePath,
+        quotationFileSize: req.file.size,
+        quotationFileType: req.file.mimetype,
+        quotationUploadedAt: new Date(),
+      });
+
+      res.json(updatedDeal);
+    } catch (error) {
+      console.error("Error uploading quotation:", error);
+      res.status(500).json({ message: "Failed to upload quotation" });
+    }
+  });
+
+  // Download quotation file
+  app.get('/api/deals/:id/quotation/download', isAuthenticated, async (req, res) => {
+    try {
+      const deal = await storage.getDeal(req.params.id);
+      if (!deal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      if (!deal.quotationFileUrl) {
+        return res.status(404).json({ message: "No quotation file attached" });
+      }
+
+      // Import object storage client
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client();
+
+      // Download file from object storage
+      const { ok, value, error } = await client.downloadAsBytes(deal.quotationFileUrl);
+      
+      if (!ok || !value) {
+        console.error("Error downloading file:", error);
+        return res.status(500).json({ message: "Failed to download file" });
+      }
+
+      // Send file to client
+      const contentType = deal.quotationFileType || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${deal.quotationFileName}"`);
+      res.send(value);
+    } catch (error) {
+      console.error("Error downloading quotation:", error);
+      res.status(500).json({ message: "Failed to download quotation" });
+    }
+  });
+
+  // Delete quotation from deal
+  app.delete('/api/deals/:id/quotation', isAuthenticated, async (req, res) => {
+    try {
+      const deal = await storage.getDeal(req.params.id);
+      if (!deal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      // Delete file from object storage if it exists
+      if (deal.quotationFileUrl) {
+        try {
+          const { Client } = await import('@replit/object-storage');
+          const client = new Client();
+          await client.delete(deal.quotationFileUrl);
+        } catch (error) {
+          console.error("Error deleting file from storage:", error);
+        }
+      }
+
+      const updatedDeal = await storage.updateDeal(req.params.id, {
+        quotationFileName: null,
+        quotationFileUrl: null,
+        quotationFileSize: null,
+        quotationFileType: null,
+        quotationUploadedAt: null,
+      });
+
+      res.json(updatedDeal);
+    } catch (error) {
+      console.error("Error deleting quotation:", error);
+      res.status(500).json({ message: "Failed to delete quotation" });
+    }
+  });
+
   app.delete('/api/deals/:id', isAuthenticated, async (req, res) => {
     try {
       await storage.deleteDeal(req.params.id);

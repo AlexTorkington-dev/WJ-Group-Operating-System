@@ -128,6 +128,11 @@ export const deals = pgTable("deals", {
   ownerId: varchar("owner_id").references(() => users.id),
   expectedCloseDate: timestamp("expected_close_date"),
   notes: text("notes"),
+  quotationFileName: varchar("quotation_file_name", { length: 255 }),
+  quotationFileUrl: varchar("quotation_file_url", { length: 500 }),
+  quotationFileSize: integer("quotation_file_size"),
+  quotationFileType: varchar("quotation_file_type", { length: 100 }),
+  quotationUploadedAt: timestamp("quotation_uploaded_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
