@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Link } from "wouter";
 
 const registerSchema = z.object({
@@ -54,6 +54,9 @@ export default function Register() {
         lastName: data.lastName,
       });
       const result = await response.json();
+      
+      // Invalidate auth cache to fetch new user session
+      await queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
       
       toast({
         title: "Registration successful",

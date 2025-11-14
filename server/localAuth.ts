@@ -22,11 +22,12 @@ export async function setupLocalAuth(app: Express) {
   }
 
   // Setup session
+  // Note: Session table is created via schema, so don't auto-create
   app.use(
     session({
       store: new PgSession({
         conString: process.env.DATABASE_URL!,
-        createTableIfMissing: true,
+        createTableIfMissing: false, // Table created via SQL, not auto-create
       }),
       secret: process.env.SESSION_SECRET,
       resave: false,

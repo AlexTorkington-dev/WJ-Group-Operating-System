@@ -95,8 +95,8 @@ export function AppSidebar() {
   const handleLogout = async () => {
     try {
       await apiRequest('POST', '/api/auth/logout');
-      // Clear all cached data
-      queryClient.clear();
+      // Invalidate auth query to trigger refetch and update UI state
+      await queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
       // Redirect to landing page
       setLocation('/');
       toast({
@@ -160,7 +160,9 @@ export function AppSidebar() {
                     ? `${user.firstName} ${user.lastName}`
                     : user?.email || "User"}
                 </span>
-                <span className="text-xs text-muted-foreground capitalize">{user?.role || "User"}</span>
+                <span className="text-xs text-muted-foreground" data-testid="text-user-email">
+                  {user?.email || ""}
+                </span>
               </div>
             </button>
           </DropdownMenuTrigger>
