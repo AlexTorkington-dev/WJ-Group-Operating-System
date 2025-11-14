@@ -12,6 +12,7 @@ import Companies from "@/pages/companies";
 import CompanyDetail from "@/pages/company-detail";
 import Contacts from "@/pages/contacts";
 import Deals from "@/pages/deals";
+import DealDetail from "@/pages/deal-detail";
 import Activities from "@/pages/activities";
 import SalesFunnel from "@/pages/sales-funnel";
 import Quality from "@/pages/quality";
@@ -51,6 +52,7 @@ function Router() {
               <Route path="/companies/:id" component={CompanyDetail} />
               <Route path="/companies" component={Companies} />
               <Route path="/contacts" component={Contacts} />
+              <Route path="/deals/:id" component={DealDetail} />
               <Route path="/deals" component={Deals} />
               <Route path="/activities" component={Activities} />
               <Route path="/sales-funnel" component={SalesFunnel} />

@@ -1,0 +1,641 @@
+import { useState, useEffect } from "react";
+import { useParams, useLocation, Link } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { insertDealSchema } from "@shared/schema";
+import type { Deal, Company, Contact, User, InsertDeal, Activity } from "@shared/schema";
+import { format } from "date-fns";
+import { 
+  ArrowLeft, 
+  Building2, 
+  User as UserIcon, 
+  Calendar, 
+  PoundSterling,
+  FileText,
+  Edit,
+  Phone,
+  Mail,
+  MapPin
+} from "lucide-react";
+import { WJ_DIVISIONS } from "@shared/constants";
+import { DivisionBadge } from "@/components/division-badge";
+
+const DEAL_STAGES = [
+  { value: "leads", label: "Leads" },
+  { value: "qualified", label: "Qualified" },
+  { value: "quoted", label: "Quoted" },
+  { value: "closed_won", label: "Closed Won" },
+  { value: "closed_lost", label: "Closed Lost" },
+];
+
+const ACTIVITY_TYPES = [
+  { value: "meeting", label: "Meeting" },
+  { value: "call", label: "Call" },
+  { value: "email", label: "Email" },
+  { value: "site_visit", label: "Site Visit" },
+];
+
+export default function DealDetail() {
+  const { id } = useParams();
+  const [, setLocation] = useLocation();
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const { toast } = useToast();
+  const { user } = useAuth();
+
+  // Fetch deal details
+  const { data: deal, isLoading: dealLoading } = useQuery<Deal>({
+    queryKey: ["/api/deals", id],
+    queryFn: async () => {
+      const response = await fetch(`/api/deals/${id}`);
+      if (!response.ok) {
+        throw new Error("Deal not found");
+      }
+      return response.json();
+    },
+    enabled: !!id,
+  });
+
+  // Fetch companies for the edit form
+  const { data: companies } = useQuery<Company[]>({
+    queryKey: ["/api/companies"],
+  });
+
+  // Fetch contacts for the edit form
+  const { data: contacts } = useQuery<Contact[]>({
+    queryKey: ["/api/contacts"],
+  });
+
+  // Fetch users for owner selection
+  const { data: users } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+  });
+
+  // Fetch activities for this deal
+  const { data: activities } = useQuery<Activity[]>({
+    queryKey: ["/api/activities", { dealId: id }],
+    queryFn: async () => {
+      const response = await fetch(`/api/activities?dealId=${id}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch activities");
+      }
+      return response.json();
+    },
+    enabled: !!id,
+  });
+
+  // Get company and contact details
+  const company = companies?.find((c) => c.id === deal?.companyId);
+  const contact = contacts?.find((c) => c.id === deal?.contactId);
+  const owner = users?.find((u) => u.id === deal?.ownerId);
+
+  const form = useForm<InsertDeal>({
+    resolver: zodResolver(insertDealSchema),
+    defaultValues: {
+      title: deal?.title || "",
+      value: deal?.value || 0,
+      stage: deal?.stage || "leads",
+      division: deal?.division || null,
+      companyId: deal?.companyId || null,
+      contactId: deal?.contactId || null,
+      ownerId: deal?.ownerId || user?.id || null,
+      expectedCloseDate: deal?.expectedCloseDate || null,
+      notes: deal?.notes || "",
+    },
+  });
+
+  // Update form when deal data loads
+  useEffect(() => {
+    if (deal) {
+      form.reset({
+        title: deal.title,
+        value: deal.value,
+        stage: deal.stage,
+        division: deal.division,
+        companyId: deal.companyId,
+        contactId: deal.contactId,
+        ownerId: deal.ownerId,
+        expectedCloseDate: deal.expectedCloseDate,
+        notes: deal.notes || "",
+      });
+    }
+  }, [deal, form]);
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: InsertDeal) => {
+      return await apiRequest("PUT", `/api/deals/${id}`, data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/deals", id] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
+      setIsEditDialogOpen(false);
+      toast({
+        title: "Success",
+        description: "Deal updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: InsertDeal) => {
+    updateMutation.mutate(data);
+  };
+
+  if (dealLoading) {
+    return (
+      <div className="p-6 space-y-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!deal) {
+    return (
+      <div className="flex flex-col items-center justify-center p-12">
+        <p className="text-lg text-muted-foreground mb-4">Deal not found</p>
+        <Button onClick={() => setLocation("/deals")} data-testid="button-back-to-deals">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Deals
+        </Button>
+      </div>
+    );
+  }
+
+  const stageInfo = DEAL_STAGES.find((s) => s.value === deal.stage);
+
+  return (
+    <div className="p-6 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setLocation("/deals")}
+            data-testid="button-back"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold" data-testid="text-deal-title">{deal.title}</h1>
+            <div className="flex items-center gap-2 mt-1">
+              <Badge variant="outline" data-testid="badge-stage">{stageInfo?.label}</Badge>
+              {deal.division && <DivisionBadge division={deal.division} />}
+            </div>
+          </div>
+        </div>
+        <Button onClick={() => setIsEditDialogOpen(true)} data-testid="button-edit">
+          <Edit className="mr-2 h-4 w-4" />
+          Edit Deal
+        </Button>
+      </div>
+
+      {/* Main Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column - Deal Info */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Deal Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Value</p>
+                  <div className="flex items-center gap-1">
+                    <PoundSterling className="h-4 w-4 text-muted-foreground" />
+                    <p className="text-lg font-semibold" data-testid="text-value">
+                      £{deal.value.toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Stage</p>
+                  <p className="text-lg font-semibold">{stageInfo?.label}</p>
+                </div>
+              </div>
+
+              {deal.expectedCloseDate && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Expected Close Date</p>
+                  <div className="flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <p>{format(new Date(deal.expectedCloseDate), "PPP")}</p>
+                  </div>
+                </div>
+              )}
+
+              {deal.notes && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Notes</p>
+                  <p className="text-sm whitespace-pre-wrap">{deal.notes}</p>
+                </div>
+              )}
+
+              {owner && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Owner</p>
+                  <div className="flex items-center gap-2">
+                    <UserIcon className="h-4 w-4 text-muted-foreground" />
+                    <p>{owner.firstName} {owner.lastName}</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Activities */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Related Activities</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!activities || activities.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  No activities logged for this deal
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {activities.map((activity) => {
+                    const activityType = ACTIVITY_TYPES.find((t) => t.value === activity.type);
+                    return (
+                      <div
+                        key={activity.id}
+                        className="flex items-start gap-3 p-3 rounded-md border"
+                        data-testid={`activity-${activity.id}`}
+                      >
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Badge variant="secondary" className="text-xs">
+                              {activityType?.label}
+                            </Badge>
+                            <p className="text-sm font-medium">{activity.title}</p>
+                          </div>
+                          {activity.description && (
+                            <p className="text-sm text-muted-foreground">{activity.description}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {format(new Date(activity.activityDate), "PPp")}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column - Related Info */}
+        <div className="space-y-6">
+          {/* Company Card */}
+          {company && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Company</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Link href={`/companies/${company.id}`}>
+                  <div className="hover-elevate active-elevate-2 p-3 rounded-md cursor-pointer" data-testid="link-company">
+                    <div className="flex items-start gap-3">
+                      <Building2 className="h-5 w-5 text-muted-foreground mt-0.5" />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{company.name}</p>
+                        {company.industry && (
+                          <p className="text-xs text-muted-foreground">{company.industry}</p>
+                        )}
+                        {company.website && (
+                          <p className="text-xs text-muted-foreground truncate mt-1">
+                            {company.website}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Contact Card */}
+          {contact && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Contact</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <UserIcon className="h-4 w-4 text-muted-foreground" />
+                    <p className="font-medium">{contact.firstName} {contact.lastName}</p>
+                  </div>
+                  {contact.email && (
+                    <div className="flex items-center gap-3">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <a href={`mailto:${contact.email}`} className="text-sm text-muted-foreground hover:underline">
+                        {contact.email}
+                      </a>
+                    </div>
+                  )}
+                  {contact.phone && (
+                    <div className="flex items-center gap-3">
+                      <Phone className="h-4 w-4 text-muted-foreground" />
+                      <a href={`tel:${contact.phone}`} className="text-sm text-muted-foreground hover:underline">
+                        {contact.phone}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Edit Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-[425px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Deal</DialogTitle>
+            <DialogDescription>
+              Update deal information and details
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Deal Title *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Q1 2024 Contract" {...field} data-testid="input-edit-title" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="value"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Value (£) *</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="50000"
+                          {...field}
+                          onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                          data-testid="input-edit-value"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="stage"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Stage *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-edit-stage">
+                            <SelectValue placeholder="Select stage" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {DEAL_STAGES.map((stage) => (
+                            <SelectItem key={stage.value} value={stage.value}>
+                              {stage.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="division"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Division</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-division">
+                          <SelectValue placeholder="Select division" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {WJ_DIVISIONS.map((div) => (
+                          <SelectItem key={div} value={div}>
+                            {div}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="companyId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-company">
+                          <SelectValue placeholder="Select company" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {companies?.map((company) => (
+                          <SelectItem key={company.id} value={company.id}>
+                            {company.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="contactId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contact</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-contact">
+                          <SelectValue placeholder="Select contact" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {contacts?.map((contact) => (
+                          <SelectItem key={contact.id} value={contact.id}>
+                            {contact.firstName} {contact.lastName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="ownerId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Owner</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-owner">
+                          <SelectValue placeholder="Select owner" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {users?.map((user) => (
+                          <SelectItem key={user.id} value={user.id}>
+                            {user.firstName} {user.lastName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="expectedCloseDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Expected Close Date</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        value={field.value ? new Date(field.value).toISOString().split("T")[0] : ""}
+                        onChange={(e) => {
+                          const dateValue = e.target.value ? new Date(e.target.value) : null;
+                          field.onChange(dateValue);
+                        }}
+                        data-testid="input-edit-close-date"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Notes</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Additional notes about this deal"
+                        className="min-h-[100px]"
+                        {...field}
+                        value={field.value || ""}
+                        data-testid="textarea-edit-notes"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditDialogOpen(false)}
+                  data-testid="button-cancel-edit"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={updateMutation.isPending} data-testid="button-submit-edit">
+                  {updateMutation.isPending ? "Saving..." : "Save Changes"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
