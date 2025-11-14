@@ -10,6 +10,7 @@ import {
   salesFunnelEntries,
   fireSalesFunnelEntries,
   companyFiles,
+  passwordResetTokens,
   type User,
   type UpsertUser,
   type Company,
@@ -31,17 +32,25 @@ import {
   type InsertFireSalesFunnelEntry,
   type CompanyFile,
   type InsertCompanyFile,
+  type PasswordResetToken,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
 import { sub } from "date-fns";
 
 export interface IStorage {
-  // User operations for Replit Auth
+  // User operations
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  updateUser(id: string, user: Partial<UpsertUser>): Promise<User>;
   getAllUsers(): Promise<User[]>;
   getUsersWithDeals(): Promise<User[]>;
+
+  // Password reset token operations
+  createPasswordResetToken(token: Omit<PasswordResetToken, 'id' | 'createdAt'>): Promise<PasswordResetToken>;
+  getPasswordResetTokenByToken(token: string): Promise<PasswordResetToken | undefined>;
+  deletePasswordResetToken(id: string): Promise<void>;
 
   // Company operations
   getAllCompanies(): Promise<Company[]>;
@@ -230,6 +239,44 @@ export class DatabaseStorage implements IStorage {
       .orderBy(users.firstName, users.lastName);
     
     return usersWithDeals;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async updateUser(id: string, userData: Partial<UpsertUser>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...userData, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    if (!user) {
+      throw new Error("User not found");
+    }
+    return user;
+  }
+
+  // Password reset token operations
+  async createPasswordResetToken(tokenData: Omit<PasswordResetToken, 'id' | 'createdAt'>): Promise<PasswordResetToken> {
+    const [token] = await db
+      .insert(passwordResetTokens)
+      .values(tokenData)
+      .returning();
+    return token;
+  }
+
+  async getPasswordResetTokenByToken(token: string): Promise<PasswordResetToken | undefined> {
+    const [resetToken] = await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.token, token));
+    return resetToken;
+  }
+
+  async deletePasswordResetToken(id: string): Promise<void> {
+    await db.delete(passwordResetTokens).where(eq(passwordResetTokens.id, id));
   }
 
   // Company operations
