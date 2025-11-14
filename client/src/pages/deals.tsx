@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -157,6 +158,7 @@ export default function Deals() {
   const [activeDeal, setActiveDeal] = useState<Deal | null>(null);
   const { toast} = useToast();
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -219,16 +221,20 @@ export default function Deals() {
 
   const createMutation = useMutation({
     mutationFn: async (data: InsertDeal) => {
-      return await apiRequest("POST", "/api/deals", data);
+      const response = await apiRequest("POST", "/api/deals", data);
+      return await response.json() as Deal;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
+    onSuccess: async (newDeal: Deal) => {
+      // Wait for cache invalidation to complete before redirecting
+      await queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
       setIsCreateDialogOpen(false);
       form.reset();
       toast({
         title: "Success",
-        description: "Deal created successfully",
+        description: "Deal created successfully - redirecting to deal details",
       });
+      // Redirect to deal detail page after cache is updated
+      setLocation(`/deals/${newDeal.id}`);
     },
     onError: (error: Error) => {
       toast({
@@ -265,13 +271,13 @@ export default function Deals() {
 
   const getCompanyName = (companyId: string | null) => {
     if (!companyId) return null;
-    return companies?.find((c) => c.id === companyId)?.name;
+    return companies?.find((c) => c.id === companyId)?.name ?? null;
   };
 
   const getOwnerName = (ownerId: string | null) => {
     if (!ownerId) return null;
     const owner = users?.find((u) => u.id === ownerId);
-    return owner?.firstName && owner?.lastName ? `${owner.firstName} ${owner.lastName}` : owner?.email;
+    return (owner?.firstName && owner?.lastName ? `${owner.firstName} ${owner.lastName}` : owner?.email) ?? null;
   };
 
   const onSubmit = (data: InsertDeal) => {
@@ -534,7 +540,7 @@ export default function Deals() {
       )}
 
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Create Deal</DialogTitle>
             <DialogDescription>
