@@ -50,7 +50,9 @@ export interface IStorage {
   // Password reset token operations
   createPasswordResetToken(token: Omit<PasswordResetToken, 'id' | 'createdAt'>): Promise<PasswordResetToken>;
   getPasswordResetTokenByToken(token: string): Promise<PasswordResetToken | undefined>;
+  getAllPasswordResetTokens(): Promise<PasswordResetToken[]>;
   deletePasswordResetToken(id: string): Promise<void>;
+  deletePasswordResetTokensByUserId(userId: string): Promise<void>;
 
   // Company operations
   getAllCompanies(): Promise<Company[]>;
@@ -275,8 +277,16 @@ export class DatabaseStorage implements IStorage {
     return resetToken;
   }
 
+  async getAllPasswordResetTokens(): Promise<PasswordResetToken[]> {
+    return await db.select().from(passwordResetTokens);
+  }
+
   async deletePasswordResetToken(id: string): Promise<void> {
     await db.delete(passwordResetTokens).where(eq(passwordResetTokens.id, id));
+  }
+
+  async deletePasswordResetTokensByUserId(userId: string): Promise<void> {
+    await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
   }
 
   // Company operations

@@ -110,44 +110,63 @@ export const authService = {
 
   /**
    * Generate a password reset token
+   * Returns the plain token to send to user (not stored in DB)
    */
   async createPasswordResetToken(userId: string): Promise<string> {
-    const token = crypto.randomBytes(32).toString('hex');
+    // Delete any existing reset tokens for this user
+    await storage.deletePasswordResetTokensByUserId(userId);
+
+    // Generate random token
+    const plainToken = crypto.randomBytes(32).toString('hex');
+    
+    // Hash the token before storing
+    const tokenHash = await this.hashPassword(plainToken);
     const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_MS);
 
     await storage.createPasswordResetToken({
       userId,
-      token,
+      token: tokenHash, // Store only the hash
       expiresAt,
     });
 
-    return token;
+    // Return plain token to send to user
+    return plainToken;
   },
 
   /**
    * Verify and use a password reset token
    */
-  async verifyPasswordResetToken(token: string): Promise<string | null> {
-    const resetToken = await storage.getPasswordResetTokenByToken(token);
+  async verifyPasswordResetToken(plainToken: string): Promise<string | null> {
+    // Get all non-expired reset tokens (we'll need to check each hash)
+    const allTokens = await storage.getAllPasswordResetTokens();
     
-    if (!resetToken) return null;
-
     const now = new Date();
-    if (now > new Date(resetToken.expiresAt)) {
-      await storage.deletePasswordResetToken(resetToken.id);
-      return null;
+    
+    // Find matching token by comparing hashes
+    for (const resetToken of allTokens) {
+      // Skip expired tokens
+      if (now > new Date(resetToken.expiresAt)) {
+        await storage.deletePasswordResetToken(resetToken.id);
+        continue;
+      }
+
+      // Check if this token matches the provided plain token
+      const matches = await this.verifyPassword(plainToken, resetToken.token);
+      if (matches) {
+        return resetToken.userId;
+      }
     }
 
-    return resetToken.userId;
+    return null;
   },
 
   /**
    * Delete a password reset token after use
    */
-  async deletePasswordResetToken(token: string): Promise<void> {
-    const resetToken = await storage.getPasswordResetTokenByToken(token);
-    if (resetToken) {
-      await storage.deletePasswordResetToken(resetToken.id);
+  async deletePasswordResetToken(plainToken: string): Promise<void> {
+    const userId = await this.verifyPasswordResetToken(plainToken);
+    if (userId) {
+      await storage.deletePasswordResetTokensByUserId(userId);
     }
   },
 };
