@@ -16,6 +16,11 @@ interface SessionUser {
 }
 
 export async function setupLocalAuth(app: Express) {
+  // Require SESSION_SECRET in environment
+  if (!process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET environment variable is required for authentication');
+  }
+
   // Setup session
   app.use(
     session({
@@ -23,7 +28,7 @@ export async function setupLocalAuth(app: Express) {
         conString: process.env.DATABASE_URL!,
         createTableIfMissing: true,
       }),
-      secret: process.env.SESSION_SECRET || 'your-secret-key-change-this',
+      secret: process.env.SESSION_SECRET,
       resave: false,
       saveUninitialized: false,
       cookie: {
