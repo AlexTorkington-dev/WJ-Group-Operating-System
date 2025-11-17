@@ -748,7 +748,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Activity routes
   app.get('/api/activities', isAuthenticated, async (req, res) => {
     try {
-      const activities = await storage.getAllActivities();
+      const { dealId, companyId, contactId } = req.query;
+      let activities = await storage.getAllActivities();
+      
+      // Filter by dealId if provided
+      if (dealId && typeof dealId === 'string') {
+        activities = activities.filter(a => a.dealId === dealId);
+      }
+      
+      // Filter by companyId if provided
+      if (companyId && typeof companyId === 'string') {
+        activities = activities.filter(a => a.companyId === companyId);
+      }
+      
+      // Filter by contactId if provided
+      if (contactId && typeof contactId === 'string') {
+        activities = activities.filter(a => a.contactId === contactId);
+      }
+      
       res.json(activities);
     } catch (error) {
       console.error("Error fetching activities:", error);
