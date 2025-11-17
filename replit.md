@@ -14,6 +14,14 @@ Preferred communication style: Simple, everyday language.
 
 The frontend is built with React 18, TypeScript, and Vite, using Wouter for client-side routing. UI components are sourced from shadcn/ui (built on Radix UI) and styled with Tailwind CSS, following design principles inspired by Linear and Carbon Design System for high information density. Typography uses Inter and JetBrains Mono, with custom theme support for light/dark modes. State management for server data relies on TanStack Query, while React Hook Form with Zod handles form validation, avoiding a global client state management library.
 
+**Form UX Enhancements:**
+- Searchable combobox component for company and contact selection
+- Alphabetical sorting of all dropdown lists
+- Automatic contact filtering by selected company
+- Automatic validation and clearing of invalid selections
+- Nullable value support with explicit "Clear selection" option
+- Real-time search with keyboard navigation
+
 ### Backend Architecture
 
 The backend is developed with Express.js, Node.js, TypeScript, and ESM modules. It exposes a RESTful API with session-based authentication using secure cookie storage and middleware for logging and error handling. The data layer uses Drizzle ORM for type-safe interactions with PostgreSQL, employing a schema-first approach with TypeScript and Zod for runtime validation.
