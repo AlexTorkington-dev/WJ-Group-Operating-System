@@ -22,6 +22,15 @@ The backend is developed with Express.js, Node.js, TypeScript, and ESM modules. 
 
 The database is PostgreSQL, provisioned via Neon serverless. Core entities include Users, Companies, Contacts, Deals, Activities, Orders, Quality Issues, and Sales Funnel Entries. Sales Funnel Entries are division-specific (DeckWright/FireWright), support inline editing, deal-linking, and specialized fields for timber sales with a 6-stage workflow and species tracking. All currency is stored as pence and displayed as pounds. Foreign keys establish relationships between entities, and audit fields track changes.
 
+**Deal Management Features:**
+- Interactive kanban board with drag-and-drop reordering using dedicated drag handles
+- Click navigation to deal detail pages (100ms debounce prevents accidental navigation after drag)
+- Full CRUD operations: create, read, update, delete deals
+- Quotation file attachments (PDF, Word, Excel) stored in Replit object storage
+- Deal detail pages display company info, contact info, activity timeline, and quotation management
+- File size limit: 10MB per quotation
+- Object storage configured with `DEFAULT_OBJECT_STORAGE_BUCKET_ID` environment variable
+
 Companies now include spending data fields imported from Qlik Cloud:
 - `currentYearSpend` (integer, pence): Current year spending
 - `yearlySpending` (jsonb): Historical spending by year stored as {year: amount in pence}
