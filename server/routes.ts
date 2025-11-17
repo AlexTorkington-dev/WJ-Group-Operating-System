@@ -628,14 +628,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Upload to object storage
       const { Client } = await import('@replit/object-storage');
-      const client = new Client();
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
       
       const fileName = `${Date.now()}-${req.file.originalname}`;
       const filePath = `.private/quotations/${fileName}`;
       
-      // Convert Buffer to Uint8Array for object storage
-      const uint8Array = new Uint8Array(req.file.buffer);
-      const { ok, error } = await client.uploadFromBytes(filePath, uint8Array);
+      // Upload using Buffer directly
+      const { ok, error } = await client.uploadFromBytes(filePath, req.file.buffer);
       
       if (!ok) {
         console.error("Error uploading to storage:", error);
@@ -672,7 +673,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Import object storage client
       const { Client } = await import('@replit/object-storage');
-      const client = new Client();
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
 
       // Download file from object storage
       const { ok, value, error } = await client.downloadAsBytes(deal.quotationFileUrl);
@@ -705,7 +708,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (deal.quotationFileUrl) {
         try {
           const { Client } = await import('@replit/object-storage');
-          const client = new Client();
+          const client = new Client({
+            bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+          });
           await client.delete(deal.quotationFileUrl);
         } catch (error) {
           console.error("Error deleting file from storage:", error);
