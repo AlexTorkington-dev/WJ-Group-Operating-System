@@ -32,9 +32,21 @@ A CSV import feature allows bulk updates of customer spending data, with data di
 
 ### Authentication & Authorization
 
-Authentication is handled via Replit Auth (OpenID Connect) integrated using Passport.js, with session storage in PostgreSQL via `connect-pg-simple`. This ensures secure session cookies and synchronized user profile data from the OIDC provider.
+Authentication uses local email/password authentication with bcrypt password hashing and session storage in PostgreSQL via `connect-pg-simple`. This replaces the previous Replit Auth system to enable users to switch between development and production accounts on the same browser. Key features include:
 
-Authorization uses role-based access control with an `isAdmin` middleware protecting admin-only endpoints. Admin users have access to special tools like the Activity Linkage Auto-Fix utility at `/admin/fix-activities`, which automatically links activities to companies/contacts using deal relationships. The admin-only sidebar links are filtered based on user role.
+- **Email/Password Authentication**: Local authentication using Passport.js with bcrypt-hashed passwords
+- **Password Reset System**: Self-service password reset accessible at `/request-reset` that generates time-limited reset tokens
+- **Admin Password Reset Tools**: Admin users can generate password reset links for any user via `/admin/password-reset`
+- **Account Security**: Rate limiting, account lockout after failed attempts, and password complexity requirements
+- **Session Management**: Secure session cookies stored in PostgreSQL
+
+The password reset system is designed for environments without email service configuration:
+- Users request reset links by entering their email at `/request-reset`
+- Reset links are displayed directly in the browser (1-hour expiration, single-use)
+- Tokens are bcrypt-hashed before database storage
+- Admin users can generate reset links for other users when needed
+
+Authorization uses role-based access control with an `isAdmin` middleware protecting admin-only endpoints. Admin users have access to special tools like the Activity Linkage Auto-Fix utility at `/admin/fix-activities` and the Password Reset Manager at `/admin/password-reset`. Admin-only sidebar links are filtered based on user role.
 
 ### Development & Deployment
 
