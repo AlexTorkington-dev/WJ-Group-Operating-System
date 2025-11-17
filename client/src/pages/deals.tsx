@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLocation } from "wouter";
@@ -76,6 +76,8 @@ function DraggableDealCard({
   companyName: string | null; 
   ownerName: string | null;
 }) {
+  const [, setLocation] = useLocation();
+  const [wasDragged, setWasDragged] = useState(false);
   const {
     attributes,
     listeners,
@@ -91,16 +93,42 @@ function DraggableDealCard({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  // Track when dragging starts and ends
+  useEffect(() => {
+    if (isDragging) {
+      setWasDragged(true);
+    } else if (wasDragged) {
+      // Drag just ended - reset flag after a short delay
+      const timer = setTimeout(() => {
+        setWasDragged(false);
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isDragging, wasDragged]);
+
+  const handleClick = (e: React.MouseEvent) => {
+    // Prevent navigation if we just dragged
+    if (wasDragged) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    setLocation(`/deals/${deal.id}`);
+  };
+
   return (
     <Card 
       ref={setNodeRef} 
       style={style} 
       {...attributes} 
-      {...listeners}
-      className="hover-elevate cursor-move" 
+      className="hover-elevate cursor-pointer relative" 
       data-testid={`deal-card-${deal.id}`}
+      onClick={handleClick}
     >
-      <CardContent className="p-4">
+      <div {...listeners} className="absolute top-2 right-2 p-1 cursor-move hover-elevate rounded z-10" data-testid={`drag-handle-${deal.id}`}>
+        <LayoutGrid className="h-4 w-4 text-muted-foreground" />
+      </div>
+      <CardContent className="p-4 pr-10">
         <div className="flex items-start gap-2 mb-2 flex-wrap">
           <h4 className="font-medium text-sm truncate" data-testid={`deal-title-${deal.id}`}>
             {deal.title}
