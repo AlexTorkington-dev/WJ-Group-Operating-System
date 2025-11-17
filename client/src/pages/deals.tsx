@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Badge } from "@/components/ui/badge";
 import { Plus, TrendingUp, PoundSterling, Calendar, LayoutGrid, List } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -246,6 +247,42 @@ export default function Deals() {
       notes: "",
     },
   });
+
+  // Watch the selected company and contact to filter and validate
+  const selectedCompanyId = form.watch("companyId");
+  const selectedContactId = form.watch("contactId");
+
+  // Sort companies alphabetically
+  const sortedCompanies = companies?.slice().sort((a, b) => 
+    a.name.localeCompare(b.name)
+  ) || [];
+
+  // Filter contacts by selected company and sort alphabetically
+  const filteredContacts = contacts
+    ?.filter(contact => !selectedCompanyId || contact.companyId === selectedCompanyId)
+    .sort((a, b) => {
+      const aName = `${a.firstName} ${a.lastName}`;
+      const bName = `${b.firstName} ${b.lastName}`;
+      return aName.localeCompare(bName);
+    }) || [];
+
+  // Create combobox options
+  const companyOptions: ComboboxOption[] = sortedCompanies.map(company => ({
+    value: company.id,
+    label: company.name,
+  }));
+
+  const contactOptions: ComboboxOption[] = filteredContacts.map(contact => ({
+    value: contact.id,
+    label: `${contact.firstName} ${contact.lastName}`,
+  }));
+
+  // Auto-clear contact if it's no longer in the filtered list
+  useEffect(() => {
+    if (selectedContactId && !filteredContacts.some(c => c.id === selectedContactId)) {
+      form.setValue("contactId", "");
+    }
+  }, [selectedContactId, filteredContacts, form]);
 
   const createMutation = useMutation({
     mutationFn: async (data: InsertDeal) => {
@@ -669,20 +706,17 @@ export default function Deals() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Company</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || ""}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-company">
-                          <SelectValue placeholder="Select a company" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {companies?.map((company) => (
-                          <SelectItem key={company.id} value={company.id}>
-                            {company.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Combobox
+                        options={companyOptions}
+                        value={field.value || ""}
+                        onValueChange={field.onChange}
+                        placeholder="Select a company"
+                        searchPlaceholder="Search companies..."
+                        emptyText="No company found."
+                        data-testid="select-company"
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -694,20 +728,18 @@ export default function Deals() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Contact</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value || ""}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-contact">
-                          <SelectValue placeholder="Select a contact" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {contacts?.map((contact) => (
-                          <SelectItem key={contact.id} value={contact.id}>
-                            {contact.firstName} {contact.lastName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Combobox
+                        options={contactOptions}
+                        value={field.value || ""}
+                        onValueChange={field.onChange}
+                        placeholder={selectedCompanyId ? "Select a contact" : "Select a company first"}
+                        searchPlaceholder="Search contacts..."
+                        emptyText={selectedCompanyId ? "No contacts found for this company." : "Please select a company first."}
+                        disabled={!selectedCompanyId}
+                        data-testid="select-contact"
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
