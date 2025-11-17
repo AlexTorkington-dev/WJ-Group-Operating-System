@@ -41,6 +41,12 @@ export function AnalyticsFiltersComponent({
   users,
   disabled = false,
 }: AnalyticsFiltersProps) {
+  const sortedUsers = users?.slice().sort((a, b) => {
+    const nameA = `${a.firstName} ${a.lastName}`.toLowerCase();
+    const nameB = `${b.firstName} ${b.lastName}`.toLowerCase();
+    return nameA.localeCompare(nameB);
+  });
+
   return (
     <div className="mb-6 flex flex-wrap items-center gap-4">
       <div className="flex items-center gap-2">
@@ -51,7 +57,7 @@ export function AnalyticsFiltersComponent({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All salespeople</SelectItem>
-            {users?.map(user => (
+            {sortedUsers?.map(user => (
               <SelectItem key={user.id} value={user.id}>
                 {user.firstName} {user.lastName}
               </SelectItem>
