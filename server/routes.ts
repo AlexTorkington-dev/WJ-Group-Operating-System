@@ -141,6 +141,117 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Password reset routes (disabled - use admin-generated links instead)
+  // This endpoint is intentionally removed to prevent token exposure
+  // Admins should use /api/admin/generate-reset-link to create secure reset links
+
+  app.get('/api/auth/verify-reset/:token', async (req, res) => {
+    try {
+      const { token } = req.params;
+
+      if (!token) {
+        return res.status(400).json({ message: 'Token is required' });
+      }
+
+      // Verify token
+      const userId = await authService.verifyPasswordResetToken(token);
+      
+      if (!userId) {
+        return res.status(400).json({ message: 'Invalid or expired reset token' });
+      }
+
+      // Get user info (without password hash)
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      res.json({ 
+        valid: true,
+        email: user.email,
+      });
+    } catch (error) {
+      console.error('Error verifying reset token:', error);
+      res.status(500).json({ message: 'Failed to verify reset token' });
+    }
+  });
+
+  app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
+    try {
+      const { token, password } = req.body;
+
+      if (!token || !password) {
+        return res.status(400).json({ message: 'Token and password are required' });
+      }
+
+      // Validate password strength
+      const passwordValidation = authService.validatePassword(password);
+      if (!passwordValidation.valid) {
+        return res.status(400).json({ 
+          message: 'Password does not meet requirements', 
+          errors: passwordValidation.errors 
+        });
+      }
+
+      // Verify token
+      const userId = await authService.verifyPasswordResetToken(token);
+      if (!userId) {
+        return res.status(400).json({ message: 'Invalid or expired reset token' });
+      }
+
+      // Hash new password
+      const passwordHash = await authService.hashPassword(password);
+
+      // Update user password and clear failed login attempts
+      await storage.updateUser(userId, {
+        passwordHash,
+        failedLoginAttempts: 0,
+        accountLockedUntil: null,
+      });
+
+      // Delete the used token
+      await authService.deletePasswordResetToken(token);
+
+      res.json({ message: 'Password reset successful' });
+    } catch (error) {
+      console.error('Error resetting password:', error);
+      res.status(500).json({ message: 'Failed to reset password' });
+    }
+  });
+
+  // Admin route to generate password reset link for any user
+  app.post('/api/admin/generate-reset-link', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const { userId } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({ message: 'User ID is required' });
+      }
+
+      // Verify user exists
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      // Generate reset token
+      const token = await authService.createPasswordResetToken(userId);
+
+      // Generate full reset URL
+      const resetUrl = `${req.protocol}://${req.get('host')}/reset-password?token=${token}`;
+
+      res.json({ 
+        message: 'Password reset link generated successfully',
+        token,
+        resetUrl,
+        email: user.email,
+      });
+    } catch (error) {
+      console.error('Error generating reset link:', error);
+      res.status(500).json({ message: 'Failed to generate reset link' });
+    }
+  });
+
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;

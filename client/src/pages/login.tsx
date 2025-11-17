@@ -119,13 +119,18 @@ export default function Login() {
                 {isLoading ? "Signing in..." : "Sign in"}
               </Button>
 
-              <div className="text-center text-sm text-muted-foreground">
-                Don't have an account?{" "}
-                <Link href="/register">
-                  <a className="text-primary hover:underline" data-testid="link-register">
-                    Register here
-                  </a>
-                </Link>
+              <div className="space-y-2 text-center text-sm text-muted-foreground">
+                <div>
+                  Don't have an account?{" "}
+                  <Link href="/register">
+                    <a className="text-primary hover:underline" data-testid="link-register">
+                      Register here
+                    </a>
+                  </Link>
+                </div>
+                <div className="text-xs">
+                  Need to set or reset your password? Contact your system administrator for a password reset link.
+                </div>
               </div>
             </form>
           </Form>

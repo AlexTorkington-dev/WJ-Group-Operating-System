@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import ResetPassword from "@/pages/reset-password";
 import Dashboard from "@/pages/dashboard";
 import Companies from "@/pages/companies";
 import CompanyDetail from "@/pages/company-detail";
@@ -22,6 +23,7 @@ import ActivityAnalytics from "@/pages/activity-analytics";
 import OpportunitiesAnalytics from "@/pages/opportunities-analytics";
 import ImportSpending from "@/pages/import-spending";
 import AdminFixActivities from "@/pages/admin-fix-activities";
+import PasswordResetManager from "@/pages/admin/password-reset-manager";
 import MigratePage from "@/pages/migrate";
 import NotFound from "@/pages/not-found";
 import { Redirect } from "wouter";
@@ -35,6 +37,7 @@ function Router() {
         <Route path="/" component={Landing} />
         <Route path="/login" component={Login} />
         <Route path="/register" component={Register} />
+        <Route path="/reset-password" component={ResetPassword} />
         <Route component={NotFound} />
       </Switch>
     );
@@ -68,6 +71,7 @@ function Router() {
               </Route>
               <Route path="/import-spending" component={ImportSpending} />
               <Route path="/admin/fix-activities" component={AdminFixActivities} />
+              <Route path="/admin/password-reset" component={PasswordResetManager} />
               <Route path="/migrate" component={MigratePage} />
               <Route component={NotFound} />
             </Switch>

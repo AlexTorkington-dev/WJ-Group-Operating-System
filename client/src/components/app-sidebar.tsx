@@ -1,4 +1,4 @@
-import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target, Upload, Wrench } from "lucide-react";
+import { Home, Users, Briefcase, Calendar, TrendingUp, AlertTriangle, BarChart3, LineChart, Phone, Target, Upload, Wrench, Key } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -82,6 +82,12 @@ const menuItems = [
     title: "Fix Activity Links",
     url: "/admin/fix-activities",
     icon: Wrench,
+    adminOnly: true,
+  },
+  {
+    title: "Password Reset Manager",
+    url: "/admin/password-reset",
+    icon: Key,
     adminOnly: true,
   },
 ];
