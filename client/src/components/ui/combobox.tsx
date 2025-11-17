@@ -96,9 +96,11 @@ export function Combobox({
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
+                  value={`${option.label}__${option.value}`}
                   onSelect={(currentValue) => {
-                    const newValue = currentValue === internalValue ? "" : currentValue;
+                    // Extract the actual value from the compound key
+                    const actualValue = currentValue.split('__')[1] || currentValue;
+                    const newValue = actualValue === internalValue ? "" : actualValue;
                     // Convert empty string to null if nullable is true
                     onValueChange(nullable && newValue === "" ? null : newValue);
                     setOpen(false);
