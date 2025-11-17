@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import RequestReset from "@/pages/request-reset";
 import ResetPassword from "@/pages/reset-password";
 import Dashboard from "@/pages/dashboard";
 import Companies from "@/pages/companies";
@@ -37,6 +38,7 @@ function Router() {
         <Route path="/" component={Landing} />
         <Route path="/login" component={Login} />
         <Route path="/register" component={Register} />
+        <Route path="/request-reset" component={RequestReset} />
         <Route path="/reset-password" component={ResetPassword} />
         <Route component={NotFound} />
       </Switch>

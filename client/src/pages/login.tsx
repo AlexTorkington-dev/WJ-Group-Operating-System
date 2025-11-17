@@ -128,8 +128,13 @@ export default function Login() {
                     </a>
                   </Link>
                 </div>
-                <div className="text-xs">
-                  Need to set or reset your password? Contact your system administrator for a password reset link.
+                <div>
+                  Need to reset your password?{" "}
+                  <Link href="/request-reset">
+                    <a className="text-primary hover:underline" data-testid="link-reset-password">
+                      Get a reset link
+                    </a>
+                  </Link>
                 </div>
               </div>
             </form>

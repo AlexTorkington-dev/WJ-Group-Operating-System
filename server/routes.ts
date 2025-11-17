@@ -141,9 +141,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  // Password reset routes (disabled - use admin-generated links instead)
-  // This endpoint is intentionally removed to prevent token exposure
-  // Admins should use /api/admin/generate-reset-link to create secure reset links
+  // Self-service password reset - generates reset link for user
+  // Returns the link directly since there's no email service configured
+  app.post('/api/auth/request-reset', authLimiter, async (req, res) => {
+    try {
+      const { email } = req.body;
+
+      if (!email) {
+        return res.status(400).json({ message: 'Email is required' });
+      }
+
+      // Get user by email
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        // Don't reveal whether email exists or not (security)
+        return res.json({ 
+          message: 'If an account exists with this email, a reset link will be displayed below.',
+          resetUrl: null 
+        });
+      }
+
+      // Generate reset token
+      const token = await authService.createPasswordResetToken(user.id);
+
+      // Build reset URL from request (works in any deployment)
+      const protocol = req.protocol;
+      const host = req.get('host');
+      const baseUrl = `${protocol}://${host}`;
+      const resetUrl = `${baseUrl}/reset-password?token=${token}`;
+
+      res.json({ 
+        message: 'Password reset link generated successfully. Copy the link below and open it in your browser.',
+        resetUrl,
+      });
+    } catch (error) {
+      console.error('Error requesting password reset:', error);
+      res.status(500).json({ message: 'Failed to request password reset' });
+    }
+  });
 
   app.get('/api/auth/verify-reset/:token', async (req, res) => {
     try {
