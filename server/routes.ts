@@ -321,7 +321,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/users/with-deals', isAuthenticated, async (req, res) => {
     try {
       const users = await storage.getUsersWithDeals();
-      res.json(users);
+      const filteredUsers = users.filter(user => {
+        const fullName = `${user.firstName} ${user.lastName}`.toLowerCase();
+        return fullName === 'zac yeats' || fullName === 'adis talic';
+      });
+      res.json(filteredUsers);
     } catch (error) {
       console.error("Error fetching users with deals:", error);
       res.status(500).json({ message: "Failed to fetch users with deals" });
