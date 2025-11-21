@@ -359,7 +359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/companies', isAuthenticated, async (req: any, res) => {
     try {
       const validated = insertCompanySchema.parse(req.body);
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const company = await storage.createCompany({
         ...validated,
         createdById: userId,
@@ -436,7 +436,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = insertCompanyFileSchema.safeParse({
         ...req.body,
         companyId: req.params.id,
-        uploadedById: req.user.claims.sub,
+        uploadedById: req.user.id,
         fileSize: typeof req.body.fileSize === 'string' ? parseInt(req.body.fileSize, 10) : req.body.fileSize,
       });
       
@@ -501,7 +501,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/contacts', isAuthenticated, async (req: any, res) => {
     try {
       const validated = insertContactSchema.parse(req.body);
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const contact = await storage.createContact({
         ...validated,
         createdById: userId,
@@ -999,7 +999,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/sales-funnel-entries', isAuthenticated, async (req: any, res) => {
     try {
       const validated = insertSalesFunnelEntrySchema.parse(req.body);
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const entry = await storage.createSalesFunnelEntry({
         ...validated as any,
         createdById: userId,
@@ -1109,7 +1109,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/fire-sales-funnel-entries', isAuthenticated, async (req: any, res) => {
     try {
       const validated = insertFireSalesFunnelEntrySchema.parse(req.body);
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const entry = await storage.createFireSalesFunnelEntry({
         ...validated as any,
         createdById: userId,
@@ -1223,8 +1223,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (granularity && (granularity === 'day' || granularity === 'week' || granularity === 'month')) {
         params.granularity = granularity;
       }
-      if (includeMargin !== undefined) {
-        params.includeMargin = includeMargin === 'true' || includeMargin === true;
+      if (includeMargin !== undefined && typeof includeMargin === 'string') {
+        params.includeMargin = includeMargin === 'true';
       }
 
       const analytics = await storage.getActivityRevenueAnalytics(params);
@@ -1238,7 +1238,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Activities migration endpoint - imports just the activities data
   app.post('/api/migrate-activities', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       
       // Check if activities migration has already been completed
       const migrationId = 'activities_migration_v1';
@@ -1320,7 +1320,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Migration endpoint - run once to import data from development to production
   app.post('/api/migrate-data', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       
       // Check if migration has already been completed using a ledger approach
       const migrationId = 'initial_data_migration_v1';
