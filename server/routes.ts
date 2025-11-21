@@ -825,6 +825,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // PATCH endpoint for partial updates (same as PUT)
+  app.patch('/api/activities/:id', isAuthenticated, async (req, res) => {
+    try {
+      const validated = insertActivitySchema.partial().parse(req.body);
+      const activity = await storage.updateActivity(req.params.id, validated);
+      res.json(activity);
+    } catch (error: any) {
+      console.error("Error updating activity:", error);
+      if (error.message === "Activity not found") {
+        return res.status(404).json({ message: error.message });
+      }
+      res.status(400).json({ message: error.message || "Failed to update activity" });
+    }
+  });
+
   app.delete('/api/activities/:id', isAuthenticated, async (req, res) => {
     try {
       await storage.deleteActivity(req.params.id);
