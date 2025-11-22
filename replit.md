@@ -34,10 +34,18 @@ The database is PostgreSQL, provisioned via Neon serverless. Core entities inclu
 - Interactive kanban board with drag-and-drop reordering using dedicated drag handles
 - Click navigation to deal detail pages (100ms debounce prevents accidental navigation after drag)
 - Full CRUD operations: create, read, update, delete deals
-- Quotation file attachments (PDF, Word, Excel) stored in Replit object storage
-- Deal detail pages display company info, contact info, activity timeline, and quotation management
-- File size limit: 10MB per quotation
+- Multiple document attachments with type classification (PDF, Word, Excel) stored in Replit object storage
+  - Document types: Quotation, Purchase Order, Inspection Report, Contract, Other
+  - `dealDocuments` table tracks all attachments per deal with metadata (fileName, fileSize, fileType, uploadedById, uploadedAt)
+  - Full CRUD for documents: upload, list, download, delete
+- Deal detail pages display company info, contact info, activity timeline, and document management
+- File size limit: 10MB per document
 - Object storage configured with `DEFAULT_OBJECT_STORAGE_BUCKET_ID` environment variable
+- API endpoints for documents:
+  - GET /api/deals/:id/documents - list all documents for a deal
+  - POST /api/deals/:id/documents/upload - upload new document with type
+  - GET /api/deals/:id/documents/:docId/download - download document
+  - DELETE /api/deals/:id/documents/:docId - delete document
 
 Companies now include spending data fields imported from Qlik Cloud:
 - `currentYearSpend` (integer, pence): Current year spending

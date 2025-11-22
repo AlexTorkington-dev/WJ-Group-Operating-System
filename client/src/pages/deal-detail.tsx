@@ -37,7 +37,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertDealSchema } from "@shared/schema";
-import type { Deal, Company, Contact, User, InsertDeal, Activity } from "@shared/schema";
+import type { Deal, Company, Contact, User, InsertDeal, Activity, DealDocument } from "@shared/schema";
 import { format } from "date-fns";
 import { 
   ArrowLeft, 
@@ -119,6 +119,19 @@ export default function DealDetail() {
     enabled: !!id,
   });
 
+  // Fetch documents for this deal
+  const { data: documents } = useQuery<DealDocument[]>({
+    queryKey: ["/api/deals", id, "documents"],
+    queryFn: async () => {
+      const response = await fetch(`/api/deals/${id}/documents`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch documents");
+      }
+      return response.json();
+    },
+    enabled: !!id,
+  });
+
   // Get company and contact details
   const company = companies?.find((c) => c.id === deal?.companyId);
   const contact = contacts?.find((c) => c.id === deal?.contactId);
@@ -185,22 +198,31 @@ export default function DealDetail() {
   // File upload functionality
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [selectedDocumentType, setSelectedDocumentType] = useState("quotation");
 
-  const deleteQuotationMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("DELETE", `/api/deals/${id}/quotation`, {});
+  const DOCUMENT_TYPES = [
+    { value: "quotation", label: "Quotation" },
+    { value: "purchase-order", label: "Purchase Order" },
+    { value: "inspection", label: "Inspection Report" },
+    { value: "contract", label: "Contract" },
+    { value: "other", label: "Other" },
+  ];
+
+  const deleteDocumentMutation = useMutation({
+    mutationFn: async (docId: string) => {
+      return await apiRequest("DELETE", `/api/deals/${id}/documents/${docId}`, {});
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["/api/deals", id] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/deals", id, "documents"] });
       toast({
         title: "Success",
-        description: "Quotation deleted successfully",
+        description: "Document deleted successfully",
       });
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete quotation",
+        description: error.message || "Failed to delete document",
         variant: "destructive",
       });
     },
@@ -208,6 +230,12 @@ export default function DealDetail() {
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
+  };
+
+  const handleDeleteDocument = (docId: string) => {
+    if (window.confirm("Are you sure you want to delete this document?")) {
+      deleteDocumentMutation.mutate(docId);
+    }
   };
 
   const handleFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -230,9 +258,10 @@ export default function DealDetail() {
       // Create form data to send file to backend
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("documentType", selectedDocumentType);
 
       // Upload file via backend
-      const response = await fetch(`/api/deals/${id}/quotation/upload`, {
+      const response = await fetch(`/api/deals/${id}/documents/upload`, {
         method: "POST",
         body: formData,
       });
@@ -242,14 +271,17 @@ export default function DealDetail() {
         throw new Error(error.message || "Upload failed");
       }
 
-      const updatedDeal = await response.json();
+      const newDocument = await response.json();
       
-      // Update cache
-      queryClient.setQueryData(["/api/deals", id], updatedDeal);
+      // Update documents cache
+      queryClient.setQueryData(["/api/deals", id, "documents"], (prev: DealDocument[] | undefined) => [
+        ...(prev || []),
+        newDocument,
+      ]);
       
       toast({
         title: "Success",
-        description: "Quotation uploaded successfully",
+        description: "Document uploaded successfully",
       });
     } catch (error: any) {
       console.error("Error uploading file:", error);
@@ -483,10 +515,10 @@ export default function DealDetail() {
             </Card>
           )}
 
-          {/* Quotation Card */}
+          {/* Documents Card */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Quotation</CardTitle>
+              <CardTitle className="text-base">Documents</CardTitle>
             </CardHeader>
             <CardContent>
               <input
@@ -498,65 +530,107 @@ export default function DealDetail() {
                 data-testid="input-file-upload"
               />
               
-              {deal.quotationFileName ? (
+              {documents && documents.length > 0 ? (
                 <div className="space-y-3">
-                  <div className="flex items-start gap-3 p-3 rounded-md border">
-                    <FileText className="h-5 w-5 text-muted-foreground mt-0.5" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate" data-testid="text-quotation-filename">
-                        {deal.quotationFileName}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {deal.quotationFileSize && `${(deal.quotationFileSize / 1024).toFixed(0)} KB`}
-                        {deal.quotationUploadedAt && (
-                          <span> • Uploaded {format(new Date(deal.quotationUploadedAt), "PPp")}</span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
+                  {documents.map((doc) => {
+                    const docType = DOCUMENT_TYPES.find((t) => t.value === doc.documentType);
+                    return (
+                      <div key={doc.id} className="flex items-start gap-3 p-3 rounded-md border">
+                        <FileText className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Badge variant="secondary" className="text-xs flex-shrink-0">
+                              {docType?.label || doc.documentType}
+                            </Badge>
+                          </div>
+                          <p className="font-medium text-sm truncate" data-testid={`text-document-name-${doc.id}`}>
+                            {doc.fileName}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {doc.fileSize && `${(doc.fileSize / 1024).toFixed(0)} KB`}
+                            {doc.uploadedAt && (
+                              <span> • Uploaded {format(new Date(doc.uploadedAt), "PPp")}</span>
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex gap-1 flex-shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => window.open(`/api/deals/${id}/documents/${doc.id}/download`, "_blank")}
+                            data-testid={`button-download-document-${doc.id}`}
+                          >
+                            <FileText className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteDocument(doc.id)}
+                            disabled={deleteDocumentMutation.isPending}
+                            data-testid={`button-delete-document-${doc.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
                   
-                  <div className="flex gap-2">
-                    {deal.quotationFileUrl && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.open(deal.quotationFileUrl!, "_blank")}
-                        className="flex-1"
-                        data-testid="button-download-quotation"
-                      >
-                        <FileText className="mr-2 h-4 w-4" />
-                        Download
-                      </Button>
-                    )}
+                  <div className="grid grid-cols-2 gap-2 pt-2">
+                    <Select value={selectedDocumentType} onValueChange={setSelectedDocumentType}>
+                      <SelectTrigger size="sm" data-testid="select-document-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DOCUMENT_TYPES.map((type) => (
+                          <SelectItem key={type.value} value={type.value}>
+                            {type.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Button
-                      variant="destructive"
+                      variant="outline"
                       size="sm"
-                      onClick={handleDeleteQuotation}
-                      disabled={deleteQuotationMutation.isPending}
-                      className="flex-1"
-                      data-testid="button-delete-quotation"
+                      onClick={handleUploadClick}
+                      disabled={isUploading}
+                      data-testid="button-upload-document"
                     >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete
+                      <Upload className="mr-2 h-4 w-4" />
+                      {isUploading ? "Uploading..." : "Upload"}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground text-center py-4">
-                    No quotation attached to this deal yet
+                    No documents attached to this deal yet
                   </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleUploadClick}
-                    disabled={isUploading}
-                    className="w-full"
-                    data-testid="button-upload-quotation"
-                  >
-                    <Upload className="mr-2 h-4 w-4" />
-                    {isUploading ? "Uploading..." : "Upload Quotation"}
-                  </Button>
+                  
+                  <div className="grid grid-cols-2 gap-2">
+                    <Select value={selectedDocumentType} onValueChange={setSelectedDocumentType}>
+                      <SelectTrigger size="sm" data-testid="select-document-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {DOCUMENT_TYPES.map((type) => (
+                          <SelectItem key={type.value} value={type.value}>
+                            {type.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleUploadClick}
+                      disabled={isUploading}
+                      data-testid="button-upload-document"
+                    >
+                      <Upload className="mr-2 h-4 w-4" />
+                      {isUploading ? "Uploading..." : "Upload"}
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>

@@ -15,6 +15,7 @@ import {
   insertSalesFunnelEntrySchema,
   insertFireSalesFunnelEntrySchema,
   insertCompanyFileSchema,
+  insertDealDocumentSchema,
 } from "@shared/schema";
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
@@ -697,6 +698,142 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error downloading quotation:", error);
       res.status(500).json({ message: "Failed to download quotation" });
+    }
+  });
+
+  // Deal Documents endpoints
+  app.get('/api/deals/:id/documents', isAuthenticated, async (req, res) => {
+    try {
+      const documents = await storage.getDealDocuments(req.params.id);
+      res.json(documents);
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+
+  app.post('/api/deals/:id/documents/upload', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const deal = await storage.getDeal(req.params.id);
+      if (!deal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const { documentType } = req.body;
+      if (!documentType) {
+        return res.status(400).json({ message: "Document type is required" });
+      }
+
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
+      if (req.file.size > maxSize) {
+        return res.status(400).json({ message: "File size must be less than 10MB" });
+      }
+
+      // Validate file type
+      const allowedTypes = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ];
+
+      if (!allowedTypes.includes(req.file.mimetype)) {
+        return res.status(400).json({ message: "File type not supported. Please upload PDF, Word, or Excel files" });
+      }
+
+      // Upload to object storage
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+      
+      const fileName = `${Date.now()}-${req.file.originalname}`;
+      const filePath = `.private/deal-documents/${req.params.id}/${fileName}`;
+      
+      const { ok, error } = await client.uploadFromBytes(filePath, req.file.buffer);
+      
+      if (!ok) {
+        console.error("Error uploading to storage:", error);
+        return res.status(500).json({ message: "Failed to upload file to storage" });
+      }
+
+      // Create document record
+      const document = await storage.createDealDocument({
+        dealId: req.params.id,
+        documentType,
+        fileName: req.file.originalname,
+        fileUrl: filePath,
+        fileSize: req.file.size,
+        fileType: req.file.mimetype,
+        uploadedById: req.user.id,
+      });
+
+      res.json(document);
+    } catch (error) {
+      console.error("Error uploading document:", error);
+      res.status(500).json({ message: "Failed to upload document" });
+    }
+  });
+
+  app.get('/api/deals/:id/documents/:docId/download', isAuthenticated, async (req, res) => {
+    try {
+      const document = await storage.getDealDocument(req.params.docId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+
+      const { ok, value, error } = await client.downloadAsBytes(document.fileUrl);
+      
+      if (!ok || !value) {
+        console.error("Error downloading file:", error);
+        return res.status(500).json({ message: "Failed to download file" });
+      }
+
+      const contentType = document.fileType || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${document.fileName}"`);
+      res.send(value);
+    } catch (error) {
+      console.error("Error downloading document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
+  app.delete('/api/deals/:id/documents/:docId', isAuthenticated, async (req, res) => {
+    try {
+      const document = await storage.getDealDocument(req.params.docId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Delete file from object storage
+      try {
+        const { Client } = await import('@replit/object-storage');
+        const client = new Client({
+          bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+        });
+        await client.delete(document.fileUrl);
+      } catch (error) {
+        console.error("Error deleting file from storage:", error);
+      }
+
+      // Delete document record
+      await storage.deleteDealDocument(req.params.docId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
     }
   });
 

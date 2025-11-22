@@ -3,6 +3,7 @@ import {
   companies,
   contacts,
   deals,
+  dealDocuments,
   dealStageHistory,
   activities,
   orders,
@@ -19,6 +20,8 @@ import {
   type InsertContact,
   type Deal,
   type InsertDeal,
+  type InsertDealDocument,
+  type DealDocument,
   type InsertDealStageHistory,
   type Activity,
   type InsertActivity,
@@ -88,6 +91,12 @@ export interface IStorage {
   updateDeal(id: string, deal: Partial<InsertDeal>): Promise<Deal>;
   deleteDeal(id: string): Promise<void>;
   getRecentDeals(limit?: number): Promise<Deal[]>;
+
+  // Deal Document operations
+  getDealDocuments(dealId: string): Promise<DealDocument[]>;
+  getDealDocument(id: string): Promise<DealDocument | undefined>;
+  createDealDocument(document: InsertDealDocument): Promise<DealDocument>;
+  deleteDealDocument(id: string): Promise<void>;
 
   // Activity operations
   getAllActivities(): Promise<Activity[]>;
@@ -488,6 +497,28 @@ export class DatabaseStorage implements IStorage {
 
   async getRecentDeals(limit: number = 5): Promise<Deal[]> {
     return await db.select().from(deals).orderBy(desc(deals.createdAt)).limit(limit);
+  }
+
+  // Deal Document operations
+  async getDealDocuments(dealId: string): Promise<DealDocument[]> {
+    return await db.select().from(dealDocuments).where(eq(dealDocuments.dealId, dealId)).orderBy(desc(dealDocuments.uploadedAt));
+  }
+
+  async getDealDocument(id: string): Promise<DealDocument | undefined> {
+    const [document] = await db.select().from(dealDocuments).where(eq(dealDocuments.id, id));
+    return document;
+  }
+
+  async createDealDocument(documentData: InsertDealDocument): Promise<DealDocument> {
+    const [document] = await db.insert(dealDocuments).values(documentData).returning();
+    return document;
+  }
+
+  async deleteDealDocument(id: string): Promise<void> {
+    const result = await db.delete(dealDocuments).where(eq(dealDocuments.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Document not found");
+    }
   }
 
   // Activity operations

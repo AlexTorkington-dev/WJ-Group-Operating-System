@@ -164,6 +164,29 @@ export const insertDealSchema = createInsertSchema(deals).omit({
 export type InsertDeal = z.infer<typeof insertDealSchema>;
 export type Deal = typeof deals.$inferSelect;
 
+// Deal Documents table - stores multiple documents per deal
+export const dealDocuments = pgTable("deal_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  dealId: varchar("deal_id").notNull().references(() => deals.id, { onDelete: 'cascade' }),
+  documentType: varchar("document_type", { length: 50 }).notNull(), // quotation, purchase-order, inspection, etc.
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  fileUrl: varchar("file_url", { length: 500 }).notNull(),
+  fileSize: integer("file_size").notNull(),
+  fileType: varchar("file_type", { length: 100 }),
+  uploadedById: varchar("uploaded_by_id").references(() => users.id),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+}, (table) => [
+  index("deal_documents_deal_id_idx").on(table.dealId),
+]);
+
+export const insertDealDocumentSchema = createInsertSchema(dealDocuments).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+export type InsertDealDocument = z.infer<typeof insertDealDocumentSchema>;
+export type DealDocument = typeof dealDocuments.$inferSelect;
+
 // Deal Stage History table - tracks when deals move between stages
 export const dealStageHistory = pgTable("deal_stage_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
