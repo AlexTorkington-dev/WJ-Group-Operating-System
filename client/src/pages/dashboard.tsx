@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Phone, DollarSign, TrendingUp, CheckCircle, Briefcase, AlertTriangle, Users, Building2 } from "lucide-react";
+import { Phone, PoundSterling, TrendingUp, CheckCircle, Briefcase, AlertTriangle, Users, Building2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Activity, Deal, QualityIssue } from "@shared/schema";
 import { format } from "date-fns";
 import { DivisionBadge } from "@/components/division-badge";
 import { StatCard } from "@/components/stat-card";
-import { Button } from "@/components/ui/button";
 
 interface DashboardStats {
   totalContacts: number;
@@ -87,52 +86,39 @@ export default function Dashboard() {
             Overview of your business operations and key metrics
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" data-testid="button-filter-day">Day</Button>
-          <Button variant="secondary" size="sm" data-testid="button-filter-month">Month</Button>
-          <Button variant="outline" size="sm" data-testid="button-filter-year">Year</Button>
-        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Interactions"
           value={totalInteractions.toLocaleString()}
-          change={12.4}
           icon={Phone}
           variant="blue"
           loading={analyticsLoading}
-          sparklineData={[180, 200, 190, 220, 210, 250, 240]}
           testId="stat-interactions"
         />
         <StatCard
           title="Total Revenue"
           value={`£${Math.round(totalRevenue).toLocaleString()}`}
-          change={40.9}
-          icon={DollarSign}
+          icon={PoundSterling}
           variant="green"
           loading={analyticsLoading}
-          sparklineData={[5000, 5200, 5800, 5400, 6000, 6200, 6500]}
           testId="stat-revenue"
         />
         <StatCard
           title="Revenue/Interaction"
           value={`£${revenuePerInteraction.toLocaleString()}`}
-          change={84.7}
           icon={TrendingUp}
           variant="orange"
           loading={analyticsLoading}
-          sparklineData={[20, 22, 25, 24, 28, 30, 32]}
           testId="stat-revenue-per-interaction"
         />
         <StatCard
           title="Efficient Companies"
           value={efficientCount}
-          change={15.2}
           icon={CheckCircle}
           variant="red"
           loading={analyticsLoading}
-          sparklineData={[8, 10, 12, 11, 14, 15, 16]}
           testId="stat-efficient"
         />
       </div>
