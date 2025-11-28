@@ -601,3 +601,281 @@ export interface AnalyticsResponse {
   comparisonMeta?: ComparisonMeta;
   comparison?: CompanyAnalyticsSummary[]; // Only for organization-wide
 }
+
+// ============================================
+// QUOTING SYSTEM TABLES
+// ============================================
+
+// Products table - catalogue of products/services per division
+export const products = pgTable("products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  sku: varchar("sku", { length: 100 }),
+  division: varchar("division", { length: 100 }).notNull(), // Components, Timber Treatments, DeckWright, FireWright
+  category: varchar("category", { length: 100 }),
+  unitOfMeasure: varchar("unit_of_measure", { length: 50 }).notNull().default("each"), // each, m2, m3, linear_m, kg, etc.
+  basePrice: integer("base_price").notNull().default(0), // Price in pence
+  requiresMeasurement: boolean("requires_measurement").default(false), // Whether this product needs custom measurement calculations
+  measurementType: varchar("measurement_type", { length: 50 }), // area, volume, length, weight - for calculation purposes
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("products_division_idx").on(table.division),
+  index("products_category_idx").on(table.category),
+  index("products_sku_idx").on(table.sku),
+]);
+
+export const insertProductSchema = createInsertSchema(products).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+export type Product = typeof products.$inferSelect;
+
+// Price Lists table - versioned pricing per division
+export const priceLists = pgTable("price_lists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  division: varchar("division", { length: 100 }).notNull(),
+  effectiveFrom: timestamp("effective_from").notNull(),
+  effectiveTo: timestamp("effective_to"),
+  isDefault: boolean("is_default").default(false),
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("price_lists_division_idx").on(table.division),
+  index("price_lists_effective_from_idx").on(table.effectiveFrom),
+]);
+
+export const insertPriceListSchema = createInsertSchema(priceLists).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPriceList = z.infer<typeof insertPriceListSchema>;
+export type PriceList = typeof priceLists.$inferSelect;
+
+// Price List Items table - individual product prices within a price list
+export const priceListItems = pgTable("price_list_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  priceListId: varchar("price_list_id").notNull().references(() => priceLists.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
+  unitPrice: integer("unit_price").notNull(), // Price in pence
+  minQuantity: integer("min_quantity").default(1),
+  maxQuantity: integer("max_quantity"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("price_list_items_price_list_id_idx").on(table.priceListId),
+  index("price_list_items_product_id_idx").on(table.productId),
+]);
+
+export const insertPriceListItemSchema = createInsertSchema(priceListItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPriceListItem = z.infer<typeof insertPriceListItemSchema>;
+export type PriceListItem = typeof priceListItems.$inferSelect;
+
+// Quotes table - main quote header
+export const quotes = pgTable("quotes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  quoteNumber: varchar("quote_number", { length: 50 }).notNull().unique(),
+  division: varchar("division", { length: 100 }).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("draft"), // draft, sent, accepted, declined, expired
+  
+  // Customer info - can be linked or standalone
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  dealId: varchar("deal_id").references(() => deals.id, { onDelete: 'set null' }),
+  
+  // Standalone customer info (used when not linked to existing company/contact)
+  customerName: varchar("customer_name", { length: 255 }),
+  customerEmail: varchar("customer_email", { length: 255 }),
+  customerPhone: varchar("customer_phone", { length: 50 }),
+  customerAddress: text("customer_address"),
+  
+  // Quote details
+  title: varchar("title", { length: 255 }).notNull(),
+  introduction: text("introduction"),
+  terms: text("terms"),
+  validUntil: timestamp("valid_until"),
+  
+  // Totals (stored in pence)
+  subtotal: integer("subtotal").notNull().default(0),
+  discountPercent: integer("discount_percent").default(0),
+  discountAmount: integer("discount_amount").default(0),
+  vatRate: integer("vat_rate").default(20), // Percentage (20 = 20%)
+  vatAmount: integer("vat_amount").default(0),
+  total: integer("total").notNull().default(0),
+  
+  // Metadata
+  priceListId: varchar("price_list_id").references(() => priceLists.id, { onDelete: 'set null' }),
+  createdById: varchar("created_by_id").references(() => users.id),
+  sentAt: timestamp("sent_at"),
+  acceptedAt: timestamp("accepted_at"),
+  declinedAt: timestamp("declined_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("quotes_company_id_idx").on(table.companyId),
+  index("quotes_contact_id_idx").on(table.contactId),
+  index("quotes_deal_id_idx").on(table.dealId),
+  index("quotes_division_idx").on(table.division),
+  index("quotes_status_idx").on(table.status),
+  index("quotes_quote_number_idx").on(table.quoteNumber),
+]);
+
+export const insertQuoteSchema = createInsertSchema(quotes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertQuote = z.infer<typeof insertQuoteSchema>;
+export type Quote = typeof quotes.$inferSelect;
+
+// Quote Line Items table - individual items on a quote
+export const quoteLineItems = pgTable("quote_line_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  quoteId: varchar("quote_id").notNull().references(() => quotes.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").references(() => products.id, { onDelete: 'set null' }),
+  
+  // Item details (can be custom or from product)
+  description: text("description").notNull(),
+  unitOfMeasure: varchar("unit_of_measure", { length: 50 }).notNull().default("each"),
+  quantity: integer("quantity").notNull().default(1),
+  unitPrice: integer("unit_price").notNull(), // Price in pence
+  lineTotal: integer("line_total").notNull(), // quantity * unitPrice in pence
+  
+  // Measurement fields for custom calculations
+  measurementType: varchar("measurement_type", { length: 50 }), // area, volume, length
+  measurementValue: integer("measurement_value"), // Stored as integer (e.g., m2 * 100 for precision)
+  measurementUnit: varchar("measurement_unit", { length: 20 }), // m2, m3, linear_m
+  
+  // Pricing source tracking
+  pricingSource: varchar("pricing_source", { length: 20 }).notNull().default("manual"), // manual, price_list, calculated
+  
+  // Display order
+  sortOrder: integer("sort_order").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("quote_line_items_quote_id_idx").on(table.quoteId),
+  index("quote_line_items_product_id_idx").on(table.productId),
+]);
+
+export const insertQuoteLineItemSchema = createInsertSchema(quoteLineItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertQuoteLineItem = z.infer<typeof insertQuoteLineItemSchema>;
+export type QuoteLineItem = typeof quoteLineItems.$inferSelect;
+
+// Quote History table - audit trail for quote changes
+export const quoteHistory = pgTable("quote_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  quoteId: varchar("quote_id").notNull().references(() => quotes.id, { onDelete: 'cascade' }),
+  action: varchar("action", { length: 50 }).notNull(), // created, updated, sent, accepted, declined, expired
+  previousStatus: varchar("previous_status", { length: 50 }),
+  newStatus: varchar("new_status", { length: 50 }),
+  changes: jsonb("changes"), // JSON object describing what changed
+  performedById: varchar("performed_by_id").references(() => users.id),
+  performedAt: timestamp("performed_at").defaultNow(),
+}, (table) => [
+  index("quote_history_quote_id_idx").on(table.quoteId),
+]);
+
+export const insertQuoteHistorySchema = createInsertSchema(quoteHistory).omit({
+  id: true,
+  performedAt: true,
+});
+
+export type InsertQuoteHistory = z.infer<typeof insertQuoteHistorySchema>;
+export type QuoteHistory = typeof quoteHistory.$inferSelect;
+
+// Relations for quoting system
+export const quotesRelations = relations(quotes, ({ one, many }) => ({
+  company: one(companies, {
+    fields: [quotes.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [quotes.contactId],
+    references: [contacts.id],
+  }),
+  deal: one(deals, {
+    fields: [quotes.dealId],
+    references: [deals.id],
+  }),
+  priceList: one(priceLists, {
+    fields: [quotes.priceListId],
+    references: [priceLists.id],
+  }),
+  createdBy: one(users, {
+    fields: [quotes.createdById],
+    references: [users.id],
+  }),
+  lineItems: many(quoteLineItems),
+  history: many(quoteHistory),
+}));
+
+export const quoteLineItemsRelations = relations(quoteLineItems, ({ one }) => ({
+  quote: one(quotes, {
+    fields: [quoteLineItems.quoteId],
+    references: [quotes.id],
+  }),
+  product: one(products, {
+    fields: [quoteLineItems.productId],
+    references: [products.id],
+  }),
+}));
+
+export const productsRelations = relations(products, ({ many }) => ({
+  priceListItems: many(priceListItems),
+  quoteLineItems: many(quoteLineItems),
+}));
+
+export const priceListsRelations = relations(priceLists, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [priceLists.createdById],
+    references: [users.id],
+  }),
+  items: many(priceListItems),
+  quotes: many(quotes),
+}));
+
+export const priceListItemsRelations = relations(priceListItems, ({ one }) => ({
+  priceList: one(priceLists, {
+    fields: [priceListItems.priceListId],
+    references: [priceLists.id],
+  }),
+  product: one(products, {
+    fields: [priceListItems.productId],
+    references: [products.id],
+  }),
+}));
+
+// Quote with related data type for API responses
+export interface QuoteWithRelations extends Quote {
+  company?: Company | null;
+  contact?: Contact | null;
+  deal?: Deal | null;
+  createdBy?: User | null;
+  lineItems?: QuoteLineItem[];
+}
+
+export interface ProductWithPrice extends Product {
+  currentPrice?: number; // From active price list
+}
