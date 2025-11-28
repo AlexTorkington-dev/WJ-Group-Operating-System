@@ -27,6 +27,9 @@ import ImportSpending from "@/pages/import-spending";
 import AdminFixActivities from "@/pages/admin-fix-activities";
 import PasswordResetManager from "@/pages/admin/password-reset-manager";
 import MigratePage from "@/pages/migrate";
+import Quotes from "@/pages/quotes";
+import QuoteEditor from "@/pages/quote-editor";
+import Products from "@/pages/products";
 import NotFound from "@/pages/not-found";
 import { Redirect } from "wouter";
 
@@ -74,6 +77,11 @@ function Router() {
                 {() => <Redirect to="/activity-analytics" />}
               </Route>
               <Route path="/import-spending" component={ImportSpending} />
+              <Route path="/quotes/new" component={QuoteEditor} />
+              <Route path="/quotes/:id/edit" component={QuoteEditor} />
+              <Route path="/quotes/:id" component={QuoteEditor} />
+              <Route path="/quotes" component={Quotes} />
+              <Route path="/products" component={Products} />
               <Route path="/admin/fix-activities" component={AdminFixActivities} />
               <Route path="/admin/password-reset" component={PasswordResetManager} />
               <Route path="/migrate" component={MigratePage} />

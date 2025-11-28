@@ -12,6 +12,12 @@ import {
   fireSalesFunnelEntries,
   companyFiles,
   passwordResetTokens,
+  products,
+  priceLists,
+  priceListItems,
+  quotes,
+  quoteLineItems,
+  quoteHistory,
   type User,
   type UpsertUser,
   type Company,
@@ -36,6 +42,19 @@ import {
   type CompanyFile,
   type InsertCompanyFile,
   type PasswordResetToken,
+  type Product,
+  type InsertProduct,
+  type PriceList,
+  type InsertPriceList,
+  type PriceListItem,
+  type InsertPriceListItem,
+  type Quote,
+  type InsertQuote,
+  type QuoteLineItem,
+  type InsertQuoteLineItem,
+  type QuoteHistory,
+  type InsertQuoteHistory,
+  type QuoteWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
@@ -177,6 +196,48 @@ export interface IStorage {
     granularity?: 'day' | 'week' | 'month';
     includeMargin?: boolean;
   }): Promise<import("@shared/schema").AnalyticsResponse>;
+
+  // Product operations
+  getAllProducts(division?: string): Promise<Product[]>;
+  getProduct(id: string): Promise<Product | undefined>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product>;
+  deleteProduct(id: string): Promise<void>;
+
+  // Price List operations
+  getAllPriceLists(division?: string): Promise<PriceList[]>;
+  getPriceList(id: string): Promise<PriceList | undefined>;
+  getPriceListWithItems(id: string): Promise<{ priceList: PriceList; items: (PriceListItem & { product: Product })[] } | undefined>;
+  getDefaultPriceList(division: string): Promise<PriceList | undefined>;
+  createPriceList(priceList: InsertPriceList): Promise<PriceList>;
+  updatePriceList(id: string, priceList: Partial<InsertPriceList>): Promise<PriceList>;
+  deletePriceList(id: string): Promise<void>;
+
+  // Price List Item operations
+  getPriceListItems(priceListId: string): Promise<(PriceListItem & { product: Product })[]>;
+  createPriceListItem(item: InsertPriceListItem): Promise<PriceListItem>;
+  updatePriceListItem(id: string, item: Partial<InsertPriceListItem>): Promise<PriceListItem>;
+  deletePriceListItem(id: string): Promise<void>;
+
+  // Quote operations
+  getAllQuotes(filters?: { division?: string; status?: string; companyId?: string }): Promise<QuoteWithRelations[]>;
+  getQuote(id: string): Promise<QuoteWithRelations | undefined>;
+  getQuoteByNumber(quoteNumber: string): Promise<Quote | undefined>;
+  createQuote(quote: InsertQuote): Promise<Quote>;
+  updateQuote(id: string, quote: Partial<InsertQuote>): Promise<Quote>;
+  deleteQuote(id: string): Promise<void>;
+  getNextQuoteNumber(division: string): Promise<string>;
+
+  // Quote Line Item operations
+  getQuoteLineItems(quoteId: string): Promise<QuoteLineItem[]>;
+  createQuoteLineItem(item: InsertQuoteLineItem): Promise<QuoteLineItem>;
+  updateQuoteLineItem(id: string, item: Partial<InsertQuoteLineItem>): Promise<QuoteLineItem>;
+  deleteQuoteLineItem(id: string): Promise<void>;
+  deleteQuoteLineItems(quoteId: string): Promise<void>;
+
+  // Quote History operations
+  getQuoteHistory(quoteId: string): Promise<QuoteHistory[]>;
+  createQuoteHistory(history: InsertQuoteHistory): Promise<QuoteHistory>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1478,6 +1539,293 @@ export class DatabaseStorage implements IStorage {
       comparisonMeta,
       comparison,
     };
+  }
+
+  // ============================================
+  // QUOTING SYSTEM IMPLEMENTATIONS
+  // ============================================
+
+  // Product operations
+  async getAllProducts(division?: string): Promise<Product[]> {
+    if (division) {
+      return await db.select().from(products).where(eq(products.division, division)).orderBy(products.name);
+    }
+    return await db.select().from(products).orderBy(products.name);
+  }
+
+  async getProduct(id: string): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product;
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [created] = await db.insert(products).values(product).returning();
+    return created;
+  }
+
+  async updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product> {
+    const [updated] = await db.update(products).set({ ...product, updatedAt: new Date() }).where(eq(products.id, id)).returning();
+    return updated;
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    await db.delete(products).where(eq(products.id, id));
+  }
+
+  // Price List operations
+  async getAllPriceLists(division?: string): Promise<PriceList[]> {
+    if (division) {
+      return await db.select().from(priceLists).where(eq(priceLists.division, division)).orderBy(desc(priceLists.effectiveFrom));
+    }
+    return await db.select().from(priceLists).orderBy(desc(priceLists.effectiveFrom));
+  }
+
+  async getPriceList(id: string): Promise<PriceList | undefined> {
+    const [priceList] = await db.select().from(priceLists).where(eq(priceLists.id, id));
+    return priceList;
+  }
+
+  async getPriceListWithItems(id: string): Promise<{ priceList: PriceList; items: (PriceListItem & { product: Product })[] } | undefined> {
+    const [priceList] = await db.select().from(priceLists).where(eq(priceLists.id, id));
+    if (!priceList) return undefined;
+
+    const items = await db
+      .select({
+        id: priceListItems.id,
+        priceListId: priceListItems.priceListId,
+        productId: priceListItems.productId,
+        unitPrice: priceListItems.unitPrice,
+        minQuantity: priceListItems.minQuantity,
+        maxQuantity: priceListItems.maxQuantity,
+        createdAt: priceListItems.createdAt,
+        updatedAt: priceListItems.updatedAt,
+        product: products,
+      })
+      .from(priceListItems)
+      .leftJoin(products, eq(priceListItems.productId, products.id))
+      .where(eq(priceListItems.priceListId, id));
+
+    return {
+      priceList,
+      items: items.map(item => ({
+        ...item,
+        product: item.product as Product,
+      })),
+    };
+  }
+
+  async getDefaultPriceList(division: string): Promise<PriceList | undefined> {
+    const now = new Date();
+    const [priceList] = await db
+      .select()
+      .from(priceLists)
+      .where(
+        and(
+          eq(priceLists.division, division),
+          eq(priceLists.isDefault, true)
+        )
+      );
+    return priceList;
+  }
+
+  async createPriceList(priceList: InsertPriceList): Promise<PriceList> {
+    const [created] = await db.insert(priceLists).values(priceList).returning();
+    return created;
+  }
+
+  async updatePriceList(id: string, priceList: Partial<InsertPriceList>): Promise<PriceList> {
+    const [updated] = await db.update(priceLists).set({ ...priceList, updatedAt: new Date() }).where(eq(priceLists.id, id)).returning();
+    return updated;
+  }
+
+  async deletePriceList(id: string): Promise<void> {
+    await db.delete(priceLists).where(eq(priceLists.id, id));
+  }
+
+  // Price List Item operations
+  async getPriceListItems(priceListId: string): Promise<(PriceListItem & { product: Product })[]> {
+    const items = await db
+      .select({
+        id: priceListItems.id,
+        priceListId: priceListItems.priceListId,
+        productId: priceListItems.productId,
+        unitPrice: priceListItems.unitPrice,
+        minQuantity: priceListItems.minQuantity,
+        maxQuantity: priceListItems.maxQuantity,
+        createdAt: priceListItems.createdAt,
+        updatedAt: priceListItems.updatedAt,
+        product: products,
+      })
+      .from(priceListItems)
+      .leftJoin(products, eq(priceListItems.productId, products.id))
+      .where(eq(priceListItems.priceListId, priceListId));
+
+    return items.map(item => ({
+      ...item,
+      product: item.product as Product,
+    }));
+  }
+
+  async createPriceListItem(item: InsertPriceListItem): Promise<PriceListItem> {
+    const [created] = await db.insert(priceListItems).values(item).returning();
+    return created;
+  }
+
+  async updatePriceListItem(id: string, item: Partial<InsertPriceListItem>): Promise<PriceListItem> {
+    const [updated] = await db.update(priceListItems).set({ ...item, updatedAt: new Date() }).where(eq(priceListItems.id, id)).returning();
+    return updated;
+  }
+
+  async deletePriceListItem(id: string): Promise<void> {
+    await db.delete(priceListItems).where(eq(priceListItems.id, id));
+  }
+
+  // Quote operations
+  async getAllQuotes(filters?: { division?: string; status?: string; companyId?: string }): Promise<QuoteWithRelations[]> {
+    let query = db
+      .select({
+        quote: quotes,
+        company: companies,
+        contact: contacts,
+        deal: deals,
+        createdBy: users,
+      })
+      .from(quotes)
+      .leftJoin(companies, eq(quotes.companyId, companies.id))
+      .leftJoin(contacts, eq(quotes.contactId, contacts.id))
+      .leftJoin(deals, eq(quotes.dealId, deals.id))
+      .leftJoin(users, eq(quotes.createdById, users.id));
+
+    const conditions = [];
+    if (filters?.division) {
+      conditions.push(eq(quotes.division, filters.division));
+    }
+    if (filters?.status) {
+      conditions.push(eq(quotes.status, filters.status));
+    }
+    if (filters?.companyId) {
+      conditions.push(eq(quotes.companyId, filters.companyId));
+    }
+
+    const results = conditions.length > 0
+      ? await query.where(and(...conditions)).orderBy(desc(quotes.createdAt))
+      : await query.orderBy(desc(quotes.createdAt));
+
+    return results.map(r => ({
+      ...r.quote,
+      company: r.company,
+      contact: r.contact,
+      deal: r.deal,
+      createdBy: r.createdBy,
+    }));
+  }
+
+  async getQuote(id: string): Promise<QuoteWithRelations | undefined> {
+    const [result] = await db
+      .select({
+        quote: quotes,
+        company: companies,
+        contact: contacts,
+        deal: deals,
+        createdBy: users,
+      })
+      .from(quotes)
+      .leftJoin(companies, eq(quotes.companyId, companies.id))
+      .leftJoin(contacts, eq(quotes.contactId, contacts.id))
+      .leftJoin(deals, eq(quotes.dealId, deals.id))
+      .leftJoin(users, eq(quotes.createdById, users.id))
+      .where(eq(quotes.id, id));
+
+    if (!result) return undefined;
+
+    const lineItems = await this.getQuoteLineItems(id);
+
+    return {
+      ...result.quote,
+      company: result.company,
+      contact: result.contact,
+      deal: result.deal,
+      createdBy: result.createdBy,
+      lineItems,
+    };
+  }
+
+  async getQuoteByNumber(quoteNumber: string): Promise<Quote | undefined> {
+    const [quote] = await db.select().from(quotes).where(eq(quotes.quoteNumber, quoteNumber));
+    return quote;
+  }
+
+  async createQuote(quote: InsertQuote): Promise<Quote> {
+    const [created] = await db.insert(quotes).values(quote).returning();
+    return created;
+  }
+
+  async updateQuote(id: string, quote: Partial<InsertQuote>): Promise<Quote> {
+    const [updated] = await db.update(quotes).set({ ...quote, updatedAt: new Date() }).where(eq(quotes.id, id)).returning();
+    return updated;
+  }
+
+  async deleteQuote(id: string): Promise<void> {
+    await db.delete(quotes).where(eq(quotes.id, id));
+  }
+
+  async getNextQuoteNumber(division: string): Promise<string> {
+    const prefix = division.substring(0, 3).toUpperCase();
+    const year = new Date().getFullYear().toString().slice(-2);
+    
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(quotes)
+      .where(
+        and(
+          eq(quotes.division, division),
+          sql`EXTRACT(YEAR FROM ${quotes.createdAt}) = EXTRACT(YEAR FROM CURRENT_DATE)`
+        )
+      );
+    
+    const nextNum = (result?.count || 0) + 1;
+    return `${prefix}-${year}-${nextNum.toString().padStart(4, '0')}`;
+  }
+
+  // Quote Line Item operations
+  async getQuoteLineItems(quoteId: string): Promise<QuoteLineItem[]> {
+    return await db
+      .select()
+      .from(quoteLineItems)
+      .where(eq(quoteLineItems.quoteId, quoteId))
+      .orderBy(quoteLineItems.sortOrder);
+  }
+
+  async createQuoteLineItem(item: InsertQuoteLineItem): Promise<QuoteLineItem> {
+    const [created] = await db.insert(quoteLineItems).values(item).returning();
+    return created;
+  }
+
+  async updateQuoteLineItem(id: string, item: Partial<InsertQuoteLineItem>): Promise<QuoteLineItem> {
+    const [updated] = await db.update(quoteLineItems).set({ ...item, updatedAt: new Date() }).where(eq(quoteLineItems.id, id)).returning();
+    return updated;
+  }
+
+  async deleteQuoteLineItem(id: string): Promise<void> {
+    await db.delete(quoteLineItems).where(eq(quoteLineItems.id, id));
+  }
+
+  async deleteQuoteLineItems(quoteId: string): Promise<void> {
+    await db.delete(quoteLineItems).where(eq(quoteLineItems.quoteId, quoteId));
+  }
+
+  // Quote History operations
+  async getQuoteHistory(quoteId: string): Promise<QuoteHistory[]> {
+    return await db
+      .select()
+      .from(quoteHistory)
+      .where(eq(quoteHistory.quoteId, quoteId))
+      .orderBy(desc(quoteHistory.performedAt));
+  }
+
+  async createQuoteHistory(history: InsertQuoteHistory): Promise<QuoteHistory> {
+    const [created] = await db.insert(quoteHistory).values(history).returning();
+    return created;
   }
 }
 

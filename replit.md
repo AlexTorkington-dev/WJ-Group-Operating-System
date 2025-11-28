@@ -55,6 +55,31 @@ Companies now include spending data fields imported from Qlik Cloud:
 
 A CSV import feature allows bulk updates of customer spending data, with data displayed on company detail pages via the SpendingMetrics component.
 
+**Quoting System:**
+The system includes a comprehensive automated quoting system supporting all four WJ Group divisions:
+- **Products**: Product catalog with division-specific items, pricing in pence, and unit of measure
+- **Price Lists**: Division-specific price lists with effective dates
+- **Quotes**: Full quote lifecycle (draft → sent → accepted/rejected/expired) with:
+  - Quote number auto-generation (format: WJ -YY-XXXX)
+  - Optional company/contact linking or custom customer details
+  - Line items from product catalog or custom entries
+  - Automatic calculation of subtotal, discount, VAT (20% default), and total
+  - PDF generation via PDFKit library
+  - Quote history tracking
+- **Quote Line Items**: Support for product-based pricing or custom manual entries with:
+  - Quantity, unit of measure, unit price
+  - Optional measurement-based calculations (area, volume, length)
+  - Automatic line total calculation
+
+API endpoints for quoting:
+- GET/POST /api/quotes - List and create quotes
+- GET/PATCH/DELETE /api/quotes/:id - Quote CRUD operations
+- GET /api/quotes/:id/pdf - Download quote as PDF
+- GET /api/quotes/:quoteId/history - Quote change history
+- GET/POST /api/products - Product catalog
+- GET/POST/PATCH/DELETE /api/price-lists - Price list management
+- GET/POST/PATCH/DELETE /api/quote-line-items - Line item management
+
 ### Authentication & Authorization
 
 Authentication uses local email/password authentication with bcrypt password hashing and session storage in PostgreSQL via `connect-pg-simple`. This replaces the previous Replit Auth system to enable users to switch between development and production accounts on the same browser. Key features include:

@@ -13,7 +13,9 @@ import {
   Key,
   Settings,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  FileText,
+  Package
 } from "lucide-react";
 import {
   Sidebar,
@@ -55,6 +57,8 @@ const crmMenuItems = [
   { title: "Companies", url: "/companies", icon: Briefcase },
   { title: "Contacts", url: "/contacts", icon: Users },
   { title: "Deals", url: "/deals", icon: TrendingUp },
+  { title: "Quotes", url: "/quotes", icon: FileText },
+  { title: "Products", url: "/products", icon: Package },
   { title: "Activities", url: "/activities", icon: Calendar },
   { title: "Sales Funnel", url: "/sales-funnel", icon: BarChart3 },
   { title: "Quality Issues", url: "/quality", icon: AlertTriangle },

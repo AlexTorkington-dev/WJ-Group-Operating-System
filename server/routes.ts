@@ -16,6 +16,11 @@ import {
   insertFireSalesFunnelEntrySchema,
   insertCompanyFileSchema,
   insertDealDocumentSchema,
+  insertProductSchema,
+  insertPriceListSchema,
+  insertPriceListItemSchema,
+  insertQuoteSchema,
+  insertQuoteLineItemSchema,
 } from "@shared/schema";
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
@@ -1881,6 +1886,599 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to link activities" });
     }
   });
+
+  // ============================================
+  // QUOTING SYSTEM API ROUTES
+  // ============================================
+
+  // Product routes
+  app.get('/api/products', isAuthenticated, async (req, res) => {
+    try {
+      const division = req.query.division as string | undefined;
+      const products = await storage.getAllProducts(division);
+      res.json(products);
+    } catch (error) {
+      console.error('Error fetching products:', error);
+      res.status(500).json({ message: 'Failed to fetch products' });
+    }
+  });
+
+  app.get('/api/products/:id', isAuthenticated, async (req, res) => {
+    try {
+      const product = await storage.getProduct(req.params.id);
+      if (!product) {
+        return res.status(404).json({ message: 'Product not found' });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error('Error fetching product:', error);
+      res.status(500).json({ message: 'Failed to fetch product' });
+    }
+  });
+
+  app.post('/api/products', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertProductSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid product data', errors: parsed.error.errors });
+      }
+      const product = await storage.createProduct(parsed.data);
+      res.status(201).json(product);
+    } catch (error) {
+      console.error('Error creating product:', error);
+      res.status(500).json({ message: 'Failed to create product' });
+    }
+  });
+
+  app.patch('/api/products/:id', isAuthenticated, async (req, res) => {
+    try {
+      const product = await storage.updateProduct(req.params.id, req.body);
+      res.json(product);
+    } catch (error) {
+      console.error('Error updating product:', error);
+      res.status(500).json({ message: 'Failed to update product' });
+    }
+  });
+
+  app.delete('/api/products/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteProduct(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      res.status(500).json({ message: 'Failed to delete product' });
+    }
+  });
+
+  // Price List routes
+  app.get('/api/price-lists', isAuthenticated, async (req, res) => {
+    try {
+      const division = req.query.division as string | undefined;
+      const priceLists = await storage.getAllPriceLists(division);
+      res.json(priceLists);
+    } catch (error) {
+      console.error('Error fetching price lists:', error);
+      res.status(500).json({ message: 'Failed to fetch price lists' });
+    }
+  });
+
+  app.get('/api/price-lists/:id', isAuthenticated, async (req, res) => {
+    try {
+      const result = await storage.getPriceListWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ message: 'Price list not found' });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error('Error fetching price list:', error);
+      res.status(500).json({ message: 'Failed to fetch price list' });
+    }
+  });
+
+  app.get('/api/price-lists/default/:division', isAuthenticated, async (req, res) => {
+    try {
+      const priceList = await storage.getDefaultPriceList(req.params.division);
+      if (!priceList) {
+        return res.status(404).json({ message: 'No default price list found for this division' });
+      }
+      res.json(priceList);
+    } catch (error) {
+      console.error('Error fetching default price list:', error);
+      res.status(500).json({ message: 'Failed to fetch default price list' });
+    }
+  });
+
+  app.post('/api/price-lists', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertPriceListSchema.safeParse({
+        ...req.body,
+        createdById: (req.user as any)?.id,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid price list data', errors: parsed.error.errors });
+      }
+      const priceList = await storage.createPriceList(parsed.data);
+      res.status(201).json(priceList);
+    } catch (error) {
+      console.error('Error creating price list:', error);
+      res.status(500).json({ message: 'Failed to create price list' });
+    }
+  });
+
+  app.patch('/api/price-lists/:id', isAuthenticated, async (req, res) => {
+    try {
+      const priceList = await storage.updatePriceList(req.params.id, req.body);
+      res.json(priceList);
+    } catch (error) {
+      console.error('Error updating price list:', error);
+      res.status(500).json({ message: 'Failed to update price list' });
+    }
+  });
+
+  app.delete('/api/price-lists/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deletePriceList(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting price list:', error);
+      res.status(500).json({ message: 'Failed to delete price list' });
+    }
+  });
+
+  // Price List Item routes
+  app.get('/api/price-lists/:priceListId/items', isAuthenticated, async (req, res) => {
+    try {
+      const items = await storage.getPriceListItems(req.params.priceListId);
+      res.json(items);
+    } catch (error) {
+      console.error('Error fetching price list items:', error);
+      res.status(500).json({ message: 'Failed to fetch price list items' });
+    }
+  });
+
+  app.post('/api/price-lists/:priceListId/items', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertPriceListItemSchema.safeParse({
+        ...req.body,
+        priceListId: req.params.priceListId,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid price list item data', errors: parsed.error.errors });
+      }
+      const item = await storage.createPriceListItem(parsed.data);
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Error creating price list item:', error);
+      res.status(500).json({ message: 'Failed to create price list item' });
+    }
+  });
+
+  app.patch('/api/price-list-items/:id', isAuthenticated, async (req, res) => {
+    try {
+      const item = await storage.updatePriceListItem(req.params.id, req.body);
+      res.json(item);
+    } catch (error) {
+      console.error('Error updating price list item:', error);
+      res.status(500).json({ message: 'Failed to update price list item' });
+    }
+  });
+
+  app.delete('/api/price-list-items/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deletePriceListItem(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting price list item:', error);
+      res.status(500).json({ message: 'Failed to delete price list item' });
+    }
+  });
+
+  // Quote routes
+  app.get('/api/quotes', isAuthenticated, async (req, res) => {
+    try {
+      const filters = {
+        division: req.query.division as string | undefined,
+        status: req.query.status as string | undefined,
+        companyId: req.query.companyId as string | undefined,
+      };
+      const quotes = await storage.getAllQuotes(filters);
+      res.json(quotes);
+    } catch (error) {
+      console.error('Error fetching quotes:', error);
+      res.status(500).json({ message: 'Failed to fetch quotes' });
+    }
+  });
+
+  app.get('/api/quotes/:id', isAuthenticated, async (req, res) => {
+    try {
+      const quote = await storage.getQuote(req.params.id);
+      if (!quote) {
+        return res.status(404).json({ message: 'Quote not found' });
+      }
+      res.json(quote);
+    } catch (error) {
+      console.error('Error fetching quote:', error);
+      res.status(500).json({ message: 'Failed to fetch quote' });
+    }
+  });
+
+  app.get('/api/quotes/next-number/:division', isAuthenticated, async (req, res) => {
+    try {
+      const quoteNumber = await storage.getNextQuoteNumber(req.params.division);
+      res.json({ quoteNumber });
+    } catch (error) {
+      console.error('Error generating quote number:', error);
+      res.status(500).json({ message: 'Failed to generate quote number' });
+    }
+  });
+
+  app.post('/api/quotes', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.user as any)?.id;
+      
+      // Generate quote number if not provided
+      let quoteNumber = req.body.quoteNumber;
+      if (!quoteNumber) {
+        quoteNumber = await storage.getNextQuoteNumber(req.body.division);
+      }
+
+      // Parse dates from ISO strings to Date objects
+      const quoteData = {
+        ...req.body,
+        quoteNumber,
+        createdById: userId,
+        validUntil: req.body.validUntil ? new Date(req.body.validUntil) : null,
+      };
+
+      const parsed = insertQuoteSchema.safeParse(quoteData);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid quote data', errors: parsed.error.errors });
+      }
+      
+      const quote = await storage.createQuote(parsed.data);
+      
+      // Create history entry
+      await storage.createQuoteHistory({
+        quoteId: quote.id,
+        action: 'created',
+        newStatus: quote.status,
+        performedById: userId,
+      });
+      
+      res.status(201).json(quote);
+    } catch (error) {
+      console.error('Error creating quote:', error);
+      res.status(500).json({ message: 'Failed to create quote' });
+    }
+  });
+
+  app.patch('/api/quotes/:id', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.user as any)?.id;
+      const existingQuote = await storage.getQuote(req.params.id);
+      
+      if (!existingQuote) {
+        return res.status(404).json({ message: 'Quote not found' });
+      }
+
+      const quote = await storage.updateQuote(req.params.id, req.body);
+      
+      // Create history entry if status changed
+      if (req.body.status && req.body.status !== existingQuote.status) {
+        await storage.createQuoteHistory({
+          quoteId: quote.id,
+          action: req.body.status === 'sent' ? 'sent' : 'updated',
+          previousStatus: existingQuote.status,
+          newStatus: req.body.status,
+          performedById: userId,
+        });
+      }
+      
+      res.json(quote);
+    } catch (error) {
+      console.error('Error updating quote:', error);
+      res.status(500).json({ message: 'Failed to update quote' });
+    }
+  });
+
+  app.delete('/api/quotes/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteQuote(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting quote:', error);
+      res.status(500).json({ message: 'Failed to delete quote' });
+    }
+  });
+
+  // Quote Line Item routes
+  app.get('/api/quotes/:quoteId/line-items', isAuthenticated, async (req, res) => {
+    try {
+      const items = await storage.getQuoteLineItems(req.params.quoteId);
+      res.json(items);
+    } catch (error) {
+      console.error('Error fetching quote line items:', error);
+      res.status(500).json({ message: 'Failed to fetch quote line items' });
+    }
+  });
+
+  app.post('/api/quotes/:quoteId/line-items', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertQuoteLineItemSchema.safeParse({
+        ...req.body,
+        quoteId: req.params.quoteId,
+      });
+      
+      if (!parsed.success) {
+        return res.status(400).json({ message: 'Invalid line item data', errors: parsed.error.errors });
+      }
+      
+      const item = await storage.createQuoteLineItem(parsed.data);
+      
+      // Recalculate quote totals
+      await recalculateQuoteTotals(req.params.quoteId);
+      
+      res.status(201).json(item);
+    } catch (error) {
+      console.error('Error creating quote line item:', error);
+      res.status(500).json({ message: 'Failed to create quote line item' });
+    }
+  });
+
+  app.patch('/api/quote-line-items/:id', isAuthenticated, async (req, res) => {
+    try {
+      const item = await storage.updateQuoteLineItem(req.params.id, req.body);
+      
+      // Recalculate quote totals
+      await recalculateQuoteTotals(item.quoteId);
+      
+      res.json(item);
+    } catch (error) {
+      console.error('Error updating quote line item:', error);
+      res.status(500).json({ message: 'Failed to update quote line item' });
+    }
+  });
+
+  app.delete('/api/quote-line-items/:id', isAuthenticated, async (req, res) => {
+    try {
+      // Get the quote ID before deleting
+      const items = await db.select().from(require('@shared/schema').quoteLineItems)
+        .where(sql`id = ${req.params.id}`);
+      const quoteId = items[0]?.quoteId;
+      
+      await storage.deleteQuoteLineItem(req.params.id);
+      
+      // Recalculate quote totals
+      if (quoteId) {
+        await recalculateQuoteTotals(quoteId);
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting quote line item:', error);
+      res.status(500).json({ message: 'Failed to delete quote line item' });
+    }
+  });
+
+  // Quote History route
+  app.get('/api/quotes/:quoteId/history', isAuthenticated, async (req, res) => {
+    try {
+      const history = await storage.getQuoteHistory(req.params.quoteId);
+      res.json(history);
+    } catch (error) {
+      console.error('Error fetching quote history:', error);
+      res.status(500).json({ message: 'Failed to fetch quote history' });
+    }
+  });
+
+  // Quote PDF Generation
+  app.get('/api/quotes/:id/pdf', isAuthenticated, async (req, res) => {
+    try {
+      const PDFDocument = require('pdfkit');
+      const quote = await storage.getQuote(req.params.id);
+      
+      if (!quote) {
+        return res.status(404).json({ message: 'Quote not found' });
+      }
+
+      const lineItems = await storage.getQuoteLineItems(req.params.id);
+      
+      const formatCurrency = (pence: number) => {
+        return `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      };
+
+      const doc = new PDFDocument({ 
+        margin: 50,
+        size: 'A4'
+      });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="Quote-${quote.quoteNumber}.pdf"`);
+      
+      doc.pipe(res);
+
+      // Header
+      doc.fontSize(24).font('Helvetica-Bold').text('WJ Group', 50, 50);
+      doc.fontSize(10).font('Helvetica').text(quote.division, 50, 78);
+      
+      // Quote details on right
+      doc.fontSize(20).font('Helvetica-Bold').text('QUOTE', 400, 50, { align: 'right' });
+      doc.fontSize(10).font('Helvetica')
+        .text(`Quote #: ${quote.quoteNumber}`, 400, 78, { align: 'right' })
+        .text(`Date: ${new Date(quote.createdAt as any).toLocaleDateString('en-GB')}`, 400, 93, { align: 'right' });
+      
+      if (quote.validUntil) {
+        doc.text(`Valid Until: ${new Date(quote.validUntil as any).toLocaleDateString('en-GB')}`, 400, 108, { align: 'right' });
+      }
+
+      // Customer details
+      doc.moveTo(50, 130).lineTo(545, 130).stroke('#e5e5e5');
+      
+      let customerY = 145;
+      doc.fontSize(12).font('Helvetica-Bold').text('Quote For:', 50, customerY);
+      customerY += 18;
+      
+      if (quote.company) {
+        doc.fontSize(11).font('Helvetica').text(quote.company.name, 50, customerY);
+        customerY += 15;
+        if (quote.company.address) {
+          doc.fontSize(10).text(quote.company.address, 50, customerY);
+          customerY += 15;
+        }
+      } else if (quote.customerName) {
+        doc.fontSize(11).font('Helvetica').text(quote.customerName, 50, customerY);
+        customerY += 15;
+        if (quote.customerAddress) {
+          doc.fontSize(10).text(quote.customerAddress, 50, customerY);
+          customerY += 15;
+        }
+      }
+      
+      if (quote.contact) {
+        doc.fontSize(10).text(`Contact: ${quote.contact.firstName || ''} ${quote.contact.lastName || ''}`.trim(), 50, customerY);
+        customerY += 12;
+        if (quote.contact.email) {
+          doc.text(`Email: ${quote.contact.email}`, 50, customerY);
+        }
+      }
+
+      // Quote title
+      if (quote.title) {
+        doc.moveTo(50, customerY + 20).lineTo(545, customerY + 20).stroke('#e5e5e5');
+        doc.fontSize(14).font('Helvetica-Bold').text(quote.title, 50, customerY + 35);
+        customerY += 55;
+      } else {
+        customerY += 30;
+      }
+
+      // Introduction
+      if (quote.introduction) {
+        doc.fontSize(10).font('Helvetica').text(quote.introduction, 50, customerY, { width: 495 });
+        customerY += doc.heightOfString(quote.introduction, { width: 495 }) + 15;
+      }
+
+      // Line items table
+      const tableTop = customerY + 10;
+      const tableHeaders = [
+        { label: 'Description', x: 50, width: 220 },
+        { label: 'Qty', x: 270, width: 50 },
+        { label: 'Unit', x: 320, width: 60 },
+        { label: 'Unit Price', x: 380, width: 80 },
+        { label: 'Total', x: 460, width: 85 },
+      ];
+
+      // Table header
+      doc.rect(50, tableTop, 495, 20).fill('#f3f4f6');
+      doc.fillColor('#000000').fontSize(9).font('Helvetica-Bold');
+      tableHeaders.forEach(h => {
+        doc.text(h.label, h.x + 5, tableTop + 6, { width: h.width - 10, align: h.label === 'Total' || h.label === 'Unit Price' ? 'right' : 'left' });
+      });
+
+      // Table rows
+      let rowY = tableTop + 25;
+      doc.font('Helvetica').fontSize(9);
+      
+      lineItems.forEach((item, index) => {
+        if (rowY > 700) {
+          doc.addPage();
+          rowY = 50;
+        }
+        
+        const rowHeight = Math.max(20, doc.heightOfString(item.description, { width: 210 }) + 8);
+        
+        if (index % 2 === 1) {
+          doc.rect(50, rowY - 3, 495, rowHeight).fill('#fafafa');
+          doc.fillColor('#000000');
+        }
+        
+        doc.text(item.description, 55, rowY, { width: 210 });
+        doc.text(item.quantity.toString(), 275, rowY, { width: 40 });
+        doc.text(item.unitOfMeasure, 325, rowY, { width: 50 });
+        doc.text(formatCurrency(item.unitPrice), 385, rowY, { width: 70, align: 'right' });
+        doc.text(formatCurrency(item.lineTotal), 465, rowY, { width: 75, align: 'right' });
+        
+        rowY += rowHeight;
+      });
+
+      // Totals
+      rowY += 10;
+      doc.moveTo(350, rowY).lineTo(545, rowY).stroke('#e5e5e5');
+      rowY += 10;
+      
+      const subtotal = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
+      doc.font('Helvetica').fontSize(10)
+        .text('Subtotal:', 350, rowY, { width: 100 })
+        .text(formatCurrency(subtotal), 460, rowY, { width: 85, align: 'right' });
+      
+      rowY += 18;
+      
+      if (quote.discountPercent && quote.discountPercent > 0) {
+        const discountAmount = Math.round(subtotal * (quote.discountPercent / 100));
+        doc.text(`Discount (${quote.discountPercent}%):`, 350, rowY, { width: 100 })
+          .text(`-${formatCurrency(discountAmount)}`, 460, rowY, { width: 85, align: 'right' });
+        rowY += 18;
+      }
+      
+      const vatRate = quote.vatRate || 20;
+      const afterDiscount = subtotal - (quote.discountAmount || 0);
+      const vatAmount = Math.round(afterDiscount * (vatRate / 100));
+      doc.text(`VAT (${vatRate}%):`, 350, rowY, { width: 100 })
+        .text(formatCurrency(vatAmount), 460, rowY, { width: 85, align: 'right' });
+      
+      rowY += 18;
+      doc.moveTo(350, rowY).lineTo(545, rowY).stroke('#e5e5e5');
+      rowY += 8;
+      
+      doc.font('Helvetica-Bold').fontSize(12)
+        .text('Total:', 350, rowY, { width: 100 })
+        .text(formatCurrency(quote.total), 460, rowY, { width: 85, align: 'right' });
+
+      // Terms and conditions
+      if (quote.terms) {
+        rowY += 40;
+        if (rowY > 650) {
+          doc.addPage();
+          rowY = 50;
+        }
+        doc.font('Helvetica-Bold').fontSize(11).text('Terms & Conditions', 50, rowY);
+        rowY += 18;
+        doc.font('Helvetica').fontSize(9).text(quote.terms, 50, rowY, { width: 495 });
+      }
+
+      // Footer
+      doc.fontSize(8).font('Helvetica')
+        .text(`Generated on ${new Date().toLocaleDateString('en-GB')} at ${new Date().toLocaleTimeString('en-GB')}`, 50, 780, { align: 'center' });
+
+      doc.end();
+    } catch (error) {
+      console.error('Error generating quote PDF:', error);
+      res.status(500).json({ message: 'Failed to generate PDF' });
+    }
+  });
+
+  // Helper function to recalculate quote totals
+  async function recalculateQuoteTotals(quoteId: string) {
+    const lineItems = await storage.getQuoteLineItems(quoteId);
+    const quote = await storage.getQuote(quoteId);
+    
+    if (!quote) return;
+    
+    const subtotal = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    const discountAmount = quote.discountPercent 
+      ? Math.round(subtotal * (quote.discountPercent / 100))
+      : (quote.discountAmount || 0);
+    const afterDiscount = subtotal - discountAmount;
+    const vatAmount = Math.round(afterDiscount * ((quote.vatRate || 20) / 100));
+    const total = afterDiscount + vatAmount;
+    
+    await storage.updateQuote(quoteId, {
+      subtotal,
+      discountAmount,
+      vatAmount,
+      total,
+    });
+  }
 
   const httpServer = createServer(app);
   return httpServer;
