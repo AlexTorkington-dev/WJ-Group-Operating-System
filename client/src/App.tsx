@@ -26,6 +26,7 @@ import ImportSpending from "@/pages/import-spending";
 import AdminFixActivities from "@/pages/admin-fix-activities";
 import PasswordResetManager from "@/pages/admin/password-reset-manager";
 import MigratePage from "@/pages/migrate";
+import Accounts from "@/pages/crm-accounts";
 import PlannerDashboard from "@/pages/planning";
 import CostDashboard from "@/pages/costing";
 import Orders from "@/pages/sop-orders";
@@ -62,6 +63,11 @@ function Router() {
           <main className="flex-1 overflow-auto p-6">
             <Switch>
               <Route path="/" component={Dashboard} />
+              <Route path="/crm" component={Accounts} />
+              <Route path="/planning" component={PlannerDashboard} />
+              <Route path="/costing" component={CostDashboard} />
+              <Route path="/sop" component={Orders} />
+              <Route path="/qc" component={InboundQC} />
               <Route path="/companies/:id" component={CompanyDetail} />
               <Route path="/companies" component={Companies} />
               <Route path="/contacts" component={Contacts} />
@@ -75,10 +81,6 @@ function Router() {
               <Route path="/analytics">
                 {() => <Redirect to="/activity-analytics" />}
               </Route>
-              <Route path="/planning" component={PlannerDashboard} />
-              <Route path="/costing" component={CostDashboard} />
-              <Route path="/sop/orders" component={Orders} />
-              <Route path="/qc/inbound" component={InboundQC} />
               <Route path="/import-spending" component={ImportSpending} />
               <Route path="/admin/fix-activities" component={AdminFixActivities} />
               <Route path="/admin/password-reset" component={PasswordResetManager} />

@@ -34,6 +34,31 @@ const menuItems = [
     icon: Home,
   },
   {
+    title: "CRM - Accounts",
+    url: "/crm",
+    icon: Briefcase,
+  },
+  {
+    title: "Production Planning",
+    url: "/planning",
+    icon: Calendar,
+  },
+  {
+    title: "Costing",
+    url: "/costing",
+    icon: TrendingUp,
+  },
+  {
+    title: "Sales Order Processing",
+    url: "/sop",
+    icon: BarChart3,
+  },
+  {
+    title: "Quality Control",
+    url: "/qc",
+    icon: AlertTriangle,
+  },
+  {
     title: "Companies",
     url: "/companies",
     icon: Briefcase,
@@ -59,6 +84,11 @@ const menuItems = [
     icon: BarChart3,
   },
   {
+    title: "Quality Issues",
+    url: "/quality",
+    icon: AlertTriangle,
+  },
+  {
     title: "Activity Analytics",
     url: "/activity-analytics",
     icon: Phone,
@@ -67,11 +97,6 @@ const menuItems = [
     title: "Opportunities Analytics",
     url: "/opportunities-analytics",
     icon: Target,
-  },
-  {
-    title: "Quality Issues",
-    url: "/quality",
-    icon: AlertTriangle,
   },
   {
     title: "Import Spending",
