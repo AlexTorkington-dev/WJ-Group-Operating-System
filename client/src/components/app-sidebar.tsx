@@ -46,7 +46,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import wjLogo from "@assets/wj-group-logo.png";
+import wjLogo from "@assets/WJ-Group-RGB-SML_1764369817182.png";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -135,16 +135,16 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="border-r-0">
       <SidebarHeader className="p-4 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-            <img 
-              src={wjLogo} 
-              alt="WJ" 
-              className="h-6 w-6 object-contain"
-            />
-          </div>
+          <img 
+            src={wjLogo} 
+            alt="WJ Group" 
+            className={cn(
+              "object-contain",
+              isCollapsed ? "h-8 w-8" : "h-10"
+            )}
+          />
           {!isCollapsed && (
             <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight">WJ Group</span>
               <span className="text-xs text-sidebar-foreground/70">Business OS</span>
             </div>
           )}

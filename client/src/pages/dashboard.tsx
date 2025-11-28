@@ -88,9 +88,9 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">Day</Button>
-          <Button variant="secondary" size="sm">Month</Button>
-          <Button variant="outline" size="sm">Year</Button>
+          <Button variant="outline" size="sm" data-testid="button-filter-day">Day</Button>
+          <Button variant="secondary" size="sm" data-testid="button-filter-month">Month</Button>
+          <Button variant="outline" size="sm" data-testid="button-filter-year">Year</Button>
         </div>
       </div>
 
@@ -126,14 +126,14 @@ export default function Dashboard() {
           testId="stat-revenue-per-interaction"
         />
         <StatCard
-          title="Open Deals"
-          value={stats?.openDeals || 0}
-          change={-23.6}
-          icon={Briefcase}
+          title="Efficient Companies"
+          value={efficientCount}
+          change={15.2}
+          icon={CheckCircle}
           variant="red"
-          loading={statsLoading}
-          sparklineData={[50, 48, 52, 45, 42, 44, 40]}
-          testId="stat-deals"
+          loading={analyticsLoading}
+          sparklineData={[8, 10, 12, 11, 14, 15, 16]}
+          testId="stat-efficient"
         />
       </div>
 
@@ -142,9 +142,9 @@ export default function Dashboard() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold" data-testid="stat-companies">
+                <div className="text-2xl font-bold" data-testid="stat-companies">
                   {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.totalCompanies || 0}
-                </p>
+                </div>
                 <p className="text-sm text-muted-foreground">Companies</p>
               </div>
               <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
@@ -157,9 +157,9 @@ export default function Dashboard() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold" data-testid="stat-contacts">
+                <div className="text-2xl font-bold" data-testid="stat-contacts">
                   {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.totalContacts || 0}
-                </p>
+                </div>
                 <p className="text-sm text-muted-foreground">Contacts</p>
               </div>
               <div className="h-10 w-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
@@ -172,13 +172,13 @@ export default function Dashboard() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold" data-testid="stat-efficient-companies">
-                  {analyticsLoading ? <Skeleton className="h-8 w-16" /> : efficientCount}
-                </p>
-                <p className="text-sm text-muted-foreground">Efficient Companies</p>
+                <div className="text-2xl font-bold" data-testid="stat-open-deals">
+                  {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.openDeals || 0}
+                </div>
+                <p className="text-sm text-muted-foreground">Open Deals</p>
               </div>
               <div className="h-10 w-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-                <CheckCircle className="h-5 w-5 text-[#F28C00]" />
+                <Briefcase className="h-5 w-5 text-[#F28C00]" />
               </div>
             </div>
           </CardContent>
@@ -187,9 +187,9 @@ export default function Dashboard() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-2xl font-bold" data-testid="stat-issues">
+                <div className="text-2xl font-bold" data-testid="stat-issues">
                   {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.openQualityIssues || 0}
-                </p>
+                </div>
                 <p className="text-sm text-muted-foreground">Quality Issues</p>
               </div>
               <div className="h-10 w-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
