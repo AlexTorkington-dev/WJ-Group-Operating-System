@@ -27,10 +27,12 @@ import AdminFixActivities from "@/pages/admin-fix-activities";
 import PasswordResetManager from "@/pages/admin/password-reset-manager";
 import MigratePage from "@/pages/migrate";
 import Accounts from "@/pages/crm-accounts";
+import Quoting from "@/pages/quoting";
 import PlannerDashboard from "@/pages/planning";
 import CostDashboard from "@/pages/costing";
 import Orders from "@/pages/sop-orders";
 import InboundQC from "@/pages/qc-inbound";
+import Admin from "@/pages/admin";
 import NotFound from "@/pages/not-found";
 import { Redirect } from "wouter";
 
@@ -64,10 +66,12 @@ function Router() {
             <Switch>
               <Route path="/" component={Dashboard} />
               <Route path="/crm" component={Accounts} />
+              <Route path="/quoting" component={Quoting} />
               <Route path="/planning" component={PlannerDashboard} />
               <Route path="/costing" component={CostDashboard} />
               <Route path="/sop" component={Orders} />
               <Route path="/qc" component={InboundQC} />
+              <Route path="/admin" component={Admin} />
               <Route path="/companies/:id" component={CompanyDetail} />
               <Route path="/companies" component={Companies} />
               <Route path="/contacts" component={Contacts} />
