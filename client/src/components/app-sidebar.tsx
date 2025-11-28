@@ -27,68 +27,86 @@ import {
 } from "@/components/ui/dropdown-menu";
 import wjLogo from "@assets/wj-group-logo.png";
 
-const menuItems = [
+const crmMenuItems = [
   {
     title: "Dashboard",
     url: "/",
     icon: Home,
+    group: "core",
   },
   {
     title: "Companies",
     url: "/companies",
     icon: Briefcase,
+    group: "core",
   },
   {
     title: "Contacts",
     url: "/contacts",
     icon: Users,
+    group: "core",
   },
   {
     title: "Deals",
     url: "/deals",
     icon: TrendingUp,
+    group: "core",
   },
   {
     title: "Activities",
     url: "/activities",
     icon: Calendar,
+    group: "core",
   },
   {
     title: "Sales Funnel",
     url: "/sales-funnel",
     icon: BarChart3,
-  },
-  {
-    title: "Activity Analytics",
-    url: "/activity-analytics",
-    icon: Phone,
-  },
-  {
-    title: "Opportunities Analytics",
-    url: "/opportunities-analytics",
-    icon: Target,
+    group: "core",
   },
   {
     title: "Quality Issues",
     url: "/quality",
     icon: AlertTriangle,
+    group: "core",
+  },
+];
+
+const analyticsMenuItems = [
+  {
+    title: "Activity Analytics",
+    url: "/activity-analytics",
+    icon: Phone,
+    group: "analytics",
+  },
+  {
+    title: "Opportunities Analytics",
+    url: "/opportunities-analytics",
+    icon: Target,
+    group: "analytics",
   },
   {
     title: "Import Spending",
     url: "/import-spending",
     icon: Upload,
+    group: "analytics",
   },
+];
+
+const adminMenuItems = [
   {
     title: "Fix Activity Links",
     url: "/admin/fix-activities",
     icon: Wrench,
     adminOnly: true,
+    group: "admin",
   },
   {
     title: "Password Reset Manager",
     url: "/admin/password-reset",
     icon: Key,
     adminOnly: true,
+    group: "admin",
   },
 ];
 
@@ -131,12 +149,12 @@ export function AppSidebar() {
           <span className="text-base font-semibold">WJ Group CRM</span>
         </div>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="flex flex-col gap-4">
         <SidebarGroup>
-          <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
+          <SidebarGroupLabel>CRM</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems
+              {crmMenuItems
                 .filter((item) => !(item as any).adminOnly || user?.role === "admin")
                 .map((item) => (
                   <SidebarMenuItem key={item.title}>
@@ -151,6 +169,48 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Analytics</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {analyticsMenuItems
+                .filter((item) => !(item as any).adminOnly || user?.role === "admin")
+                .map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={location === item.url}>
+                      <Link href={getAnalyticsHref(item.url)} data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {user?.role === "admin" && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Administration</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminMenuItems
+                  .filter((item) => !(item as any).adminOnly || user?.role === "admin")
+                  .map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild isActive={location === item.url}>
+                        <Link href={getAnalyticsHref(item.url)} data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
       <SidebarFooter className="p-4">
         <DropdownMenu>
