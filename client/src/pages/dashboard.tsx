@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, Briefcase, TrendingUp, Calendar, AlertTriangle, DollarSign, Phone, CheckCircle } from "lucide-react";
+import { Phone, DollarSign, TrendingUp, CheckCircle, Briefcase, AlertTriangle, Users, Building2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Activity, Deal, QualityIssue } from "@shared/schema";
 import { format } from "date-fns";
 import { DivisionBadge } from "@/components/division-badge";
+import { StatCard } from "@/components/stat-card";
+import { Button } from "@/components/ui/button";
 
 interface DashboardStats {
   totalContacts: number;
@@ -56,197 +58,250 @@ export default function Dashboard() {
   const totalInteractions = analytics?.activity?.totalInteractions ?? 0;
   const totalRevenue = analytics?.revenue?.totalRevenuePounds ?? 0;
   const efficientCount = (analytics?.comparison?.filter(c => c.classification === 'efficient') ?? []).length;
-  
-  const statCards = [
-    {
-      title: "Total Interactions",
-      value: totalInteractions,
-      icon: Phone,
-      testId: "stat-interactions",
-      loading: analyticsLoading,
-    },
-    {
-      title: "Total Revenue",
-      value: `£${Math.round(totalRevenue).toLocaleString()}`,
-      icon: DollarSign,
-      testId: "stat-revenue",
-      loading: analyticsLoading,
-    },
-    {
-      title: "Revenue per Interaction",
-      value: totalInteractions > 0
-        ? `£${Math.round(totalRevenue / totalInteractions).toLocaleString()}`
-        : '£0',
-      icon: TrendingUp,
-      testId: "stat-revenue-per-interaction",
-      loading: analyticsLoading,
-    },
-    {
-      title: "Efficient Companies",
-      value: efficientCount,
-      icon: CheckCircle,
-      testId: "stat-efficient-companies",
-      loading: analyticsLoading,
-    },
-    {
-      title: "Open Deals",
-      value: stats?.openDeals || 0,
-      icon: Briefcase,
-      testId: "stat-deals",
-      loading: statsLoading,
-    },
-    {
-      title: "Open Quality Issues",
-      value: stats?.openQualityIssues || 0,
-      icon: AlertTriangle,
-      testId: "stat-issues",
-      loading: statsLoading,
-    },
-  ];
+  const revenuePerInteraction = totalInteractions > 0 ? Math.round(totalRevenue / totalInteractions) : 0;
 
-  const getActivityIcon = (type: string) => {
+  const getActivityTypeIcon = (type: string) => {
     switch (type) {
-      case "meeting":
-        return "👥";
-      case "call":
-        return "📞";
-      case "visit":
-        return "📍";
-      default:
-        return "📝";
+      case "meeting": return Users;
+      case "call": return Phone;
+      case "visit": return Building2;
+      default: return Phone;
     }
   };
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
-      case "critical":
-        return "text-destructive";
-      case "high":
-        return "text-orange-600 dark:text-orange-400";
-      case "medium":
-        return "text-yellow-600 dark:text-yellow-400";
-      default:
-        return "text-muted-foreground";
+      case "critical": return "text-destructive";
+      case "high": return "text-orange-600 dark:text-orange-400";
+      case "medium": return "text-yellow-600 dark:text-yellow-400";
+      default: return "text-muted-foreground";
     }
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold" data-testid="heading-dashboard">Dashboard</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Overview of your CRM activities and key metrics
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight" data-testid="heading-dashboard">Dashboard</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Overview of your business operations and key metrics
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm">Day</Button>
+          <Button variant="secondary" size="sm">Month</Button>
+          <Button variant="outline" size="sm">Year</Button>
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {statCards.map((card) => (
-          <Card key={card.title}>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{card.title}</CardTitle>
-              <card.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              {card.loading ? (
-                <Skeleton className="h-8 w-24" />
-              ) : (
-                <div className="text-2xl font-bold" data-testid={card.testId}>
-                  {card.value}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          title="Total Interactions"
+          value={totalInteractions.toLocaleString()}
+          change={12.4}
+          icon={Phone}
+          variant="blue"
+          loading={analyticsLoading}
+          sparklineData={[180, 200, 190, 220, 210, 250, 240]}
+          testId="stat-interactions"
+        />
+        <StatCard
+          title="Total Revenue"
+          value={`£${Math.round(totalRevenue).toLocaleString()}`}
+          change={40.9}
+          icon={DollarSign}
+          variant="green"
+          loading={analyticsLoading}
+          sparklineData={[5000, 5200, 5800, 5400, 6000, 6200, 6500]}
+          testId="stat-revenue"
+        />
+        <StatCard
+          title="Revenue/Interaction"
+          value={`£${revenuePerInteraction.toLocaleString()}`}
+          change={84.7}
+          icon={TrendingUp}
+          variant="orange"
+          loading={analyticsLoading}
+          sparklineData={[20, 22, 25, 24, 28, 30, 32]}
+          testId="stat-revenue-per-interaction"
+        />
+        <StatCard
+          title="Open Deals"
+          value={stats?.openDeals || 0}
+          change={-23.6}
+          icon={Briefcase}
+          variant="red"
+          loading={statsLoading}
+          sparklineData={[50, 48, 52, 45, 42, 44, 40]}
+          testId="stat-deals"
+        />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardHeader>
-            <CardTitle>Open Deals by Division</CardTitle>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-bold" data-testid="stat-companies">
+                  {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.totalCompanies || 0}
+                </p>
+                <p className="text-sm text-muted-foreground">Companies</p>
+              </div>
+              <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                <Building2 className="h-5 w-5 text-[#009FE3]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-bold" data-testid="stat-contacts">
+                  {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.totalContacts || 0}
+                </p>
+                <p className="text-sm text-muted-foreground">Contacts</p>
+              </div>
+              <div className="h-10 w-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                <Users className="h-5 w-5 text-[#2FAC66]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-bold" data-testid="stat-efficient-companies">
+                  {analyticsLoading ? <Skeleton className="h-8 w-16" /> : efficientCount}
+                </p>
+                <p className="text-sm text-muted-foreground">Efficient Companies</p>
+              </div>
+              <div className="h-10 w-10 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                <CheckCircle className="h-5 w-5 text-[#F28C00]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-2xl font-bold" data-testid="stat-issues">
+                  {statsLoading ? <Skeleton className="h-8 w-16" /> : stats?.openQualityIssues || 0}
+                </p>
+                <p className="text-sm text-muted-foreground">Quality Issues</p>
+              </div>
+              <div className="h-10 w-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <AlertTriangle className="h-5 w-5 text-[#DB2128]" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-base font-semibold">Deals by Division</CardTitle>
           </CardHeader>
           <CardContent>
             {statsLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="space-y-2">
-                    <Skeleton className="h-6 w-full" />
-                  </div>
+                  <Skeleton key={i} className="h-12 w-full" />
                 ))}
               </div>
             ) : !stats?.dealsByDivision || stats.dealsByDivision.length === 0 ? (
-              <p className="text-sm text-muted-foreground" data-testid="text-no-division-deals">
+              <p className="text-sm text-muted-foreground py-4 text-center" data-testid="text-no-division-deals">
                 No open deals
               </p>
             ) : (
               <div className="space-y-4">
                 {stats.dealsByDivision
                   .sort((a, b) => b.value - a.value)
-                  .map((divisionStat) => (
-                  <div key={divisionStat.division || 'unassigned'} className="space-y-2" data-testid={`division-${divisionStat.division}`}>
-                    <div className="flex items-center justify-between">
-                      {divisionStat.division ? (
-                        <DivisionBadge division={divisionStat.division} />
-                      ) : (
-                        <span className="text-sm text-muted-foreground">No Division</span>
-                      )}
-                      <span className="text-sm font-medium">{divisionStat.count} deals</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Total Value:</span>
-                      <span className="font-semibold">£{divisionStat.value.toLocaleString()}</span>
-                    </div>
-                  </div>
-                ))}
+                  .map((divisionStat) => {
+                    const maxValue = Math.max(...stats.dealsByDivision.map(d => d.value));
+                    const percentage = maxValue > 0 ? (divisionStat.value / maxValue) * 100 : 0;
+                    return (
+                      <div key={divisionStat.division || 'unassigned'} className="space-y-2" data-testid={`division-${divisionStat.division}`}>
+                        <div className="flex items-center justify-between">
+                          {divisionStat.division ? (
+                            <DivisionBadge division={divisionStat.division} />
+                          ) : (
+                            <span className="text-sm text-muted-foreground">No Division</span>
+                          )}
+                          <div className="text-right">
+                            <span className="text-sm font-semibold">£{divisionStat.value.toLocaleString()}</span>
+                            <span className="text-xs text-muted-foreground ml-2">({divisionStat.count} deals)</span>
+                          </div>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div 
+                            className="h-full rounded-full bg-primary transition-all duration-500"
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Open Deals by Owner</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-base font-semibold">Deals by Owner</CardTitle>
           </CardHeader>
           <CardContent>
             {statsLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="space-y-2">
-                    <Skeleton className="h-6 w-full" />
-                  </div>
+                  <Skeleton key={i} className="h-12 w-full" />
                 ))}
               </div>
             ) : !stats?.dealsByOwner || stats.dealsByOwner.length === 0 ? (
-              <p className="text-sm text-muted-foreground" data-testid="text-no-owner-deals">
+              <p className="text-sm text-muted-foreground py-4 text-center" data-testid="text-no-owner-deals">
                 No open deals
               </p>
             ) : (
               <div className="space-y-4">
                 {stats.dealsByOwner
                   .sort((a, b) => b.value - a.value)
-                  .map((ownerStat) => (
-                  <div key={ownerStat.ownerId || 'unassigned'} className="space-y-2" data-testid={`owner-${ownerStat.ownerId}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">
-                        {ownerStat.ownerName || "Unassigned"}
-                      </span>
-                      <span className="text-sm text-muted-foreground">{ownerStat.count} deals</span>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Total Value:</span>
-                      <span className="font-semibold">£{ownerStat.value.toLocaleString()}</span>
-                    </div>
-                  </div>
-                ))}
+                  .map((ownerStat) => {
+                    const maxValue = Math.max(...stats.dealsByOwner.map(d => d.value));
+                    const percentage = maxValue > 0 ? (ownerStat.value / maxValue) * 100 : 0;
+                    return (
+                      <div key={ownerStat.ownerId || 'unassigned'} className="space-y-2" data-testid={`owner-${ownerStat.ownerId}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium">
+                            {ownerStat.ownerName || "Unassigned"}
+                          </span>
+                          <div className="text-right">
+                            <span className="text-sm font-semibold">£{ownerStat.value.toLocaleString()}</span>
+                            <span className="text-xs text-muted-foreground ml-2">({ownerStat.count} deals)</span>
+                          </div>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div 
+                            className="h-full rounded-full bg-[#2FAC66] transition-all duration-500"
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle>Recent Activities</CardTitle>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-base font-semibold">Recent Activities</CardTitle>
           </CardHeader>
           <CardContent>
             {activitiesLoading ? (
@@ -262,32 +317,35 @@ export default function Dashboard() {
                 ))}
               </div>
             ) : !recentActivities || recentActivities.length === 0 ? (
-              <p className="text-sm text-muted-foreground" data-testid="text-no-activities">
+              <p className="text-sm text-muted-foreground py-8 text-center" data-testid="text-no-activities">
                 No recent activities
               </p>
             ) : (
               <div className="space-y-4">
-                {recentActivities.slice(0, 5).map((activity) => (
-                  <div key={activity.id} className="flex items-start gap-3" data-testid={`activity-${activity.id}`}>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-lg">
-                      {getActivityIcon(activity.type)}
+                {recentActivities.slice(0, 5).map((activity) => {
+                  const IconComponent = getActivityTypeIcon(activity.type);
+                  return (
+                    <div key={activity.id} className="flex items-start gap-3" data-testid={`activity-${activity.id}`}>
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                        <IconComponent className="h-5 w-5 text-primary" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{activity.title}</p>
+                        <p className="text-xs text-muted-foreground capitalize">
+                          {activity.type} • {activity.activityDate ? format(new Date(activity.activityDate), "MMM d, yyyy") : "N/A"}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{activity.title}</p>
-                      <p className="text-xs text-muted-foreground capitalize">
-                        {activity.type} • {activity.activityDate ? format(new Date(activity.activityDate), "MMM d, yyyy") : "N/A"}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Recent Deals</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-base font-semibold">Recent Deals</CardTitle>
           </CardHeader>
           <CardContent>
             {dealsLoading ? (
@@ -300,18 +358,18 @@ export default function Dashboard() {
                 ))}
               </div>
             ) : !recentDeals || recentDeals.length === 0 ? (
-              <p className="text-sm text-muted-foreground" data-testid="text-no-deals">
+              <p className="text-sm text-muted-foreground py-8 text-center" data-testid="text-no-deals">
                 No recent deals
               </p>
             ) : (
               <div className="space-y-4">
                 {recentDeals.slice(0, 5).map((deal) => (
-                  <div key={deal.id} data-testid={`deal-${deal.id}`}>
-                    <p className="font-medium text-sm truncate">{deal.title}</p>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-xs text-muted-foreground capitalize">{deal.stage.replace(/_/g, ' ')}</span>
-                      <span className="text-xs font-medium">£{deal.value.toLocaleString()}</span>
+                  <div key={deal.id} className="flex items-center justify-between gap-2" data-testid={`deal-${deal.id}`}>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate">{deal.title}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{deal.stage.replace(/_/g, ' ')}</p>
                     </div>
+                    <span className="text-sm font-semibold text-primary">£{deal.value.toLocaleString()}</span>
                   </div>
                 ))}
               </div>
@@ -321,30 +379,36 @@ export default function Dashboard() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Recent Quality Issues</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+          <CardTitle className="text-base font-semibold">Recent Quality Issues</CardTitle>
         </CardHeader>
         <CardContent>
           {issuesLoading ? (
-            <div className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="space-y-2">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-3 w-3/4" />
-                </div>
+                <Skeleton key={i} className="h-20 w-full" />
               ))}
             </div>
           ) : !recentIssues || recentIssues.length === 0 ? (
-            <p className="text-sm text-muted-foreground" data-testid="text-no-issues">
+            <p className="text-sm text-muted-foreground py-8 text-center" data-testid="text-no-issues">
               No recent quality issues
             </p>
           ) : (
-            <div className="space-y-4">
-              {recentIssues.slice(0, 5).map((issue) => (
-                <div key={issue.id} data-testid={`issue-${issue.id}`}>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recentIssues.slice(0, 6).map((issue) => (
+                <div 
+                  key={issue.id} 
+                  className="p-3 rounded-lg border bg-card hover-elevate transition-colors"
+                  data-testid={`issue-${issue.id}`}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium text-sm flex-1 truncate">{issue.title}</p>
-                    <span className={`text-xs font-medium capitalize ${getSeverityColor(issue.severity)}`}>
+                    <span className={`text-xs font-medium capitalize px-2 py-0.5 rounded-full ${
+                      issue.severity === 'critical' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
+                      issue.severity === 'high' ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' :
+                      issue.severity === 'medium' ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' :
+                      'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
+                    }`}>
                       {issue.severity}
                     </span>
                   </div>
