@@ -8,6 +8,7 @@ import {
   text,
   integer,
   boolean,
+  real,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -752,7 +753,7 @@ export const quoteLineItems = pgTable("quote_line_items", {
   // Item details (can be custom or from product)
   description: text("description").notNull(),
   unitOfMeasure: varchar("unit_of_measure", { length: 50 }).notNull().default("each"),
-  quantity: integer("quantity").notNull().default(1),
+  quantity: real("quantity").notNull().default(1),
   unitPrice: integer("unit_price").notNull(), // Price in pence
   lineTotal: integer("line_total").notNull(), // quantity * unitPrice in pence
   

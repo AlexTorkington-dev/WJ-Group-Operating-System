@@ -28,6 +28,7 @@ import { db } from "./db";
 import { companies, contacts, deals, activities } from "@shared/schema";
 import { sql, ilike } from "drizzle-orm";
 import multer from "multer";
+import PDFDocument from "pdfkit";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -2162,7 +2163,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'Quote not found' });
       }
 
-      const quote = await storage.updateQuote(req.params.id, req.body);
+      // Convert date strings to Date objects for timestamp fields
+      const updateData = { ...req.body };
+      if (updateData.validUntil && typeof updateData.validUntil === 'string') {
+        updateData.validUntil = new Date(updateData.validUntil);
+      }
+      if (updateData.sentAt && typeof updateData.sentAt === 'string') {
+        updateData.sentAt = new Date(updateData.sentAt);
+      }
+      if (updateData.acceptedAt && typeof updateData.acceptedAt === 'string') {
+        updateData.acceptedAt = new Date(updateData.acceptedAt);
+      }
+      if (updateData.declinedAt && typeof updateData.declinedAt === 'string') {
+        updateData.declinedAt = new Date(updateData.declinedAt);
+      }
+
+      const quote = await storage.updateQuote(req.params.id, updateData);
       
       // Create history entry if status changed
       if (req.body.status && req.body.status !== existingQuote.status) {
@@ -2275,7 +2291,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Quote PDF Generation
   app.get('/api/quotes/:id/pdf', isAuthenticated, async (req, res) => {
     try {
-      const PDFDocument = require('pdfkit');
       const quote = await storage.getQuote(req.params.id);
       
       if (!quote) {

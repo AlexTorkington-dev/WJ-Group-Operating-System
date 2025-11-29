@@ -593,17 +593,20 @@ function AddLineItemDialog({
 }) {
   const [selectedProduct, setSelectedProduct] = useState<string>("");
   const [description, setDescription] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [unitPrice, setUnitPrice] = useState(0);
+  const [quantityStr, setQuantityStr] = useState("1");
+  const [unitPriceStr, setUnitPriceStr] = useState("");
   const [unitOfMeasure, setUnitOfMeasure] = useState("each");
   const [isCustom, setIsCustom] = useState(false);
+
+  const quantity = parseFloat(quantityStr) || 0;
+  const unitPricePence = Math.round((parseFloat(unitPriceStr) || 0) * 100);
 
   useEffect(() => {
     if (selectedProduct && !isCustom) {
       const product = products.find(p => p.id === selectedProduct);
       if (product) {
         setDescription(product.name);
-        setUnitPrice(product.basePrice || 0);
+        setUnitPriceStr(((product.basePrice || 0) / 100).toFixed(2));
         setUnitOfMeasure(product.unitOfMeasure || "each");
       }
     }
@@ -615,17 +618,17 @@ function AddLineItemDialog({
       productId: isCustom ? null : selectedProduct || null,
       description,
       quantity,
-      unitPrice,
+      unitPrice: unitPricePence,
       unitOfMeasure,
-      lineTotal: quantity * unitPrice,
+      lineTotal: Math.round(quantity * unitPricePence),
       pricingSource: isCustom ? "manual" : "price_list",
       sortOrder: 0,
     });
     
     setSelectedProduct("");
     setDescription("");
-    setQuantity(1);
-    setUnitPrice(0);
+    setQuantityStr("1");
+    setUnitPriceStr("");
     setUnitOfMeasure("each");
     setIsCustom(false);
   };
@@ -704,11 +707,11 @@ function AddLineItemDialog({
             <div className="space-y-2">
               <Label>Quantity</Label>
               <Input
-                type="number"
-                value={quantity}
-                onChange={(e) => setQuantity(parseFloat(e.target.value) || 1)}
-                min={0.01}
-                step={0.01}
+                type="text"
+                inputMode="decimal"
+                value={quantityStr}
+                onChange={(e) => setQuantityStr(e.target.value)}
+                placeholder="1"
                 data-testid="input-quantity"
               />
             </div>
@@ -732,11 +735,11 @@ function AddLineItemDialog({
             <div className="space-y-2">
               <Label>Unit Price (£)</Label>
               <Input
-                type="number"
-                value={(unitPrice / 100).toFixed(2)}
-                onChange={(e) => setUnitPrice(Math.round(parseFloat(e.target.value || "0") * 100))}
-                min={0}
-                step={0.01}
+                type="text"
+                inputMode="decimal"
+                value={unitPriceStr}
+                onChange={(e) => setUnitPriceStr(e.target.value)}
+                placeholder="0.00"
                 data-testid="input-unit-price"
               />
             </div>
@@ -744,7 +747,7 @@ function AddLineItemDialog({
 
           <div className="flex justify-between items-center pt-2 border-t">
             <span className="text-muted-foreground">Line Total</span>
-            <span className="text-lg font-semibold">{formatCurrency(quantity * unitPrice)}</span>
+            <span className="text-lg font-semibold">{formatCurrency(Math.round(quantity * unitPricePence))}</span>
           </div>
         </div>
 
