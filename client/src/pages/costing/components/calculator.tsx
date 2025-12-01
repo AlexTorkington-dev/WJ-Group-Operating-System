@@ -86,7 +86,7 @@ interface ExtractedTimberComponent {
 
 interface ExtractionResult {
   success: boolean;
-  method: 'dxf' | 'pdf_vision' | 'unsupported' | 'error';
+  method: 'dxf' | 'image_vision' | 'unsupported' | 'error';
   components: ExtractedTimberComponent[];
   rawData?: any;
   error?: string;
@@ -394,10 +394,11 @@ export default function ComponentsCalculator() {
     if (!file) return;
 
     const ext = file.name.toLowerCase().split('.').pop();
-    if (!['pdf', 'dxf', 'dwg'].includes(ext || '')) {
+    const validExtensions = ['dxf', 'dwg', 'png', 'jpg', 'jpeg', 'webp'];
+    if (!validExtensions.includes(ext || '')) {
       toast({
         title: "Invalid file type",
-        description: "Please upload a PDF, DXF, or DWG file.",
+        description: "Please upload a DXF file or an image (PNG, JPEG) of your drawing.",
         variant: "destructive",
       });
       return;
@@ -695,7 +696,7 @@ export default function ComponentsCalculator() {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept=".pdf,.dxf,.dwg"
+                      accept=".dxf,.dwg,.png,.jpg,.jpeg,.webp,image/*"
                       onChange={handleDrawingUpload}
                       className="hidden"
                       data-testid="input-drawing-file"
@@ -724,8 +725,8 @@ export default function ComponentsCalculator() {
               </CardHeader>
               <CardContent>
                 <div className="text-sm text-muted-foreground space-y-2">
-                  <p>Supported formats: <span className="font-medium">PDF</span> (AI-powered extraction), <span className="font-medium">DXF</span> (direct parsing)</p>
-                  <p className="text-xs">DWG files need to be exported as DXF from your CAD software for best results.</p>
+                  <p>Supported formats: <span className="font-medium">DXF</span> (direct parsing), <span className="font-medium">PNG/JPEG images</span> (AI-powered extraction)</p>
+                  <p className="text-xs">DWG files need to be exported as DXF from your CAD software. For PDFs, export as an image first.</p>
                 </div>
               </CardContent>
             </Card>
@@ -1390,8 +1391,8 @@ export default function ComponentsCalculator() {
               Timber Components Extracted
             </DialogTitle>
             <DialogDescription>
-              {extractionResult?.method === 'pdf_vision' 
-                ? 'AI has analyzed the drawing and identified the following timber components. Review and select the ones you want to add.'
+              {extractionResult?.method === 'image_vision' 
+                ? 'AI has analyzed the drawing image and identified the following timber components. Review and select the ones you want to add.'
                 : 'The following timber components were extracted from the DXF drawing. Review and select the ones you want to add.'}
             </DialogDescription>
           </DialogHeader>
@@ -1487,7 +1488,7 @@ export default function ComponentsCalculator() {
                 </Table>
               </div>
 
-              {extractionResult.method === 'pdf_vision' && (
+              {extractionResult.method === 'image_vision' && (
                 <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-950 rounded-md text-sm">
                   <AlertCircle className="h-4 w-4 text-blue-600 mt-0.5" />
                   <div>

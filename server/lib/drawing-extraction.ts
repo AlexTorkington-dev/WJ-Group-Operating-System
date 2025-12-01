@@ -1,16 +1,6 @@
 import DxfParser from 'dxf-parser';
 import OpenAI from 'openai';
-import { createCanvas } from 'canvas';
 import type { ComponentTimberProduct } from '@shared/schema';
-
-let pdfjs: any = null;
-
-async function loadPdfjs() {
-  if (!pdfjs) {
-    pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  }
-  return pdfjs;
-}
 
 export interface ExtractedTimberComponent {
   itemType: 'top_spar' | 'bottom_spar' | 'brace' | 'noggin';
@@ -368,57 +358,20 @@ export async function extractFromDXF(
   }
 }
 
-async function convertPdfToImage(pdfBuffer: Buffer): Promise<string> {
-  const pdf = await loadPdfjs();
-  const pdfData = new Uint8Array(pdfBuffer);
-  const loadingTask = pdf.getDocument({ data: pdfData, disableFontFace: true, useSystemFonts: true });
-  const pdfDocument = await loadingTask.promise;
-  
-  const page = await pdfDocument.getPage(1);
-  
-  const scale = 2.0;
-  const viewport = page.getViewport({ scale });
-  
-  const canvas = createCanvas(viewport.width, viewport.height);
-  const context = canvas.getContext('2d');
-  
-  const renderContext = {
-    canvasContext: context as any,
-    viewport: viewport,
-  };
-  await (page.render(renderContext as any)).promise;
-  
-  const pngBuffer = canvas.toBuffer('image/png');
-  return pngBuffer.toString('base64');
-}
-
-export async function extractFromPDF(
+export async function extractFromImage(
   fileContent: Buffer,
+  mimeType: string,
   timberProducts: ComponentTimberProduct[]
 ): Promise<ExtractionResult> {
   try {
-    console.log('[PDF Vision] Starting PDF extraction...');
+    console.log('[Image Vision] Starting image extraction...');
     
-    let base64Image: string;
-    try {
-      base64Image = await convertPdfToImage(fileContent);
-      console.log('[PDF Vision] PDF converted to image successfully');
-    } catch (conversionError: any) {
-      console.error('[PDF Vision] PDF conversion failed:', conversionError.message);
-      return {
-        success: false,
-        method: 'pdf_vision',
-        components: [],
-        error: `Failed to process PDF: ${conversionError.message}. Try exporting the drawing as a PNG or JPEG image instead.`,
-      };
-    }
+    const base64Image = fileContent.toString('base64');
     
     const openai = new OpenAI({
       apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
       baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
     });
-    
-    const mimeType = 'image/png';
     
     const productDimensions = timberProducts
       .filter(p => p.nominalWidth && p.nominalHeight)
@@ -486,7 +439,7 @@ Only return the JSON array, no other text.`,
     } catch {
       return {
         success: false,
-        method: 'pdf_vision',
+        method: 'image_vision',
         components: [],
         error: 'Failed to parse AI response as JSON',
         rawData: { aiResponse: content },
@@ -533,20 +486,20 @@ Only return the JSON array, no other text.`,
       });
     }
     
-    console.log(`[PDF Vision] Extracted ${components.length} valid components from AI response`);
+    console.log(`[Image Vision] Extracted ${components.length} valid components from AI response`);
     
     return {
       success: true,
-      method: 'pdf_vision',
+      method: 'image_vision',
       components,
       rawData: { aiResponse: content },
     };
   } catch (error: any) {
     return {
       success: false,
-      method: 'pdf_vision',
+      method: 'image_vision',
       components: [],
-      error: `PDF analysis error: ${error.message}`,
+      error: `Image analysis error: ${error.message}`,
     };
   }
 }
@@ -564,8 +517,19 @@ export async function extractTimberFromDrawing(
     return extractFromDXF(fileContent, timberProducts);
   }
   
+  if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' ||
+      mimeType.startsWith('image/')) {
+    const imageMime = mimeType.startsWith('image/') ? mimeType : `image/${ext}`;
+    return extractFromImage(fileContent, imageMime, timberProducts);
+  }
+  
   if (ext === 'pdf' || mimeType === 'application/pdf') {
-    return extractFromPDF(fileContent, timberProducts);
+    return {
+      success: false,
+      method: 'unsupported',
+      components: [],
+      error: 'PDF files cannot be processed directly. Please export your drawing as a PNG or JPEG image and upload that instead. Most CAD software and PDF viewers can export to image format.',
+    };
   }
   
   if (ext === 'dwg' || mimeType.includes('dwg')) {
@@ -581,6 +545,6 @@ export async function extractTimberFromDrawing(
     success: false,
     method: 'unsupported',
     components: [],
-    error: `Unsupported file format: ${ext}. Please upload a DXF or PDF file.`,
+    error: `Unsupported file format: ${ext}. Please upload a DXF file or an image (PNG, JPEG) of your drawing.`,
   };
 }
