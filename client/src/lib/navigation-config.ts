@@ -25,7 +25,7 @@ import {
   LucideIcon
 } from "lucide-react";
 
-export type Section = "crm" | "sop" | "costing";
+export type Section = "home" | "crm" | "sop" | "costing";
 export type CostingDivision = "deckwright" | "firewright" | "timber-treatments" | "components";
 
 export interface MenuItem {
@@ -56,6 +56,14 @@ export interface CostingDivisionConfig {
 }
 
 export const SECTIONS: Record<Section, SectionConfig> = {
+  home: {
+    id: "home",
+    title: "Home",
+    description: "All Modules",
+    icon: Home,
+    color: "hsl(var(--foreground))",
+    menuItems: [],
+  },
   crm: {
     id: "crm",
     title: "CRM",
@@ -164,6 +172,7 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
 };
 
 export function getSectionFromPath(pathname: string): Section | null {
+  if (pathname === "/" || pathname === "/home") return "home";
   if (pathname.startsWith("/crm")) return "crm";
   if (pathname.startsWith("/sop")) return "sop";
   if (pathname.startsWith("/costing")) return "costing";

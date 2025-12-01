@@ -125,7 +125,10 @@ export function AppSidebar() {
     );
   };
 
-  const renderSectionSelector = () => (
+  const renderSectionSelector = () => {
+    const selectableSections = Object.values(SECTIONS).filter(s => s.id !== "home");
+    
+    return (
     <SidebarContent className="px-2 py-4">
       <SidebarGroup>
         <SidebarGroupLabel className="text-xs uppercase tracking-wider mb-2">
@@ -133,7 +136,7 @@ export function AppSidebar() {
         </SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu className="space-y-1">
-            {Object.values(SECTIONS).map((section) => (
+            {selectableSections.map((section) => (
               <SidebarMenuItem key={section.id}>
                 <SidebarMenuButton 
                   asChild 
@@ -173,6 +176,7 @@ export function AppSidebar() {
       </SidebarGroup>
     </SidebarContent>
   );
+  };
 
   const renderSectionMenu = (section: Section) => {
     const config = SECTIONS[section];
@@ -351,7 +355,7 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      {showModuleSelector || !currentSection ? renderSectionSelector() : renderSectionMenu(currentSection)}
+      {showModuleSelector || !currentSection || currentSection === "home" ? renderSectionSelector() : renderSectionMenu(currentSection)}
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">
         <DropdownMenu>

@@ -13,6 +13,7 @@ import Login from "@/pages/login";
 import Register from "@/pages/register";
 import RequestReset from "@/pages/request-reset";
 import ResetPassword from "@/pages/reset-password";
+import Home from "@/pages/home";
 import Dashboard from "@/pages/dashboard";
 import Companies from "@/pages/companies";
 import CompanyDetail from "@/pages/company-detail";
@@ -76,9 +77,8 @@ function Router() {
           <AppHeader />
           <main className="flex-1 overflow-auto p-6">
             <Switch>
-              <Route path="/">
-                {() => <Redirect to="/crm" />}
-              </Route>
+              <Route path="/" component={Home} />
+              <Route path="/home" component={Home} />
 
               <Route path="/crm" component={Dashboard} />
               <Route path="/crm/companies/:id" component={CompanyDetail} />

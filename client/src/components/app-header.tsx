@@ -49,12 +49,13 @@ function getBreadcrumbs(location: string): Array<{ label: string; href: string }
   
   const section = getSectionFromPath(location);
   
-  if (!section) {
+  if (!section || section === "home") {
     return [{ label: "Home", href: "/" }];
   }
 
   const sectionConfig = SECTIONS[section];
-  breadcrumbs.push({ label: sectionConfig.title, href: sectionConfig.menuItems[0].url });
+  const sectionUrl = sectionConfig.menuItems.length > 0 ? sectionConfig.menuItems[0].url : "/";
+  breadcrumbs.push({ label: sectionConfig.title, href: sectionUrl });
 
   if (section === "crm") {
     if (location.includes("/companies/") && !location.endsWith("/companies")) {
