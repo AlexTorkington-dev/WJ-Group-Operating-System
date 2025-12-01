@@ -61,7 +61,9 @@ import { DivisionBadge } from "@/components/division-badge";
 const DEAL_STAGES = [
   { value: "leads", label: "Leads" },
   { value: "qualified", label: "Qualified" },
+  { value: "proposal", label: "Proposal" },
   { value: "quoted", label: "Quoted" },
+  { value: "negotiation", label: "Negotiation" },
   { value: "closed_won", label: "Closed Won" },
   { value: "closed_lost", label: "Closed Lost" },
 ];
@@ -313,11 +315,6 @@ export default function DealDetail() {
     }
   };
 
-  const handleDeleteQuotation = () => {
-    if (window.confirm("Are you sure you want to delete this quotation?")) {
-      deleteQuotationMutation.mutate();
-    }
-  };
 
   if (dealLoading) {
     return (
@@ -593,7 +590,7 @@ export default function DealDetail() {
                   
                   <div className="grid grid-cols-2 gap-2 pt-2">
                     <Select value={selectedDocumentType} onValueChange={setSelectedDocumentType}>
-                      <SelectTrigger size="sm" data-testid="select-document-type">
+                      <SelectTrigger data-testid="select-document-type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -624,7 +621,7 @@ export default function DealDetail() {
                   
                   <div className="grid grid-cols-2 gap-2">
                     <Select value={selectedDocumentType} onValueChange={setSelectedDocumentType}>
-                      <SelectTrigger size="sm" data-testid="select-document-type">
+                      <SelectTrigger data-testid="select-document-type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -681,7 +678,7 @@ export default function DealDetail() {
                           </div>
                           <p className="text-sm text-muted-foreground truncate">{quote.title}</p>
                           <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                            <span>£{((quote.totalAmount || 0) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                            <span>£{((quote.total || 0) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
                             {quote.createdAt && (
                               <span>• {format(new Date(quote.createdAt), "dd MMM yyyy")}</span>
                             )}

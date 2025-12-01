@@ -63,7 +63,9 @@ import { DivisionBadge } from "@/components/division-badge";
 const DEAL_STAGES = [
   { value: "leads", label: "Leads" },
   { value: "qualified", label: "Qualified" },
+  { value: "proposal", label: "Proposal" },
   { value: "quoted", label: "Quoted" },
+  { value: "negotiation", label: "Negotiation" },
   { value: "closed_won", label: "Closed Won" },
   { value: "closed_lost", label: "Closed Lost" },
 ];
