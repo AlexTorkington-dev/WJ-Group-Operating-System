@@ -22,7 +22,9 @@ import {
   TreeDeciduous,
   Blocks,
   Settings,
-  LucideIcon
+  LucideIcon,
+  Ruler,
+  Construction
 } from "lucide-react";
 
 export type Section = "home" | "crm" | "sop" | "costing";
@@ -164,7 +166,8 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
     menuItems: [
       { title: "Dashboard", url: "/costing/components", icon: Home },
       { title: "Saved Costings", url: "/costing/components/costings", icon: ClipboardList },
-      { title: "Calculator", url: "/costing/components/calculator", icon: Calculator },
+      { title: "Truss Calculator", url: "/costing/components/calculator", icon: Construction },
+      { title: "I-Beam Calculator", url: "/costing/components/ibeam-calculator", icon: Ruler },
       { title: "Products", url: "/costing/components/products", icon: Package },
       { title: "Price Lists", url: "/costing/components/price-lists", icon: FileText },
     ],
