@@ -86,6 +86,13 @@ A comprehensive costing calculator for truss manufacturing with:
 - **Nail Plates**: 62 nail plate sizes with descriptions and cost prices per 100 units
 - **Machines**: 7 machine types with operation times (seconds per operation)
 - **Timber Lengths**: 15 standard lengths (2400mm to 6000mm) for wastage calculations
+- **Drawing Extraction**: Automatic extraction of timber components from uploaded drawings
+  - DXF files: Direct parsing using `dxf-parser` library with encoding detection (UTF-8 and Latin-1)
+  - PDF files: AI-powered vision analysis using OpenAI GPT-4o to identify timber components
+  - DWG files: Users prompted to export as DXF (requires external CAD software)
+  - Extraction review UI allows users to verify and select extracted components before applying
+  - Automatic matching of extracted dimensions to timber products in the database
+  - Confidence scoring helps identify uncertain extractions for manual verification
 
 Costing calculation logic:
 - Timber cost: Rounds up to nearest available length, calculates price per metre × length × quantity × batch
@@ -115,6 +122,7 @@ API endpoints:
 - POST /api/components/costings/:id/drawings/upload - Upload drawing file
 - GET /api/components/costings/:id/drawings - List drawings
 - GET /api/components/costings/:id/drawings/:drawingId/download - Download drawing
+- POST /api/components/drawings/extract - Extract timber components from uploaded drawing file (PDF/DXF)
 
 Pages:
 - /costing/components/costings - Saved costings list
