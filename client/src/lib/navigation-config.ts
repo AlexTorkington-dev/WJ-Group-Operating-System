@@ -155,9 +155,10 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
     color: "hsl(221 83% 53%)",
     menuItems: [
       { title: "Dashboard", url: "/costing/components", icon: Home },
+      { title: "Saved Costings", url: "/costing/components/costings", icon: ClipboardList },
+      { title: "Calculator", url: "/costing/components/calculator", icon: Calculator },
       { title: "Products", url: "/costing/components/products", icon: Package },
       { title: "Price Lists", url: "/costing/components/price-lists", icon: FileText },
-      { title: "Calculator", url: "/costing/components/calculator", icon: Calculator },
     ],
   },
 };

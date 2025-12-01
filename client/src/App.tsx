@@ -44,6 +44,8 @@ import DivisionProducts from "@/pages/costing/division-products";
 import DivisionPriceLists from "@/pages/costing/division-price-lists";
 import DivisionCalculator from "@/pages/costing/division-calculator";
 import ComponentsCalculator from "@/pages/costing/components/calculator";
+import CostingsList from "@/pages/costing/components/costings-list";
+import CostingDetail from "@/pages/costing/components/costing-detail";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -126,6 +128,8 @@ function Router() {
               <Route path="/costing/components/products" component={DivisionProducts} />
               <Route path="/costing/components/price-lists" component={DivisionPriceLists} />
               <Route path="/costing/components/calculator" component={ComponentsCalculator} />
+              <Route path="/costing/components/costings/:id" component={CostingDetail} />
+              <Route path="/costing/components/costings" component={CostingsList} />
 
               <Route path="/migrate" component={MigratePage} />
 
