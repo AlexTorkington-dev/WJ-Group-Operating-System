@@ -1589,3 +1589,273 @@ export interface IBeamCostingWithRelations extends IBeamCosting {
   resinItems?: IBeamCostingResin[];
   drawings?: IBeamCostingDrawing[];
 }
+
+// ============================================
+// TRANSPORT PLANNING SYSTEM
+// ============================================
+
+// Vehicle types for the fleet
+export const vehicleTypes = [
+  "articulated",
+  "flatbed_trailer",
+  "curtain_sider",
+  "18t_truck",
+  "flatbed_van"
+] as const;
+
+export type VehicleType = typeof vehicleTypes[number];
+
+// Average speeds by vehicle type (mph) for journey time calculations
+export const vehicleAverageSpeeds: Record<VehicleType, number> = {
+  articulated: 40,
+  flatbed_trailer: 45,
+  curtain_sider: 45,
+  "18t_truck": 45,
+  flatbed_van: 50
+};
+
+// Transport Vehicles - the fleet
+export const transportVehicles = pgTable("transport_vehicles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  registration: varchar("registration", { length: 20 }).notNull().unique(),
+  vehicleType: varchar("vehicle_type", { length: 50 }).notNull(), // articulated, flatbed_trailer, curtain_sider, 18t_truck, flatbed_van
+  make: varchar("make", { length: 100 }),
+  model: varchar("model", { length: 100 }),
+  year: integer("year"),
+  capacity: varchar("capacity", { length: 100 }), // e.g., "26 tonne", "3.5 tonne"
+  notes: text("notes"),
+  
+  // MOT and service dates
+  motDueDate: timestamp("mot_due_date"),
+  serviceDueDate: timestamp("service_due_date"),
+  insuranceDueDate: timestamp("insurance_due_date"),
+  taxDueDate: timestamp("tax_due_date"),
+  
+  // Status
+  status: varchar("status", { length: 50 }).default("available"), // available, in_use, maintenance, off_road
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("transport_vehicles_registration_idx").on(table.registration),
+  index("transport_vehicles_type_idx").on(table.vehicleType),
+  index("transport_vehicles_status_idx").on(table.status),
+]);
+
+export const insertTransportVehicleSchema = createInsertSchema(transportVehicles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTransportVehicle = z.infer<typeof insertTransportVehicleSchema>;
+export type TransportVehicle = typeof transportVehicles.$inferSelect;
+
+// Transport Drivers
+export const transportDrivers = pgTable("transport_drivers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  firstName: varchar("first_name", { length: 100 }).notNull(),
+  lastName: varchar("last_name", { length: 100 }).notNull(),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 50 }),
+  licenseNumber: varchar("license_number", { length: 50 }),
+  licenseType: varchar("license_type", { length: 50 }), // e.g., "C+E", "C", "B"
+  licenseExpiry: timestamp("license_expiry"),
+  
+  // CPC (Driver Certificate of Professional Competence)
+  cpcExpiry: timestamp("cpc_expiry"),
+  
+  // Tacho card
+  tachoCardNumber: varchar("tacho_card_number", { length: 50 }),
+  tachoCardExpiry: timestamp("tacho_card_expiry"),
+  
+  notes: text("notes"),
+  
+  // Status
+  status: varchar("status", { length: 50 }).default("available"), // available, on_journey, off_duty, sick, holiday
+  isActive: boolean("is_active").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("transport_drivers_name_idx").on(table.firstName, table.lastName),
+  index("transport_drivers_status_idx").on(table.status),
+]);
+
+export const insertTransportDriverSchema = createInsertSchema(transportDrivers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTransportDriver = z.infer<typeof insertTransportDriverSchema>;
+export type TransportDriver = typeof transportDrivers.$inferSelect;
+
+// Transport Journeys - planned and completed trips
+export const transportJourneys = pgTable("transport_journeys", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Journey details
+  date: timestamp("date").notNull(),
+  customer: varchar("customer", { length: 255 }).notNull(),
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  
+  // Route
+  originPostcode: varchar("origin_postcode", { length: 20 }).notNull(),
+  destinationPostcode: varchar("destination_postcode", { length: 20 }).notNull(),
+  miles: real("miles").notNull(),
+  
+  // Estimated and actual times (in minutes)
+  estimatedTimeMinutes: integer("estimated_time_minutes"),
+  actualTimeMinutes: integer("actual_time_minutes"),
+  
+  // Departure and arrival
+  scheduledDeparture: timestamp("scheduled_departure"),
+  actualDeparture: timestamp("actual_departure"),
+  scheduledArrival: timestamp("scheduled_arrival"),
+  actualArrival: timestamp("actual_arrival"),
+  
+  // Load details
+  loadType: varchar("load_type", { length: 50 }), // full, part
+  loadQuantity: integer("load_quantity"),
+  loadDescription: text("load_description"),
+  
+  // Assignments
+  vehicleId: varchar("vehicle_id").references(() => transportVehicles.id, { onDelete: 'set null' }),
+  driverId: varchar("driver_id").references(() => transportDrivers.id, { onDelete: 'set null' }),
+  
+  // Status
+  status: varchar("status", { length: 50 }).default("scheduled"), // scheduled, in_progress, completed, cancelled
+  notes: text("notes"),
+  
+  // For grouping related journeys
+  groupId: varchar("group_id", { length: 100 }),
+  
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("transport_journeys_date_idx").on(table.date),
+  index("transport_journeys_vehicle_idx").on(table.vehicleId),
+  index("transport_journeys_driver_idx").on(table.driverId),
+  index("transport_journeys_status_idx").on(table.status),
+  index("transport_journeys_group_idx").on(table.groupId),
+]);
+
+export const insertTransportJourneySchema = createInsertSchema(transportJourneys).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTransportJourney = z.infer<typeof insertTransportJourneySchema>;
+export type TransportJourney = typeof transportJourneys.$inferSelect;
+
+// Transport Maintenance - servicing, repairs, MOTs
+export const maintenanceTypes = ["service", "mot", "repair", "inspection", "other"] as const;
+export type MaintenanceType = typeof maintenanceTypes[number];
+
+export const transportMaintenance = pgTable("transport_maintenance", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vehicleId: varchar("vehicle_id").notNull().references(() => transportVehicles.id, { onDelete: 'cascade' }),
+  
+  maintenanceType: varchar("maintenance_type", { length: 50 }).notNull(), // service, mot, repair, inspection, other
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  
+  // Scheduling
+  scheduledDate: timestamp("scheduled_date").notNull(),
+  completedDate: timestamp("completed_date"),
+  nextDueDate: timestamp("next_due_date"),
+  
+  // Cost tracking (in pence)
+  estimatedCostPence: integer("estimated_cost_pence"),
+  actualCostPence: integer("actual_cost_pence"),
+  
+  // Provider
+  provider: varchar("provider", { length: 255 }), // garage/service center name
+  invoiceReference: varchar("invoice_reference", { length: 100 }),
+  
+  // Status
+  status: varchar("status", { length: 50 }).default("scheduled"), // scheduled, in_progress, completed, cancelled, overdue
+  notes: text("notes"),
+  
+  // Mileage tracking
+  mileageAtService: integer("mileage_at_service"),
+  nextServiceMileage: integer("next_service_mileage"),
+  
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("transport_maintenance_vehicle_idx").on(table.vehicleId),
+  index("transport_maintenance_type_idx").on(table.maintenanceType),
+  index("transport_maintenance_date_idx").on(table.scheduledDate),
+  index("transport_maintenance_status_idx").on(table.status),
+]);
+
+export const insertTransportMaintenanceSchema = createInsertSchema(transportMaintenance).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTransportMaintenance = z.infer<typeof insertTransportMaintenanceSchema>;
+export type TransportMaintenance = typeof transportMaintenance.$inferSelect;
+
+// Relations for Transport Planning
+export const transportVehiclesRelations = relations(transportVehicles, ({ many }) => ({
+  journeys: many(transportJourneys),
+  maintenance: many(transportMaintenance),
+}));
+
+export const transportDriversRelations = relations(transportDrivers, ({ many }) => ({
+  journeys: many(transportJourneys),
+}));
+
+export const transportJourneysRelations = relations(transportJourneys, ({ one }) => ({
+  vehicle: one(transportVehicles, {
+    fields: [transportJourneys.vehicleId],
+    references: [transportVehicles.id],
+  }),
+  driver: one(transportDrivers, {
+    fields: [transportJourneys.driverId],
+    references: [transportDrivers.id],
+  }),
+  company: one(companies, {
+    fields: [transportJourneys.companyId],
+    references: [companies.id],
+  }),
+  createdBy: one(users, {
+    fields: [transportJourneys.createdById],
+    references: [users.id],
+  }),
+}));
+
+export const transportMaintenanceRelations = relations(transportMaintenance, ({ one }) => ({
+  vehicle: one(transportVehicles, {
+    fields: [transportMaintenance.vehicleId],
+    references: [transportVehicles.id],
+  }),
+  createdBy: one(users, {
+    fields: [transportMaintenance.createdById],
+    references: [users.id],
+  }),
+}));
+
+// Extended types with relations
+export interface TransportJourneyWithRelations extends TransportJourney {
+  vehicle?: TransportVehicle | null;
+  driver?: TransportDriver | null;
+  company?: Company | null;
+}
+
+export interface TransportMaintenanceWithRelations extends TransportMaintenance {
+  vehicle?: TransportVehicle | null;
+}
+
+export interface TransportVehicleWithRelations extends TransportVehicle {
+  journeys?: TransportJourney[];
+  maintenance?: TransportMaintenance[];
+}
