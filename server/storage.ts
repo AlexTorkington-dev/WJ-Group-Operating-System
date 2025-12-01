@@ -82,6 +82,33 @@ import {
   type TrussCostingDrawing,
   type InsertTrussCostingDrawing,
   type TrussCostingWithRelations,
+  componentIBeamRails,
+  componentOsbBoards,
+  componentResinProducts,
+  componentIBeamLabourRates,
+  ibeamCostings,
+  ibeamCostingRailItems,
+  ibeamCostingOsbItems,
+  ibeamCostingLabour,
+  ibeamCostingResin,
+  ibeamCostingDrawings,
+  type ComponentIBeamRail,
+  type ComponentOsbBoard,
+  type ComponentResinProduct,
+  type ComponentIBeamLabourRate,
+  type IBeamCosting,
+  type InsertIBeamCosting,
+  type IBeamCostingRailItem,
+  type InsertIBeamCostingRailItem,
+  type IBeamCostingOsbItem,
+  type InsertIBeamCostingOsbItem,
+  type IBeamCostingLabour,
+  type InsertIBeamCostingLabour,
+  type IBeamCostingResin,
+  type InsertIBeamCostingResin,
+  type IBeamCostingDrawing,
+  type InsertIBeamCostingDrawing,
+  type IBeamCostingWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
@@ -310,6 +337,55 @@ export interface IStorage {
   getTrussCostingDrawing(id: string): Promise<TrussCostingDrawing | undefined>;
   createTrussCostingDrawing(drawing: InsertTrussCostingDrawing): Promise<TrussCostingDrawing>;
   deleteTrussCostingDrawing(id: string): Promise<void>;
+
+  // WJ Components - I-Beam Rails operations
+  getActiveIBeamRails(): Promise<ComponentIBeamRail[]>;
+  getIBeamRail(id: string): Promise<ComponentIBeamRail | undefined>;
+
+  // WJ Components - OSB Boards operations
+  getActiveOsbBoards(): Promise<ComponentOsbBoard[]>;
+  getOsbBoard(id: string): Promise<ComponentOsbBoard | undefined>;
+
+  // WJ Components - Resin Products operations
+  getActiveResinProducts(): Promise<ComponentResinProduct[]>;
+  getResinProduct(id: string): Promise<ComponentResinProduct | undefined>;
+
+  // WJ Components - I-Beam Labour Rates operations
+  getActiveIBeamLabourRates(): Promise<ComponentIBeamLabourRate[]>;
+
+  // WJ Components - I-Beam Costings operations
+  getAllIBeamCostings(params?: { limit?: number; offset?: number }): Promise<{ costings: IBeamCostingWithRelations[]; total: number }>;
+  getIBeamCosting(id: string): Promise<IBeamCostingWithRelations | undefined>;
+  createIBeamCosting(costing: InsertIBeamCosting): Promise<IBeamCosting>;
+  updateIBeamCosting(id: string, costing: Partial<InsertIBeamCosting>): Promise<IBeamCosting>;
+  deleteIBeamCosting(id: string): Promise<void>;
+  getNextIBeamCostingNumber(): Promise<string>;
+
+  // WJ Components - I-Beam Costing Rail Items operations
+  getIBeamCostingRailItems(costingId: string): Promise<IBeamCostingRailItem[]>;
+  createIBeamCostingRailItem(item: InsertIBeamCostingRailItem): Promise<IBeamCostingRailItem>;
+  deleteIBeamCostingRailItems(costingId: string): Promise<void>;
+
+  // WJ Components - I-Beam Costing OSB Items operations
+  getIBeamCostingOsbItems(costingId: string): Promise<IBeamCostingOsbItem[]>;
+  createIBeamCostingOsbItem(item: InsertIBeamCostingOsbItem): Promise<IBeamCostingOsbItem>;
+  deleteIBeamCostingOsbItems(costingId: string): Promise<void>;
+
+  // WJ Components - I-Beam Costing Labour operations
+  getIBeamCostingLabour(costingId: string): Promise<IBeamCostingLabour[]>;
+  createIBeamCostingLabour(item: InsertIBeamCostingLabour): Promise<IBeamCostingLabour>;
+  deleteIBeamCostingLabour(costingId: string): Promise<void>;
+
+  // WJ Components - I-Beam Costing Resin operations
+  getIBeamCostingResin(costingId: string): Promise<IBeamCostingResin[]>;
+  createIBeamCostingResin(item: InsertIBeamCostingResin): Promise<IBeamCostingResin>;
+  deleteIBeamCostingResin(costingId: string): Promise<void>;
+
+  // WJ Components - I-Beam Costing Drawings operations
+  getIBeamCostingDrawings(ibeamCostingId: string): Promise<IBeamCostingDrawing[]>;
+  getIBeamCostingDrawing(id: string): Promise<IBeamCostingDrawing | undefined>;
+  createIBeamCostingDrawing(drawing: InsertIBeamCostingDrawing): Promise<IBeamCostingDrawing>;
+  deleteIBeamCostingDrawing(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2164,6 +2240,266 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTrussCostingDrawing(id: string): Promise<void> {
     const result = await db.delete(trussCostingDrawings).where(eq(trussCostingDrawings.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Drawing not found");
+    }
+  }
+
+  // WJ Components - I-Beam Rails operations
+  async getActiveIBeamRails(): Promise<ComponentIBeamRail[]> {
+    return await db
+      .select()
+      .from(componentIBeamRails)
+      .where(eq(componentIBeamRails.isActive, true))
+      .orderBy(componentIBeamRails.widthMm, componentIBeamRails.heightMm);
+  }
+
+  async getIBeamRail(id: string): Promise<ComponentIBeamRail | undefined> {
+    const [rail] = await db
+      .select()
+      .from(componentIBeamRails)
+      .where(eq(componentIBeamRails.id, id));
+    return rail;
+  }
+
+  // WJ Components - OSB Boards operations
+  async getActiveOsbBoards(): Promise<ComponentOsbBoard[]> {
+    return await db
+      .select()
+      .from(componentOsbBoards)
+      .where(eq(componentOsbBoards.isActive, true))
+      .orderBy(componentOsbBoards.thicknessMm);
+  }
+
+  async getOsbBoard(id: string): Promise<ComponentOsbBoard | undefined> {
+    const [board] = await db
+      .select()
+      .from(componentOsbBoards)
+      .where(eq(componentOsbBoards.id, id));
+    return board;
+  }
+
+  // WJ Components - Resin Products operations
+  async getActiveResinProducts(): Promise<ComponentResinProduct[]> {
+    return await db
+      .select()
+      .from(componentResinProducts)
+      .where(eq(componentResinProducts.isActive, true));
+  }
+
+  async getResinProduct(id: string): Promise<ComponentResinProduct | undefined> {
+    const [product] = await db
+      .select()
+      .from(componentResinProducts)
+      .where(eq(componentResinProducts.id, id));
+    return product;
+  }
+
+  // WJ Components - I-Beam Labour Rates operations
+  async getActiveIBeamLabourRates(): Promise<ComponentIBeamLabourRate[]> {
+    return await db
+      .select()
+      .from(componentIBeamLabourRates)
+      .where(eq(componentIBeamLabourRates.isActive, true));
+  }
+
+  // WJ Components - I-Beam Costings operations
+  async getAllIBeamCostings(params?: { limit?: number; offset?: number }): Promise<{ costings: IBeamCostingWithRelations[]; total: number }> {
+    const limit = params?.limit || 50;
+    const offset = params?.offset || 0;
+
+    const [countResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(ibeamCostings);
+    
+    const total = Number(countResult?.count || 0);
+
+    const results = await db
+      .select({
+        costing: ibeamCostings,
+        company: companies,
+        contact: contacts,
+        createdBy: users,
+      })
+      .from(ibeamCostings)
+      .leftJoin(companies, eq(ibeamCostings.companyId, companies.id))
+      .leftJoin(contacts, eq(ibeamCostings.contactId, contacts.id))
+      .leftJoin(users, eq(ibeamCostings.createdById, users.id))
+      .orderBy(desc(ibeamCostings.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const costings = results.map(r => ({
+      ...r.costing,
+      company: r.company,
+      contact: r.contact,
+      createdBy: r.createdBy,
+    }));
+
+    return { costings, total };
+  }
+
+  async getIBeamCosting(id: string): Promise<IBeamCostingWithRelations | undefined> {
+    const [result] = await db
+      .select({
+        costing: ibeamCostings,
+        company: companies,
+        contact: contacts,
+        createdBy: users,
+      })
+      .from(ibeamCostings)
+      .leftJoin(companies, eq(ibeamCostings.companyId, companies.id))
+      .leftJoin(contacts, eq(ibeamCostings.contactId, contacts.id))
+      .leftJoin(users, eq(ibeamCostings.createdById, users.id))
+      .where(eq(ibeamCostings.id, id));
+
+    if (!result) return undefined;
+
+    const [railItems, osbItems, labourItems, resinItems, drawings] = await Promise.all([
+      this.getIBeamCostingRailItems(id),
+      this.getIBeamCostingOsbItems(id),
+      this.getIBeamCostingLabour(id),
+      this.getIBeamCostingResin(id),
+      db.select().from(ibeamCostingDrawings).where(eq(ibeamCostingDrawings.ibeamCostingId, id)),
+    ]);
+
+    return {
+      ...result.costing,
+      company: result.company,
+      contact: result.contact,
+      createdBy: result.createdBy,
+      railItems,
+      osbItems,
+      labourItems,
+      resinItems,
+      drawings,
+    };
+  }
+
+  async createIBeamCosting(costing: InsertIBeamCosting): Promise<IBeamCosting> {
+    const [created] = await db.insert(ibeamCostings).values(costing).returning();
+    return created;
+  }
+
+  async updateIBeamCosting(id: string, costing: Partial<InsertIBeamCosting>): Promise<IBeamCosting> {
+    const [updated] = await db
+      .update(ibeamCostings)
+      .set({ ...costing, updatedAt: new Date() })
+      .where(eq(ibeamCostings.id, id))
+      .returning();
+    if (!updated) throw new Error("I-Beam costing not found");
+    return updated;
+  }
+
+  async deleteIBeamCosting(id: string): Promise<void> {
+    const result = await db.delete(ibeamCostings).where(eq(ibeamCostings.id, id)).returning();
+    if (result.length === 0) throw new Error("I-Beam costing not found");
+  }
+
+  async getNextIBeamCostingNumber(): Promise<string> {
+    const year = new Date().getFullYear().toString().slice(-2);
+    
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(ibeamCostings)
+      .where(sql`EXTRACT(YEAR FROM ${ibeamCostings.createdAt}) = EXTRACT(YEAR FROM CURRENT_DATE)`);
+    
+    const nextNum = Number(result?.count || 0) + 1;
+    return `WJ-IB-${year}-${nextNum.toString().padStart(4, '0')}`;
+  }
+
+  // WJ Components - I-Beam Costing Rail Items operations
+  async getIBeamCostingRailItems(costingId: string): Promise<IBeamCostingRailItem[]> {
+    return await db
+      .select()
+      .from(ibeamCostingRailItems)
+      .where(eq(ibeamCostingRailItems.ibeamCostingId, costingId))
+      .orderBy(ibeamCostingRailItems.sortOrder);
+  }
+
+  async createIBeamCostingRailItem(item: InsertIBeamCostingRailItem): Promise<IBeamCostingRailItem> {
+    const [created] = await db.insert(ibeamCostingRailItems).values(item).returning();
+    return created;
+  }
+
+  async deleteIBeamCostingRailItems(costingId: string): Promise<void> {
+    await db.delete(ibeamCostingRailItems).where(eq(ibeamCostingRailItems.ibeamCostingId, costingId));
+  }
+
+  // WJ Components - I-Beam Costing OSB Items operations
+  async getIBeamCostingOsbItems(costingId: string): Promise<IBeamCostingOsbItem[]> {
+    return await db
+      .select()
+      .from(ibeamCostingOsbItems)
+      .where(eq(ibeamCostingOsbItems.ibeamCostingId, costingId))
+      .orderBy(ibeamCostingOsbItems.sortOrder);
+  }
+
+  async createIBeamCostingOsbItem(item: InsertIBeamCostingOsbItem): Promise<IBeamCostingOsbItem> {
+    const [created] = await db.insert(ibeamCostingOsbItems).values(item).returning();
+    return created;
+  }
+
+  async deleteIBeamCostingOsbItems(costingId: string): Promise<void> {
+    await db.delete(ibeamCostingOsbItems).where(eq(ibeamCostingOsbItems.ibeamCostingId, costingId));
+  }
+
+  // WJ Components - I-Beam Costing Labour operations
+  async getIBeamCostingLabour(costingId: string): Promise<IBeamCostingLabour[]> {
+    return await db
+      .select()
+      .from(ibeamCostingLabour)
+      .where(eq(ibeamCostingLabour.ibeamCostingId, costingId))
+      .orderBy(ibeamCostingLabour.sortOrder);
+  }
+
+  async createIBeamCostingLabour(item: InsertIBeamCostingLabour): Promise<IBeamCostingLabour> {
+    const [created] = await db.insert(ibeamCostingLabour).values(item).returning();
+    return created;
+  }
+
+  async deleteIBeamCostingLabour(costingId: string): Promise<void> {
+    await db.delete(ibeamCostingLabour).where(eq(ibeamCostingLabour.ibeamCostingId, costingId));
+  }
+
+  // WJ Components - I-Beam Costing Resin operations
+  async getIBeamCostingResin(costingId: string): Promise<IBeamCostingResin[]> {
+    return await db
+      .select()
+      .from(ibeamCostingResin)
+      .where(eq(ibeamCostingResin.ibeamCostingId, costingId));
+  }
+
+  async createIBeamCostingResin(item: InsertIBeamCostingResin): Promise<IBeamCostingResin> {
+    const [created] = await db.insert(ibeamCostingResin).values(item).returning();
+    return created;
+  }
+
+  async deleteIBeamCostingResin(costingId: string): Promise<void> {
+    await db.delete(ibeamCostingResin).where(eq(ibeamCostingResin.ibeamCostingId, costingId));
+  }
+
+  // WJ Components - I-Beam Costing Drawings operations
+  async getIBeamCostingDrawings(ibeamCostingId: string): Promise<IBeamCostingDrawing[]> {
+    return await db
+      .select()
+      .from(ibeamCostingDrawings)
+      .where(eq(ibeamCostingDrawings.ibeamCostingId, ibeamCostingId))
+      .orderBy(desc(ibeamCostingDrawings.uploadedAt));
+  }
+
+  async getIBeamCostingDrawing(id: string): Promise<IBeamCostingDrawing | undefined> {
+    const [drawing] = await db.select().from(ibeamCostingDrawings).where(eq(ibeamCostingDrawings.id, id));
+    return drawing;
+  }
+
+  async createIBeamCostingDrawing(drawing: InsertIBeamCostingDrawing): Promise<IBeamCostingDrawing> {
+    const [created] = await db.insert(ibeamCostingDrawings).values(drawing).returning();
+    return created;
+  }
+
+  async deleteIBeamCostingDrawing(id: string): Promise<void> {
+    const result = await db.delete(ibeamCostingDrawings).where(eq(ibeamCostingDrawings.id, id)).returning();
     if (result.length === 0) {
       throw new Error("Drawing not found");
     }
