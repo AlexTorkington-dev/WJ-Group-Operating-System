@@ -1,6 +1,10 @@
 import DxfParser from 'dxf-parser';
 import OpenAI from 'openai';
+import * as pdfjs from 'pdfjs-dist';
+import { createCanvas } from 'canvas';
 import type { ComponentTimberProduct } from '@shared/schema';
+
+pdfjs.GlobalWorkerOptions.workerSrc = '';
 
 export interface ExtractedTimberComponent {
   itemType: 'top_spar' | 'bottom_spar' | 'brace' | 'noggin';
@@ -358,18 +362,56 @@ export async function extractFromDXF(
   }
 }
 
+async function convertPdfToImage(pdfBuffer: Buffer): Promise<string> {
+  const pdfData = new Uint8Array(pdfBuffer);
+  const loadingTask = pdfjs.getDocument({ data: pdfData, disableFontFace: true, useSystemFonts: true });
+  const pdfDocument = await loadingTask.promise;
+  
+  const page = await pdfDocument.getPage(1);
+  
+  const scale = 2.0;
+  const viewport = page.getViewport({ scale });
+  
+  const canvas = createCanvas(viewport.width, viewport.height);
+  const context = canvas.getContext('2d');
+  
+  const renderContext = {
+    canvasContext: context as any,
+    viewport: viewport,
+  };
+  await (page.render(renderContext as any)).promise;
+  
+  const pngBuffer = canvas.toBuffer('image/png');
+  return pngBuffer.toString('base64');
+}
+
 export async function extractFromPDF(
   fileContent: Buffer,
   timberProducts: ComponentTimberProduct[]
 ): Promise<ExtractionResult> {
   try {
+    console.log('[PDF Vision] Starting PDF extraction...');
+    
+    let base64Image: string;
+    try {
+      base64Image = await convertPdfToImage(fileContent);
+      console.log('[PDF Vision] PDF converted to image successfully');
+    } catch (conversionError: any) {
+      console.error('[PDF Vision] PDF conversion failed:', conversionError.message);
+      return {
+        success: false,
+        method: 'pdf_vision',
+        components: [],
+        error: `Failed to process PDF: ${conversionError.message}. Try exporting the drawing as a PNG or JPEG image instead.`,
+      };
+    }
+    
     const openai = new OpenAI({
       apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
       baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
     });
     
-    const base64Image = fileContent.toString('base64');
-    const mimeType = 'application/pdf';
+    const mimeType = 'image/png';
     
     const productDimensions = timberProducts
       .filter(p => p.nominalWidth && p.nominalHeight)
