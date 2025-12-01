@@ -25,6 +25,11 @@ import {
   insertTrussCostingTimberItemSchema,
   insertTrussCostingNailPlateSchema,
   insertTrussCostingMachineOpSchema,
+  insertIBeamCostingSchema,
+  insertIBeamCostingRailItemSchema,
+  insertIBeamCostingOsbItemSchema,
+  insertIBeamCostingLabourSchema,
+  insertIBeamCostingResinSchema,
 } from "@shared/schema";
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
@@ -2699,9 +2704,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { timberItems, nailPlates, machineOps, ...costingData } = req.body;
 
       // Calculate totals if nested items are provided
-      let materialCost = existingCosting.materialCostPence;
-      let machineShopCost = existingCosting.machineShopCostPence;
-      let pressingCost = existingCosting.pressingCostPence;
+      let materialCost = existingCosting.materialCostPence || 0;
+      let machineShopCost = existingCosting.machineShopCostPence || 0;
+      let pressingCost = existingCosting.pressingCostPence || 0;
 
       // If new timber items are provided, replace and recalculate
       if (timberItems && Array.isArray(timberItems)) {
@@ -3031,8 +3036,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Import and use the extraction module
       const { extractTimberFromDrawing } = await import('./lib/drawing-extraction');
       
+      const fileBuffer = Buffer.isBuffer(value) ? value : Buffer.from(value as unknown as ArrayBuffer);
       const result = await extractTimberFromDrawing(
-        Buffer.from(value),
+        fileBuffer,
         drawing.fileName,
         drawing.fileType || '',
         timberProducts
@@ -3046,6 +3052,535 @@ export async function registerRoutes(app: Express): Promise<Server> {
         method: 'error',
         components: [],
         error: "Failed to extract timber components from drawing" 
+      });
+    }
+  });
+
+  // ============================================
+  // WJ Components - I-Beam Catalog Data
+  // ============================================
+
+  // GET /api/components/ibeam/rails - list all active I-beam rails
+  app.get('/api/components/ibeam/rails', isAuthenticated, async (req, res) => {
+    try {
+      const rails = await storage.getActiveIBeamRails();
+      res.json(rails);
+    } catch (error) {
+      console.error('Error fetching I-beam rails:', error);
+      res.status(500).json({ message: 'Failed to fetch I-beam rails' });
+    }
+  });
+
+  // GET /api/components/ibeam/osb-boards - list all active OSB boards
+  app.get('/api/components/ibeam/osb-boards', isAuthenticated, async (req, res) => {
+    try {
+      const boards = await storage.getActiveOsbBoards();
+      res.json(boards);
+    } catch (error) {
+      console.error('Error fetching OSB boards:', error);
+      res.status(500).json({ message: 'Failed to fetch OSB boards' });
+    }
+  });
+
+  // GET /api/components/ibeam/resin-products - list all active resin products
+  app.get('/api/components/ibeam/resin-products', isAuthenticated, async (req, res) => {
+    try {
+      const products = await storage.getActiveResinProducts();
+      res.json(products);
+    } catch (error) {
+      console.error('Error fetching resin products:', error);
+      res.status(500).json({ message: 'Failed to fetch resin products' });
+    }
+  });
+
+  // GET /api/components/ibeam/labour-rates - list all active labour rates
+  app.get('/api/components/ibeam/labour-rates', isAuthenticated, async (req, res) => {
+    try {
+      const rates = await storage.getActiveIBeamLabourRates();
+      res.json(rates);
+    } catch (error) {
+      console.error('Error fetching labour rates:', error);
+      res.status(500).json({ message: 'Failed to fetch labour rates' });
+    }
+  });
+
+  // ============================================
+  // WJ Components - I-Beam Costings CRUD
+  // ============================================
+
+  // GET /api/components/ibeam/costings - list all I-beam costings with pagination
+  app.get('/api/components/ibeam/costings', isAuthenticated, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      const result = await storage.getAllIBeamCostings({ limit, offset });
+      res.json({
+        costings: result.costings,
+        total: result.total,
+        limit,
+        offset,
+      });
+    } catch (error) {
+      console.error('Error fetching I-beam costings:', error);
+      res.status(500).json({ message: 'Failed to fetch I-beam costings' });
+    }
+  });
+
+  // GET /api/components/ibeam/costings/:id - get a single I-beam costing with all related data
+  app.get('/api/components/ibeam/costings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const costing = await storage.getIBeamCosting(req.params.id);
+      if (!costing) {
+        return res.status(404).json({ message: 'I-beam costing not found' });
+      }
+      res.json(costing);
+    } catch (error) {
+      console.error('Error fetching I-beam costing:', error);
+      res.status(500).json({ message: 'Failed to fetch I-beam costing' });
+    }
+  });
+
+  // POST /api/components/ibeam/costings - create a new I-beam costing
+  app.post('/api/components/ibeam/costings', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.user as any)?.id;
+      const { railItems, osbItems, labourItems, resinItems, ...costingData } = req.body;
+
+      // Generate costing number
+      const costingNumber = await storage.getNextIBeamCostingNumber();
+
+      // Calculate totals from nested items
+      let totalMaterialCost = 0;
+      let totalLabourCost = 0;
+
+      // Calculate rail costs
+      if (railItems && Array.isArray(railItems)) {
+        for (const item of railItems) {
+          totalMaterialCost += item.costPence || 0;
+        }
+      }
+
+      // Calculate OSB costs
+      if (osbItems && Array.isArray(osbItems)) {
+        for (const item of osbItems) {
+          totalMaterialCost += item.costPence || 0;
+        }
+      }
+
+      // Calculate resin costs
+      if (resinItems && Array.isArray(resinItems)) {
+        for (const item of resinItems) {
+          totalMaterialCost += item.totalCostPence || 0;
+        }
+      }
+
+      // Calculate labour costs
+      if (labourItems && Array.isArray(labourItems)) {
+        for (const item of labourItems) {
+          totalLabourCost += item.costPence || 0;
+        }
+      }
+
+      const totalCost = totalMaterialCost + totalLabourCost;
+      const margin = parseFloat(costingData.targetGrossMargin) || 40;
+      const sellingPrice = Math.round(totalCost / (1 - margin / 100));
+
+      // Validate and create the costing
+      const parsed = insertIBeamCostingSchema.safeParse({
+        ...costingData,
+        costingNumber,
+        createdById: userId,
+        totalMaterialCostPence: totalMaterialCost,
+        totalLabourCostPence: totalLabourCost,
+        totalCostPence: totalCost,
+        sellingPricePence: sellingPrice,
+      });
+
+      if (!parsed.success) {
+        return res.status(400).json({ 
+          message: 'Invalid costing data', 
+          errors: parsed.error.errors 
+        });
+      }
+
+      const costing = await storage.createIBeamCosting(parsed.data);
+
+      // Create nested rail items
+      if (railItems && Array.isArray(railItems)) {
+        for (let i = 0; i < railItems.length; i++) {
+          const itemParsed = insertIBeamCostingRailItemSchema.safeParse({
+            ...railItems[i],
+            ibeamCostingId: costing.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingRailItem(itemParsed.data);
+          }
+        }
+      }
+
+      // Create nested OSB items
+      if (osbItems && Array.isArray(osbItems)) {
+        for (let i = 0; i < osbItems.length; i++) {
+          const itemParsed = insertIBeamCostingOsbItemSchema.safeParse({
+            ...osbItems[i],
+            ibeamCostingId: costing.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingOsbItem(itemParsed.data);
+          }
+        }
+      }
+
+      // Create nested labour items
+      if (labourItems && Array.isArray(labourItems)) {
+        for (let i = 0; i < labourItems.length; i++) {
+          const itemParsed = insertIBeamCostingLabourSchema.safeParse({
+            ...labourItems[i],
+            ibeamCostingId: costing.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingLabour(itemParsed.data);
+          }
+        }
+      }
+
+      // Create nested resin items
+      if (resinItems && Array.isArray(resinItems)) {
+        for (const item of resinItems) {
+          const itemParsed = insertIBeamCostingResinSchema.safeParse({
+            ...item,
+            ibeamCostingId: costing.id,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingResin(itemParsed.data);
+          }
+        }
+      }
+
+      // Fetch complete costing with relations
+      const fullCosting = await storage.getIBeamCosting(costing.id);
+      res.status(201).json(fullCosting);
+    } catch (error) {
+      console.error('Error creating I-beam costing:', error);
+      res.status(500).json({ message: 'Failed to create I-beam costing' });
+    }
+  });
+
+  // PATCH /api/components/ibeam/costings/:id - update an I-beam costing
+  app.patch('/api/components/ibeam/costings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const existingCosting = await storage.getIBeamCosting(req.params.id);
+      if (!existingCosting) {
+        return res.status(404).json({ message: 'I-beam costing not found' });
+      }
+
+      const { railItems, osbItems, labourItems, resinItems, ...costingData } = req.body;
+
+      // Calculate totals if nested items are provided
+      let totalMaterialCost = existingCosting.totalMaterialCostPence || 0;
+      let totalLabourCost = existingCosting.totalLabourCostPence || 0;
+
+      // If new rail items are provided, replace and recalculate
+      if (railItems && Array.isArray(railItems)) {
+        await storage.deleteIBeamCostingRailItems(req.params.id);
+        let railCost = 0;
+        for (let i = 0; i < railItems.length; i++) {
+          railCost += railItems[i].costPence || 0;
+          const itemParsed = insertIBeamCostingRailItemSchema.safeParse({
+            ...railItems[i],
+            ibeamCostingId: req.params.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingRailItem(itemParsed.data);
+          }
+        }
+        // Update material cost from rails (need to recalculate based on new data)
+      }
+
+      // If new OSB items are provided, replace and recalculate
+      if (osbItems && Array.isArray(osbItems)) {
+        await storage.deleteIBeamCostingOsbItems(req.params.id);
+        for (let i = 0; i < osbItems.length; i++) {
+          const itemParsed = insertIBeamCostingOsbItemSchema.safeParse({
+            ...osbItems[i],
+            ibeamCostingId: req.params.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingOsbItem(itemParsed.data);
+          }
+        }
+      }
+
+      // If new labour items are provided, replace and recalculate
+      if (labourItems && Array.isArray(labourItems)) {
+        await storage.deleteIBeamCostingLabour(req.params.id);
+        totalLabourCost = 0;
+        for (let i = 0; i < labourItems.length; i++) {
+          totalLabourCost += labourItems[i].costPence || 0;
+          const itemParsed = insertIBeamCostingLabourSchema.safeParse({
+            ...labourItems[i],
+            ibeamCostingId: req.params.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingLabour(itemParsed.data);
+          }
+        }
+      }
+
+      // If new resin items are provided, replace
+      if (resinItems && Array.isArray(resinItems)) {
+        await storage.deleteIBeamCostingResin(req.params.id);
+        for (const item of resinItems) {
+          const itemParsed = insertIBeamCostingResinSchema.safeParse({
+            ...item,
+            ibeamCostingId: req.params.id,
+          });
+          if (itemParsed.success) {
+            await storage.createIBeamCostingResin(itemParsed.data);
+          }
+        }
+      }
+
+      // Recalculate totals by fetching all current items
+      const [currentRails, currentOsb, currentLabour, currentResin] = await Promise.all([
+        storage.getIBeamCostingRailItems(req.params.id),
+        storage.getIBeamCostingOsbItems(req.params.id),
+        storage.getIBeamCostingLabour(req.params.id),
+        storage.getIBeamCostingResin(req.params.id),
+      ]);
+
+      totalMaterialCost = 
+        currentRails.reduce((sum, r) => sum + (r.costPence || 0), 0) +
+        currentOsb.reduce((sum, o) => sum + (o.costPence || 0), 0) +
+        currentResin.reduce((sum, r) => sum + (r.totalCostPence || 0), 0);
+      totalLabourCost = currentLabour.reduce((sum, l) => sum + (l.costPence || 0), 0);
+
+      const totalCost = totalMaterialCost + totalLabourCost;
+      const margin = parseFloat(costingData.targetGrossMargin || existingCosting.targetGrossMargin) || 40;
+      const sellingPrice = Math.round(totalCost / (1 - margin / 100));
+
+      const updated = await storage.updateIBeamCosting(req.params.id, {
+        ...costingData,
+        totalMaterialCostPence: totalMaterialCost,
+        totalLabourCostPence: totalLabourCost,
+        totalCostPence: totalCost,
+        sellingPricePence: sellingPrice,
+      });
+
+      const fullCosting = await storage.getIBeamCosting(req.params.id);
+      res.json(fullCosting);
+    } catch (error) {
+      console.error('Error updating I-beam costing:', error);
+      res.status(500).json({ message: 'Failed to update I-beam costing' });
+    }
+  });
+
+  // DELETE /api/components/ibeam/costings/:id - delete an I-beam costing
+  app.delete('/api/components/ibeam/costings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const existingCosting = await storage.getIBeamCosting(req.params.id);
+      if (!existingCosting) {
+        return res.status(404).json({ message: 'I-beam costing not found' });
+      }
+
+      // Delete related items first (cascade manually to be safe)
+      await storage.deleteIBeamCostingRailItems(req.params.id);
+      await storage.deleteIBeamCostingOsbItems(req.params.id);
+      await storage.deleteIBeamCostingLabour(req.params.id);
+      await storage.deleteIBeamCostingResin(req.params.id);
+      
+      // Delete the main costing
+      await storage.deleteIBeamCosting(req.params.id);
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting I-beam costing:', error);
+      res.status(500).json({ message: 'Failed to delete I-beam costing' });
+    }
+  });
+
+  // ============================================
+  // WJ Components - I-Beam Costing Drawings
+  // ============================================
+
+  // GET /api/components/ibeam/costings/:id/drawings - list drawings for a costing
+  app.get('/api/components/ibeam/costings/:id/drawings', isAuthenticated, async (req, res) => {
+    try {
+      const drawings = await storage.getIBeamCostingDrawings(req.params.id);
+      res.json(drawings);
+    } catch (error) {
+      console.error("Error fetching I-beam drawings:", error);
+      res.status(500).json({ message: "Failed to fetch drawings" });
+    }
+  });
+
+  // POST /api/components/ibeam/costings/:id/drawings/upload - upload a drawing
+  app.post('/api/components/ibeam/costings/:id/drawings/upload', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const costing = await storage.getIBeamCosting(req.params.id);
+      if (!costing) {
+        return res.status(404).json({ message: "I-beam costing not found" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
+      if (req.file.size > maxSize) {
+        return res.status(400).json({ message: "File size must be less than 10MB" });
+      }
+
+      // Validate file type - DXF and image files
+      const fileName = req.file.originalname.toLowerCase();
+      const hasAllowedExtension = 
+        fileName.endsWith('.dxf') ||
+        fileName.endsWith('.png') ||
+        fileName.endsWith('.jpg') ||
+        fileName.endsWith('.jpeg');
+
+      if (!hasAllowedExtension) {
+        return res.status(400).json({ 
+          message: "File type not supported. Please upload DXF, PNG, JPG, or JPEG files" 
+        });
+      }
+
+      // Upload to object storage
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+      
+      const storedFileName = `${Date.now()}-${req.file.originalname}`;
+      const filePath = `.private/ibeam-drawings/${req.params.id}/${storedFileName}`;
+      
+      const { ok, error } = await client.uploadFromBytes(filePath, req.file.buffer);
+      
+      if (!ok) {
+        console.error("Error uploading to storage:", error);
+        return res.status(500).json({ message: "Failed to upload file to storage" });
+      }
+
+      // Create drawing record
+      const drawing = await storage.createIBeamCostingDrawing({
+        ibeamCostingId: req.params.id,
+        fileName: req.file.originalname,
+        storagePath: filePath,
+        fileSize: req.file.size,
+        fileType: req.file.mimetype,
+        uploadedById: req.user.id,
+      });
+
+      res.json(drawing);
+    } catch (error) {
+      console.error("Error uploading I-beam drawing:", error);
+      res.status(500).json({ message: "Failed to upload drawing" });
+    }
+  });
+
+  // GET /api/components/ibeam/costings/:id/drawings/:drawingId/download - download a drawing
+  app.get('/api/components/ibeam/costings/:id/drawings/:drawingId/download', isAuthenticated, async (req, res) => {
+    try {
+      const drawing = await storage.getIBeamCostingDrawing(req.params.drawingId);
+      if (!drawing) {
+        return res.status(404).json({ message: "Drawing not found" });
+      }
+
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+
+      const { ok, value, error } = await client.downloadAsBytes(drawing.storagePath);
+      
+      if (!ok || !value) {
+        console.error("Error downloading file:", error);
+        return res.status(500).json({ message: "Failed to download file" });
+      }
+
+      const contentType = drawing.fileType || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${drawing.fileName}"`);
+      res.send(value);
+    } catch (error) {
+      console.error("Error downloading I-beam drawing:", error);
+      res.status(500).json({ message: "Failed to download drawing" });
+    }
+  });
+
+  // DELETE /api/components/ibeam/costings/:id/drawings/:drawingId - delete a drawing
+  app.delete('/api/components/ibeam/costings/:id/drawings/:drawingId', isAuthenticated, async (req, res) => {
+    try {
+      const drawing = await storage.getIBeamCostingDrawing(req.params.drawingId);
+      if (!drawing) {
+        return res.status(404).json({ message: "Drawing not found" });
+      }
+
+      // Delete file from object storage
+      try {
+        const { Client } = await import('@replit/object-storage');
+        const client = new Client({
+          bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+        });
+        await client.delete(drawing.storagePath);
+      } catch (error) {
+        console.error("Error deleting file from storage:", error);
+      }
+
+      // Delete drawing record
+      await storage.deleteIBeamCostingDrawing(req.params.drawingId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting I-beam drawing:", error);
+      res.status(500).json({ message: "Failed to delete drawing" });
+    }
+  });
+
+  // POST /api/components/ibeam/drawings/extract - extract I-beam components from an uploaded drawing
+  app.post('/api/components/ibeam/drawings/extract', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const ext = req.file.originalname.toLowerCase().split('.').pop();
+      const allowedExtensions = ['dxf', 'png', 'jpg', 'jpeg'];
+      
+      if (!allowedExtensions.includes(ext)) {
+        return res.status(400).json({ 
+          message: "Invalid file type. Please upload a DXF, PNG, JPG, or JPEG file." 
+        });
+      }
+
+      // Get I-beam rails for matching
+      const rails = await storage.getActiveIBeamRails();
+      
+      // Import and use the extraction module
+      const { extractIBeamFromDrawing } = await import('./lib/drawing-extraction');
+      
+      const result = await extractIBeamFromDrawing(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype || '',
+        rails
+      );
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error extracting I-beam components from drawing:", error);
+      res.status(500).json({ 
+        success: false,
+        method: 'error',
+        components: [],
+        error: "Failed to extract I-beam components from drawing" 
       });
     }
   });
