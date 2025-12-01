@@ -42,6 +42,22 @@ export default function Home() {
       borderColor: "border-purple-500/20",
     },
     {
+      ...SECTIONS.hs,
+      url: "/hs",
+      gradient: "from-red-500/10 via-red-500/5 to-transparent",
+      iconBg: "bg-red-500/10",
+      iconColor: "text-red-600 dark:text-red-400",
+      borderColor: "border-red-500/20",
+    },
+    {
+      ...SECTIONS.projects,
+      url: "/projects",
+      gradient: "from-amber-500/10 via-amber-500/5 to-transparent",
+      iconBg: "bg-amber-500/10",
+      iconColor: "text-amber-600 dark:text-amber-400",
+      borderColor: "border-amber-500/20",
+    },
+    {
       ...SECTIONS.costing,
       url: "/costing",
       gradient: "from-orange-500/10 via-orange-500/5 to-transparent",
@@ -94,35 +110,33 @@ export default function Home() {
       />
 
       <PageSection title="Main Modules">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {mainSections.map((section) => (
             <Link key={section.id} href={section.url}>
               <Card 
-                className={`cursor-pointer transition-all-normal hover:shadow-md hover:-translate-y-0.5 bg-gradient-to-br ${section.gradient} border ${section.borderColor} group`}
+                className={`cursor-pointer transition-all-normal hover:shadow-md hover:-translate-y-0.5 bg-gradient-to-br ${section.gradient} border ${section.borderColor} group h-full`}
                 data-testid={`card-module-${section.id}`}
               >
-                <CardHeader className="pb-3">
-                  <div className="flex items-center gap-4">
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${section.iconBg} transition-transform group-hover:scale-110`}>
-                      <section.icon className={`h-6 w-6 ${section.iconColor}`} />
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-3">
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${section.iconBg} transition-transform group-hover:scale-110 flex-shrink-0`}>
+                      <section.icon className={`h-5 w-5 ${section.iconColor}`} />
                     </div>
-                    <div className="flex-1">
-                      <CardTitle className="text-xl flex items-center justify-between gap-2">
-                        {section.title}
-                        <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
+                    <div className="flex-1 min-w-0">
+                      <CardTitle className="text-base flex items-center justify-between gap-2">
+                        <span className="truncate">{section.title}</span>
+                        <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 flex-shrink-0" />
                       </CardTitle>
-                      <CardDescription className="text-sm">
-                        {section.description}
-                      </CardDescription>
                     </div>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {section.menuItems.slice(1, 5).map((item) => (
+                <CardContent className="pt-0">
+                  <p className="text-xs text-muted-foreground mb-3">{section.description}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {section.menuItems.slice(1, 4).map((item) => (
                       <span 
                         key={item.url} 
-                        className="text-xs px-2.5 py-1 rounded-full bg-background/80 text-muted-foreground border border-border/50"
+                        className="text-xs px-2 py-0.5 rounded-full bg-background/80 text-muted-foreground border border-border/50"
                       >
                         {item.title}
                       </span>

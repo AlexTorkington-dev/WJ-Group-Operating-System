@@ -1,17 +1,17 @@
 import { PageHeader, PageSection } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "wouter";
-import { Shield, Users, HeartPulse, AlertTriangle, Target, ArrowRight } from "lucide-react";
+import { UserCircle, Users, GraduationCap, FileText, ArrowRight, Briefcase } from "lucide-react";
 import { SECTIONS } from "@/lib/navigation-config";
 
 export default function HRDashboard() {
   return (
     <div className="space-y-6" data-testid="hr-dashboard">
       <PageHeader
-        title="H&S and HR"
-        description="Health, safety, human resources, and employee management"
-        icon={<Shield className="h-5 w-5 text-primary" />}
+        title="Human Resources"
+        description="Employee management, training records, and HR documentation"
+        icon={<UserCircle className="h-5 w-5 text-primary" />}
         testId="hr-page-header"
       />
 
@@ -25,26 +25,26 @@ export default function HRDashboard() {
             testId="stat-total-employees"
           />
           <StatCard
-            title="Safety Incidents"
+            title="Active Positions"
             value="0"
-            changeLabel="This month"
-            icon={AlertTriangle}
+            changeLabel="Open roles"
+            icon={Briefcase}
             variant="green"
-            testId="stat-safety-incidents"
+            testId="stat-active-positions"
           />
           <StatCard
             title="Training Due"
             value="0"
-            icon={Target}
+            icon={GraduationCap}
             variant="orange"
             testId="stat-training-due"
           />
           <StatCard
-            title="Days Since Incident"
+            title="Documents"
             value="0"
-            icon={HeartPulse}
+            icon={FileText}
             variant="red"
-            testId="stat-days-since-incident"
+            testId="stat-hr-documents"
           />
         </div>
       </PageSection>
@@ -81,11 +81,11 @@ export default function HRDashboard() {
       <PageSection title="Coming Soon">
         <Card className="p-8" data-testid="hr-coming-soon">
           <div className="flex flex-col items-center justify-center text-center">
-            <Shield className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-1">HR Module Under Development</h3>
+            <UserCircle className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-medium mb-1">Human Resources Module Under Development</h3>
             <p className="text-muted-foreground max-w-md">
-              This module will provide employee management, health & safety compliance, 
-              incident reporting, training records, and HR documentation tools.
+              This module will provide employee management, recruitment tracking, 
+              training records, and HR documentation tools.
             </p>
           </div>
         </Card>

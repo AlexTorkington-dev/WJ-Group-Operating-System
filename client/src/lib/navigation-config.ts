@@ -30,7 +30,12 @@ import {
   HeartPulse,
   Route,
   MapPin,
-  Clock
+  Clock,
+  FolderKanban,
+  CheckSquare,
+  UserCircle,
+  GraduationCap,
+  HardDrive
 } from "lucide-react";
 
 import deckwrightLogo from "@assets/image_1764628224152.png";
@@ -38,7 +43,7 @@ import firewrightLogo from "@assets/image_1764628238547.png";
 import timberTreatmentsLogo from "@assets/image_1764628231635.png";
 import componentsLogo from "@assets/image_1764628207348.png";
 
-export type Section = "home" | "crm" | "maintenance" | "transport" | "hr" | "costing";
+export type Section = "home" | "crm" | "maintenance" | "transport" | "hr" | "hs" | "projects" | "costing";
 export type CostingDivision = "deckwright" | "firewright" | "timber-treatments" | "components";
 
 export interface MenuItem {
@@ -133,16 +138,41 @@ export const SECTIONS: Record<Section, SectionConfig> = {
   },
   hr: {
     id: "hr",
-    title: "H&S and HR",
-    description: "Health, Safety & Human Resources",
-    icon: Shield,
+    title: "Human Resources",
+    description: "Employee Management & HR",
+    icon: UserCircle,
     color: "hsl(280 70% 50%)",
     menuItems: [
       { title: "Dashboard", url: "/hr", icon: Home },
       { title: "Employees", url: "/hr/employees", icon: Users },
-      { title: "Health & Safety", url: "/hr/health-safety", icon: HeartPulse },
-      { title: "Incidents", url: "/hr/incidents", icon: AlertTriangle },
-      { title: "Training", url: "/hr/training", icon: Target },
+      { title: "Training", url: "/hr/training", icon: GraduationCap },
+      { title: "Documents", url: "/hr/documents", icon: FileText },
+    ],
+  },
+  hs: {
+    id: "hs",
+    title: "Health & Safety",
+    description: "Safety Compliance & Reporting",
+    icon: Shield,
+    color: "hsl(0 70% 50%)",
+    menuItems: [
+      { title: "Dashboard", url: "/hs", icon: Home },
+      { title: "Incidents", url: "/hs/incidents", icon: AlertTriangle },
+      { title: "Risk Assessments", url: "/hs/risk-assessments", icon: ClipboardList },
+      { title: "Compliance", url: "/hs/compliance", icon: CheckSquare },
+    ],
+  },
+  projects: {
+    id: "projects",
+    title: "Projects",
+    description: "Project Management & Tracking",
+    icon: FolderKanban,
+    color: "hsl(45 90% 50%)",
+    menuItems: [
+      { title: "Dashboard", url: "/projects", icon: Home },
+      { title: "Active Projects", url: "/projects/active", icon: FolderKanban },
+      { title: "Tasks", url: "/projects/tasks", icon: CheckSquare },
+      { title: "Resources", url: "/projects/resources", icon: HardDrive },
     ],
   },
   costing: {
@@ -225,6 +255,8 @@ export function getSectionFromPath(pathname: string): Section | null {
   if (pathname.startsWith("/maintenance")) return "maintenance";
   if (pathname.startsWith("/transport")) return "transport";
   if (pathname.startsWith("/hr")) return "hr";
+  if (pathname.startsWith("/hs")) return "hs";
+  if (pathname.startsWith("/projects")) return "projects";
   if (pathname.startsWith("/costing")) return "costing";
   return null;
 }

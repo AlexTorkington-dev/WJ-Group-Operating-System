@@ -40,6 +40,8 @@ import NotFound from "@/pages/not-found";
 import MaintenanceDashboard from "@/pages/maintenance/index";
 import TransportDashboard from "@/pages/transport/index";
 import HRDashboard from "@/pages/hr/index";
+import HealthSafetyDashboard from "@/pages/hs/index";
+import ProjectsDashboard from "@/pages/projects/index";
 
 import CostingOverview from "@/pages/costing/overview";
 import CostingProducts from "@/pages/costing/products";
@@ -110,6 +112,8 @@ function Router() {
               <Route path="/maintenance" component={MaintenanceDashboard} />
               <Route path="/transport" component={TransportDashboard} />
               <Route path="/hr" component={HRDashboard} />
+              <Route path="/hs" component={HealthSafetyDashboard} />
+              <Route path="/projects" component={ProjectsDashboard} />
 
               <Route path="/costing" component={CostingOverview} />
               <Route path="/costing/products" component={CostingProducts} />

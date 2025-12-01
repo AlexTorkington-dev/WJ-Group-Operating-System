@@ -2,7 +2,16 @@
 
 ## Overview
 
-This business operating system manages WJ Group operations across multiple divisions. The system includes a CRM for customer relationship management, allowing users to track companies, contacts, deals, activities, orders, and quality issues. It features an intuitive web interface for sales teams, coordinators, and quality assurance personnel to manage customer interactions, monitor sales pipelines, and ensure quality standards. The system boasts a modern full-stack architecture with a React frontend using shadcn/ui and a Node.js/Express backend powered by PostgreSQL. Key capabilities include detailed company views with file attachments, a streamlined sales funnel with two divisions (DeckWright Sales and FireWright Sales), robust authentication, and customer spending data integration from Qlik Cloud dashboards. The system tracks current year spending, historical spending by year, lifetime totals, and products treated/anti-slipped for each customer. The ambition is to provide a comprehensive tool that streamlines operations, enhances customer engagement, and improves sales efficiency and quality management for businesses.
+This business operating system manages WJ Group operations across multiple divisions. The system now includes 7 main modules: CRM, Maintenance & Engineering, Transport Planning, Health & Safety, Human Resources, Projects, and Costing Portal. It features an intuitive web interface for sales teams, coordinators, and quality assurance personnel to manage customer interactions, monitor sales pipelines, and ensure quality standards. The system boasts a modern full-stack architecture with a React frontend using shadcn/ui and a Node.js/Express backend powered by PostgreSQL. Key capabilities include detailed company views with file attachments, a streamlined sales funnel with two divisions (DeckWright Sales and FireWright Sales), robust authentication, and customer spending data integration from Qlik Cloud dashboards. The system tracks current year spending, historical spending by year, lifetime totals, and products treated/anti-slipped for each customer. The ambition is to provide a comprehensive tool that streamlines operations, enhances customer engagement, and improves sales efficiency and quality management for businesses.
+
+**Main Modules:**
+1. **CRM** (blue) - Customer relationship management with companies, contacts, deals, activities, quotes
+2. **Maintenance & Engineering** (green) - Equipment maintenance, work orders, facility management
+3. **Transport Planning** (cyan) - Fleet management, route planning, delivery scheduling
+4. **Health & Safety** (red) - Incident reporting, risk assessments, compliance tracking
+5. **Human Resources** (purple) - Employee management, training records, HR documentation
+6. **Projects** (amber) - Project management, task tracking, resource allocation
+7. **Costing Portal** (orange) - Product costing and pricing across all divisions
 
 ## User Preferences
 

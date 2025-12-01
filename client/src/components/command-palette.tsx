@@ -243,6 +243,44 @@ export function CommandPalette() {
 
         <CommandSeparator />
 
+        <CommandGroup heading="Health & Safety Pages" data-testid="group-hs-pages">
+          {SECTIONS.hs.menuItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <CommandItem
+                key={item.url}
+                value={`hs-${item.title}`}
+                onSelect={() => handleSelect(item.url, `H&S - ${item.title}`)}
+                data-testid={`item-hs-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <Icon className="mr-2 h-4 w-4" />
+                <span>{item.title}</span>
+              </CommandItem>
+            );
+          })}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        <CommandGroup heading="Projects Pages" data-testid="group-projects-pages">
+          {SECTIONS.projects.menuItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <CommandItem
+                key={item.url}
+                value={`projects-${item.title}`}
+                onSelect={() => handleSelect(item.url, `Projects - ${item.title}`)}
+                data-testid={`item-projects-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <Icon className="mr-2 h-4 w-4" />
+                <span>{item.title}</span>
+              </CommandItem>
+            );
+          })}
+        </CommandGroup>
+
+        <CommandSeparator />
+
         <CommandGroup heading="Costing Divisions" data-testid="group-costing-divisions">
           {divisionEntries.map(([id, division]) => {
             const Icon = division.icon;
