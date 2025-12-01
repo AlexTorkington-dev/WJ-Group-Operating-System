@@ -1,10 +1,16 @@
 import DxfParser from 'dxf-parser';
 import OpenAI from 'openai';
-import * as pdfjs from 'pdfjs-dist';
 import { createCanvas } from 'canvas';
 import type { ComponentTimberProduct } from '@shared/schema';
 
-pdfjs.GlobalWorkerOptions.workerSrc = '';
+let pdfjs: any = null;
+
+async function loadPdfjs() {
+  if (!pdfjs) {
+    pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  }
+  return pdfjs;
+}
 
 export interface ExtractedTimberComponent {
   itemType: 'top_spar' | 'bottom_spar' | 'brace' | 'noggin';
@@ -363,8 +369,9 @@ export async function extractFromDXF(
 }
 
 async function convertPdfToImage(pdfBuffer: Buffer): Promise<string> {
+  const pdf = await loadPdfjs();
   const pdfData = new Uint8Array(pdfBuffer);
-  const loadingTask = pdfjs.getDocument({ data: pdfData, disableFontFace: true, useSystemFonts: true });
+  const loadingTask = pdf.getDocument({ data: pdfData, disableFontFace: true, useSystemFonts: true });
   const pdfDocument = await loadingTask.promise;
   
   const page = await pdfDocument.getPage(1);
