@@ -1,10 +1,10 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { Blocks, Calculator, Plus, Minus, Save, FileUp, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { Blocks, Calculator, Plus, Minus, Save, FileUp, Trash2, ChevronDown, ChevronUp, Upload, Loader2, CheckCircle2, AlertCircle, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { 
@@ -67,6 +71,27 @@ const costingFormSchema = z.object({
 
 type CostingFormData = z.infer<typeof costingFormSchema>;
 
+interface ExtractedTimberComponent {
+  itemType: 'top_spar' | 'bottom_spar' | 'brace' | 'noggin';
+  itemNumber: number;
+  lengthMm: number;
+  quantity: number;
+  dimensionWidth: number | null;
+  dimensionHeight: number | null;
+  dimensionText: string;
+  matchedProductId: string | null;
+  confidence: number;
+  selected?: boolean;
+}
+
+interface ExtractionResult {
+  success: boolean;
+  method: 'dxf' | 'pdf_vision' | 'unsupported' | 'error';
+  components: ExtractedTimberComponent[];
+  rawData?: any;
+  error?: string;
+}
+
 function formatCurrency(pence: number): string {
   return `£${(pence / 100).toFixed(2)}`;
 }
@@ -91,6 +116,12 @@ export default function ComponentsCalculator() {
   const { toast } = useToast();
   const [nogginsExpanded, setNogginsExpanded] = useState(true);
   const [nogginCount, setNogginCount] = useState(3);
+  
+  const [extractionDialogOpen, setExtractionDialogOpen] = useState(false);
+  const [extractionResult, setExtractionResult] = useState<ExtractionResult | null>(null);
+  const [selectedComponents, setSelectedComponents] = useState<Set<number>>(new Set());
+  const [isExtracting, setIsExtracting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: timberProducts = [], isLoading: loadingTimber } = useQuery<ComponentTimberProduct[]>({
     queryKey: ["/api/components/timber-products"],
@@ -358,6 +389,133 @@ export default function ComponentsCalculator() {
     }
   };
 
+  const handleDrawingUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const ext = file.name.toLowerCase().split('.').pop();
+    if (!['pdf', 'dxf', 'dwg'].includes(ext || '')) {
+      toast({
+        title: "Invalid file type",
+        description: "Please upload a PDF, DXF, or DWG file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsExtracting(true);
+    setExtractionResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/components/drawings/extract', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to extract timber from drawing');
+      }
+
+      const result: ExtractionResult = await response.json();
+      
+      if (result.success && result.components.length > 0) {
+        setExtractionResult(result);
+        setSelectedComponents(new Set(result.components.map((_, i) => i)));
+        setExtractionDialogOpen(true);
+      } else if (result.error) {
+        toast({
+          title: "Extraction failed",
+          description: result.error,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "No components found",
+          description: "No timber components could be extracted from this drawing. You may need to enter them manually.",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to extract timber from drawing",
+        variant: "destructive",
+      });
+    } finally {
+      setIsExtracting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const toggleComponentSelection = (index: number) => {
+    const newSelection = new Set(selectedComponents);
+    if (newSelection.has(index)) {
+      newSelection.delete(index);
+    } else {
+      newSelection.add(index);
+    }
+    setSelectedComponents(newSelection);
+  };
+
+  const applyExtractedComponents = () => {
+    if (!extractionResult) return;
+
+    const selectedComps = extractionResult.components.filter((_, i) => selectedComponents.has(i));
+    
+    const itemCounts = { top_spar: 0, bottom_spar: 0, brace: 0, noggin: 0 };
+    const newTimberItems = selectedComps.map((comp) => {
+      itemCounts[comp.itemType]++;
+      return {
+        itemType: comp.itemType,
+        itemNumber: itemCounts[comp.itemType],
+        timberProductId: comp.matchedProductId || "",
+        lengthMm: comp.lengthMm,
+        quantity: comp.quantity,
+      };
+    });
+
+    if (newTimberItems.length > 0) {
+      replaceTimberItems(newTimberItems);
+      
+      const newNogginCount = itemCounts.noggin || 1;
+      setNogginCount(Math.max(1, Math.min(7, newNogginCount)));
+      
+      toast({
+        title: "Components applied",
+        description: `${newTimberItems.length} timber component(s) have been added to the calculator.`,
+      });
+    }
+
+    setExtractionDialogOpen(false);
+    setExtractionResult(null);
+    setSelectedComponents(new Set());
+  };
+
+  const getConfidenceBadge = (confidence: number) => {
+    if (confidence >= 0.8) {
+      return <Badge variant="default" className="bg-green-600">High</Badge>;
+    } else if (confidence >= 0.5) {
+      return <Badge variant="secondary">Medium</Badge>;
+    } else {
+      return <Badge variant="outline">Low</Badge>;
+    }
+  };
+
+  const getItemTypeLabel = (itemType: string) => {
+    switch (itemType) {
+      case 'top_spar': return 'Top Spar';
+      case 'bottom_spar': return 'Bottom Spar';
+      case 'brace': return 'Brace';
+      case 'noggin': return 'Noggin';
+      default: return itemType;
+    }
+  };
+
   const isLoading = loadingTimber || loadingPlates || loadingMachines || loadingLengths;
 
   const sparItems = timberItemFields.filter((f) => f.itemType === "top_spar" || f.itemType === "bottom_spar");
@@ -517,6 +675,57 @@ export default function ComponentsCalculator() {
                       </FormItem>
                     )}
                   />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Upload className="h-5 w-5" />
+                      Extract from Drawing
+                    </CardTitle>
+                    <CardDescription>
+                      Upload a truss drawing to automatically extract timber components
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.dxf,.dwg"
+                      onChange={handleDrawingUpload}
+                      className="hidden"
+                      data-testid="input-drawing-file"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isExtracting}
+                      data-testid="button-upload-drawing"
+                    >
+                      {isExtracting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Extracting...
+                        </>
+                      ) : (
+                        <>
+                          <FileUp className="h-4 w-4 mr-2" />
+                          Upload Drawing
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="text-sm text-muted-foreground space-y-2">
+                  <p>Supported formats: <span className="font-medium">PDF</span> (AI-powered extraction), <span className="font-medium">DXF</span> (direct parsing)</p>
+                  <p className="text-xs">DWG files need to be exported as DXF from your CAD software for best results.</p>
                 </div>
               </CardContent>
             </Card>
@@ -1151,23 +1360,6 @@ export default function ComponentsCalculator() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileUp className="h-5 w-5" />
-                  Drawing Upload
-                </CardTitle>
-                <CardDescription>Upload truss drawings (coming soon)</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="border-2 border-dashed rounded-lg p-8 text-center text-muted-foreground">
-                  <FileUp className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>Drawing upload functionality will be available soon</p>
-                  <p className="text-sm mt-2">Supported formats: PDF, DWG, DXF</p>
-                </div>
-              </CardContent>
-            </Card>
-
             <div className="flex justify-end gap-4 sticky bottom-6">
               <Button
                 type="button"
@@ -1189,6 +1381,152 @@ export default function ComponentsCalculator() {
           </form>
         </Form>
       )}
+
+      <Dialog open={extractionDialogOpen} onOpenChange={setExtractionDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-600" />
+              Timber Components Extracted
+            </DialogTitle>
+            <DialogDescription>
+              {extractionResult?.method === 'pdf_vision' 
+                ? 'AI has analyzed the drawing and identified the following timber components. Review and select the ones you want to add.'
+                : 'The following timber components were extracted from the DXF drawing. Review and select the ones you want to add.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {extractionResult && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-muted-foreground">
+                  {selectedComponents.size} of {extractionResult.components.length} components selected
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedComponents(new Set(extractionResult.components.map((_, i) => i)))}
+                    data-testid="button-select-all"
+                  >
+                    Select All
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedComponents(new Set())}
+                    data-testid="button-deselect-all"
+                  >
+                    Deselect All
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[50px]">Select</TableHead>
+                      <TableHead>Component</TableHead>
+                      <TableHead>Dimension</TableHead>
+                      <TableHead className="text-right">Length (mm)</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead>Matched Product</TableHead>
+                      <TableHead className="text-center">Confidence</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {extractionResult.components.map((comp, idx) => {
+                      const matchedProduct = comp.matchedProductId 
+                        ? timberProducts.find(p => p.id === comp.matchedProductId)
+                        : null;
+                      return (
+                        <TableRow 
+                          key={idx}
+                          className={selectedComponents.has(idx) ? "bg-muted/50" : ""}
+                          data-testid={`row-extracted-${idx}`}
+                        >
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedComponents.has(idx)}
+                              onCheckedChange={() => toggleComponentSelection(idx)}
+                              data-testid={`checkbox-component-${idx}`}
+                            />
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {getItemTypeLabel(comp.itemType)}
+                            {comp.itemNumber > 1 && ` #${comp.itemNumber}`}
+                          </TableCell>
+                          <TableCell>
+                            {comp.dimensionText || '-'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {comp.lengthMm}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {comp.quantity}
+                          </TableCell>
+                          <TableCell>
+                            {matchedProduct ? (
+                              <span className="text-sm">
+                                {matchedProduct.actualWidth}x{matchedProduct.actualHeight} - {matchedProduct.description}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground text-sm">No match found</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {getConfidenceBadge(comp.confidence)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {extractionResult.method === 'pdf_vision' && (
+                <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-950 rounded-md text-sm">
+                  <AlertCircle className="h-4 w-4 text-blue-600 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-blue-800 dark:text-blue-200">AI-Extracted Data</p>
+                    <p className="text-blue-700 dark:text-blue-300">
+                      These components were identified using AI image analysis. Please verify the dimensions and lengths are correct before applying.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setExtractionDialogOpen(false);
+                setExtractionResult(null);
+                setSelectedComponents(new Set());
+              }}
+              data-testid="button-cancel-extraction"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={applyExtractedComponents}
+              disabled={selectedComponents.size === 0}
+              style={{ backgroundColor: "#F28C00" }}
+              className="hover:opacity-90"
+              data-testid="button-apply-components"
+            >
+              Apply {selectedComponents.size} Component{selectedComponents.size !== 1 ? 's' : ''}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

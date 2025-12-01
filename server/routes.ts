@@ -2981,7 +2981,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Get timber products for matching
-      const timberProducts = await storage.getComponentTimberProducts();
+      const timberProducts = await storage.getActiveTimberProducts();
       
       // Import and use the extraction module
       const { extractTimberFromDrawing } = await import('./lib/drawing-extraction');
@@ -3026,13 +3026,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Get timber products for matching
-      const timberProducts = await storage.getComponentTimberProducts();
+      const timberProducts = await storage.getActiveTimberProducts();
       
       // Import and use the extraction module
       const { extractTimberFromDrawing } = await import('./lib/drawing-extraction');
       
       const result = await extractTimberFromDrawing(
-        value,
+        Buffer.from(value),
         drawing.fileName,
         drawing.fileType || '',
         timberProducts
