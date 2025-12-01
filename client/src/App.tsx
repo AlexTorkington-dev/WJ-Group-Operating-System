@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppHeader } from "@/components/app-header";
+import { CommandPalette } from "@/components/command-palette";
 import { useAuth } from "@/hooks/useAuth";
 
 import Landing from "@/pages/landing";
@@ -15,6 +16,8 @@ import RequestReset from "@/pages/request-reset";
 import ResetPassword from "@/pages/reset-password";
 import Home from "@/pages/home";
 import Dashboard from "@/pages/dashboard";
+import CRMDashboard from "@/pages/crm/index";
+import CRMCompanies from "@/pages/crm/companies";
 import Companies from "@/pages/companies";
 import CompanyDetail from "@/pages/company-detail";
 import Contacts from "@/pages/contacts";
@@ -72,6 +75,7 @@ function Router() {
 
   return (
     <SidebarProvider defaultOpen={true} style={style as React.CSSProperties}>
+      <CommandPalette />
       <div className="flex h-screen w-full bg-muted/30">
         <AppSidebar />
         <div className="flex flex-1 flex-col overflow-hidden">
@@ -81,9 +85,9 @@ function Router() {
               <Route path="/" component={Home} />
               <Route path="/home" component={Home} />
 
-              <Route path="/crm" component={Dashboard} />
+              <Route path="/crm" component={CRMDashboard} />
               <Route path="/crm/companies/:id" component={CompanyDetail} />
-              <Route path="/crm/companies" component={Companies} />
+              <Route path="/crm/companies" component={CRMCompanies} />
               <Route path="/crm/contacts" component={Contacts} />
               <Route path="/crm/deals/:id" component={DealDetail} />
               <Route path="/crm/deals" component={Deals} />

@@ -1,7 +1,7 @@
-# WJ Group Business Operating System - Design Guidelines
+# WJ Group Business Operating System - Design Guidelines v2.0
 
 ## Brand Overview
-This is a comprehensive business operating system for WJ Group, a professional timber engineering company with 4 divisions. The design reflects industrial craftsmanship, precision, reliability, and modern professional standards. The system serves as the central hub for CRM, analytics, quality management, and sales operations.
+This is a comprehensive business operating system for WJ Group, a professional timber engineering company with 4 divisions. The design reflects industrial craftsmanship, precision, reliability, and modern professional standards. The system serves as the central hub for CRM, analytics, quality management, costing, and sales operations.
 
 ## Official WJ Group Brand Colors
 
@@ -16,158 +16,309 @@ This is a comprehensive business operating system for WJ Group, a professional t
 ### Division-Specific Colors
 Each WJ division has distinct brand color for identification throughout the system:
 
-1. **WJ Timber Treatments Green**: `#2FAC66` - RGB(47, 172, 102) - Pantone 2249
-   - Division badges, identification, category markers
-2. **WJ Fire Retardant Ltd Red**: `#DB2128` - RGB(219, 33, 40) - Pantone P 48-8 C
-   - FireWright division markers, alerts, critical items
-3. **WJ Components Blue**: `#009FE3` - RGB(0, 159, 227) - Pantone Process Cyan
-   - Components division identification
-4. **DeckWright Orange**: `#F28C00` - RGB(242, 140, 0) - Pantone 144
-   - Premium decking brand (under Timber Treatments), uses same WJ Orange
+| Division | Color Name | Hex | RGB | Usage |
+|----------|-----------|-----|-----|-------|
+| DeckWright | Orange | `#F28C00` | 242, 140, 0 | Division badges, charts, status |
+| FireWright | Red | `#DB2128` | 219, 33, 40 | Division markers, alerts |
+| Timber Treatments | Green | `#2FAC66` | 47, 172, 102 | Division badges, success states |
+| Components | Blue | `#009FE3` | 0, 159, 227 | Division identification |
 
-## Color Application Strategy
+### Status Colors
+| Status | Light Mode | Dark Mode | Usage |
+|--------|-----------|-----------|-------|
+| Success | `#2FAC66` | `#34D399` | Completed, approved, active |
+| Warning | `#F59E0B` | `#FBBF24` | Pending, attention needed |
+| Error | `#DB2128` | `#EF4444` | Failed, rejected, critical |
+| Info | `#009FE3` | `#3B82F6` | Informational, neutral |
 
-### Light Mode (Default)
-- **Background**: Clean white (`#FFFFFF`)
-- **Cards/Panels**: Subtle off-white (98% brightness)
-- **Text Primary**: Dark text for maximum readability
-- **Text Secondary**: Medium gray for supporting information
-- **Primary Actions**: WJ Orange - bold, attention-grabbing CTAs
-- **Borders**: Light, subtle separation (8-10% opacity)
-- **Sidebar**: Pure WJ Black (#000000) with white text
+## Typography System
 
-### Dark Mode
-- **Background**: Very dark (near black with slight blue tone)
-- **Cards/Panels**: Slightly lighter dark surfaces
-- **Text Primary**: White/off-white for contrast
-- **Text Secondary**: Light gray for hierarchy
-- **Primary Actions**: Brighter WJ Orange (55% lightness)
-- **Sidebar**: WJ Black with enhanced contrast
+### Font Stack
+```css
+--font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+--font-mono: "JetBrains Mono", Menlo, Consolas, monospace;
+```
 
-### Sidebar (Always Present)
-- **Background**: Pure WJ Black (#000000) - consistent, professional
-- **Text**: White for maximum contrast
-- **Active Items**: WJ Orange highlight for current section
-- **Icons**: White, 4px sizing
-- **Logo**: WJ Group official logo (30px minimum web size)
+### Type Scale
+| Level | Size | Weight | Line Height | Usage |
+|-------|------|--------|-------------|-------|
+| Display | 36px | 700 | 1.1 | Hero sections, landing pages |
+| H1 | 28px | 700 | 1.2 | Page titles |
+| H2 | 22px | 600 | 1.25 | Section headers |
+| H3 | 18px | 600 | 1.3 | Card titles, subsections |
+| H4 | 16px | 600 | 1.4 | Widget headers |
+| Body | 14px | 400 | 1.5 | Main content |
+| Body Small | 13px | 400 | 1.5 | Secondary content |
+| Caption | 12px | 500 | 1.4 | Labels, metadata |
+| Micro | 11px | 500 | 1.3 | Badges, tags |
 
-## Typography
-
-### Font Family
-- **Primary**: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif
-- **Fallback**: Arial for emails and legacy systems
-- **Preferred Brand Font**: Swiss 721 (when available in print materials)
-
-### Hierarchy
-- **Page Titles**: 28-32px, Bold, Dark text
-- **Section Headers**: 18-20px, Bold, Dark text
-- **Body**: 14-16px, Regular, Medium gray text
-- **Labels/Small**: 12-13px, Medium, Tertiary text
-
-## Component Styling
-
-### Buttons
-- **Primary (CTA)**: WJ Orange background (#F28C00), white text
-  - Used for main actions, new records, submit
-- **Secondary**: Light gray background
-  - Used for alternative actions
-- **Outline**: Border-only style
-  - Used for less important actions
-- **Ghost**: No background until hover
-  - Used in menus and sidebars
-- **Destructive**: Red background for delete/remove actions
-- All buttons have consistent 8px padding (vertical) + 16px (horizontal)
-
-### Division Badges
-- Color-coded by division with semi-transparent backgrounds
-  - WJ Timber Treatments: Green background (#2FAC66)
-  - WJ Fire Retardant Ltd: Red background (#DB2128)
-  - WJ Components: Blue background (#009FE3)
-  - DeckWright: Orange background (#F28C00)
-- Used on companies, deals, opportunities, and contacts for quick visual identification
-- Rounded corners, compact size, bold text
-
-### Cards & Panels
-- Clean, minimal aesthetic
-- Subtle shadows for depth (only when elevated)
-- Rounded corners (8px border radius)
-- Consistent padding: 16px small, 24px medium, 32px large
-- Hover states for interactive cards
-
-### Forms
-- Clear labels above inputs
-- Consistent input heights (40px minimum)
-- 16px spacing between fields
-- Validation messages in red
-- Required fields marked with asterisk (*)
-- Focus states with WJ Orange outline
-
-## Layout Structure
-
-### Navigation & Sidebar
-- **Sidebar Position**: Left-aligned, always visible (no collapse initially)
-- **Sidebar Width**: 16rem (256px) default, can collapse to icon-only (3rem)
-- **Logo Placement**: Top of sidebar with WJ Group official logo
-- **Menu Organization**: Grouped by function (Core CRM, Analytics, Admin)
-- **Active State**: WJ Orange highlight on current section
-- **Icons + Labels**: Clear icons (16px) with descriptive labels
-
-### Main Content Area
-- **Header Area**: Page title + description + primary action button
-- **Search Bar**: Prominent search (if applicable), with magnifying glass icon
-- **Content Grid**: Responsive (1-3 columns based on screen size)
-- **Card Sizing**: Uniform within grids (280px-360px typical width)
+### Text Colors
+- **Primary**: Full contrast for main content
+- **Secondary**: 60% opacity for supporting text
+- **Tertiary**: 40% opacity for metadata, timestamps
+- **Muted**: 30% opacity for placeholders
 
 ## Spacing System
-- **Extra Small (2xs)**: 4px
-- **Small (xs)**: 8px
-- **Medium (sm)**: 12px
-- **Medium (md)**: 16px
-- **Large (lg)**: 24px
-- **Extra Large (xl)**: 32px
-- **2XL**: 48px
 
-## Data Presentation
-- **Tables**: Clean, with hover states and row stripes
-- **Charts**: Using division colors for consistency
-- **Numbers**: Right-aligned in tables, currency formatted
-- **Status Indicators**: Use color coding + text (never color alone)
-- **Icons**: From Lucide React for consistency
+### Base Unit: 4px
 
-## Accessibility
-- High contrast text (WCAG AA minimum)
-- Clear focus states (WJ Orange outline + 2px)
-- Full keyboard navigation support
+| Token | Value | Usage |
+|-------|-------|-------|
+| space-1 | 4px | Tight spacing, icon gaps |
+| space-2 | 8px | Button padding, small gaps |
+| space-3 | 12px | Form field spacing |
+| space-4 | 16px | Card padding, section gaps |
+| space-5 | 20px | Medium section spacing |
+| space-6 | 24px | Large section spacing |
+| space-8 | 32px | Page section breaks |
+| space-10 | 40px | Major section dividers |
+| space-12 | 48px | Page-level spacing |
+
+### Container Widths
+- **Compact**: 640px (forms, modals)
+- **Default**: 1024px (standard content)
+- **Wide**: 1280px (dashboards, tables)
+- **Full**: 100% (edge-to-edge layouts)
+
+## Component Specifications
+
+### Buttons
+
+| Variant | Background | Text | Border | Usage |
+|---------|-----------|------|--------|-------|
+| Primary | WJ Orange | White | Darker orange | Main actions, CTAs |
+| Secondary | Gray 100 | Gray 900 | Gray 200 | Alternative actions |
+| Outline | Transparent | Gray 700 | Gray 300 | Tertiary actions |
+| Ghost | Transparent | Gray 600 | None | Menu items, inline actions |
+| Destructive | Red | White | Darker red | Delete, remove |
+
+**Button Sizes:**
+| Size | Height | Padding | Font Size | Icon Size |
+|------|--------|---------|-----------|-----------|
+| sm | 32px | 12px | 13px | 14px |
+| default | 36px | 16px | 14px | 16px |
+| lg | 44px | 24px | 16px | 18px |
+| icon | 36px | 0 | - | 18px |
+
+### Cards
+
+**Structure:**
+- Border radius: 8px (0.5rem)
+- Padding: 16px default, 24px for larger cards
+- Shadow: Subtle in light mode, none in dark mode
+- Border: 1px solid border color
+
+**Card Variants:**
+- **Default**: Standard content container
+- **Interactive**: Hover state with elevation
+- **Selected**: Highlighted border or background
+- **Stat Card**: Compact, data-focused layout
+
+### Form Elements
+
+**Input Fields:**
+- Height: 40px (36px compact)
+- Border radius: 6px
+- Padding: 12px horizontal
+- Focus: 2px ring in primary color
+
+**Labels:**
+- Font size: 14px
+- Font weight: 500
+- Margin bottom: 6px
+- Required indicator: asterisk in red
+
+### Tables
+
+**Structure:**
+- Header: Bold text, subtle background
+- Rows: Alternating backgrounds (subtle)
+- Cells: 12px padding vertical, 16px horizontal
+- Hover: Slight background elevation
+
+**Features:**
+- Sticky headers on scroll
+- Sortable columns with indicators
+- Row selection with checkboxes
+- Inline actions on hover
+
+### Status Badges
+
+| Type | Background | Text | Usage |
+|------|-----------|------|-------|
+| Success | Green 100 | Green 700 | Completed, won, active |
+| Warning | Amber 100 | Amber 700 | Pending, in progress |
+| Error | Red 100 | Red 700 | Failed, lost, critical |
+| Info | Blue 100 | Blue 700 | New, draft |
+| Neutral | Gray 100 | Gray 700 | Archived, closed |
+| Division | Division color 10% | Division color | Division identification |
+
+## Layout System
+
+### Page Structure
+```
+┌─────────────────────────────────────────────────────────┐
+│ Sidebar (256px)  │  Main Content Area                   │
+│                  │  ┌─────────────────────────────────┐ │
+│ ┌──────────────┐ │  │ Page Header                     │ │
+│ │ Logo         │ │  │ Title + Description + Actions   │ │
+│ └──────────────┘ │  └─────────────────────────────────┘ │
+│                  │                                       │
+│ ┌──────────────┐ │  ┌─────────────────────────────────┐ │
+│ │ Navigation   │ │  │ Content Area                    │ │
+│ │ Groups       │ │  │ (Cards, Tables, Forms)          │ │
+│ └──────────────┘ │  │                                 │ │
+│                  │  │                                 │ │
+│ ┌──────────────┐ │  └─────────────────────────────────┘ │
+│ │ User Menu    │ │                                       │
+│ └──────────────┘ │                                       │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Page Header Pattern
+```
+┌─────────────────────────────────────────────────────────┐
+│ [Icon/Logo] Title                        [Action Btns]  │
+│             Subtitle/Description                        │
+│                                                         │
+│ [Breadcrumb: Home > Section > Current Page]             │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Responsive Breakpoints
+| Breakpoint | Width | Columns | Sidebar |
+|------------|-------|---------|---------|
+| Mobile | <640px | 1 | Hidden |
+| Tablet | 640-1024px | 2 | Collapsed |
+| Desktop | 1024-1440px | 3-4 | Visible |
+| Wide | >1440px | 4-6 | Visible |
+
+## Dashboard Patterns
+
+### Stat Cards Grid
+- 4 columns on desktop, 2 on tablet, 1 on mobile
+- Icon on left, value + label on right
+- Optional trend indicator (up/down arrow with percentage)
+
+### Charts
+- Use division colors for multi-series
+- Include legends for accessibility
+- Responsive sizing with aspect ratio preservation
+- Loading skeleton during data fetch
+
+### Activity Feeds
+- Chronological list with timestamps
+- Avatar/icon on left
+- Compact layout with hover details
+- "Load more" pagination
+
+## Interaction Patterns
+
+### Hover States
+- Cards: Slight elevation with shadow
+- Buttons: Darker/lighter background
+- Links: Underline or color shift
+- Table rows: Background highlight
+
+### Focus States
+- 2px ring in primary color
+- High contrast for accessibility
+- Visible on all interactive elements
+
+### Loading States
+- Skeleton screens for content
+- Spinner for actions
+- Progress bar for uploads
+- Disabled state for pending buttons
+
+### Transitions
+- Duration: 150-200ms for micro-interactions
+- Duration: 300ms for page transitions
+- Easing: ease-out for enter, ease-in for exit
+- No animation for reduced-motion preference
+
+## Navigation Patterns
+
+### Sidebar Navigation
+- Collapsible to icon-only mode
+- Grouped sections with labels
+- Active state with primary color
+- Hover state with subtle background
+
+### Breadcrumbs
+- Show on detail pages (3+ levels deep)
+- Separator: chevron-right icon
+- Current page: non-linked, bold
+- Truncate middle items on overflow
+
+### Command Palette (Cmd+K)
+- Quick access to all pages and actions
+- Recent items section
+- Keyboard navigation support
+- Fuzzy search matching
+
+### Quick Actions
+- Floating action button on calculators
+- Context menu on right-click
+- Keyboard shortcuts for common actions
+
+## Accessibility Requirements
+
+### Color Contrast
+- Text: Minimum 4.5:1 ratio
+- Large text: Minimum 3:1 ratio
+- Icons: Minimum 3:1 ratio
+- Focus rings: Minimum 3:1 ratio
+
+### Keyboard Navigation
+- All interactive elements focusable
+- Tab order follows visual order
+- Escape closes modals/popovers
+- Arrow keys for menu navigation
+
+### Screen Readers
 - Semantic HTML structure
-- ARIA labels for complex components
-- Descriptive button and link text
+- ARIA labels for icons/buttons
+- Live regions for dynamic content
+- Skip links for main content
 
-## Professional Aesthetic Guidelines
-- Industrial yet modern - professional without being corporate
-- Clean and organized - information architecture is clear
-- Data-dense but scannable - use whitespace effectively
-- Professional color palette - limited to official WJ Group colors
-- Consistent branding - WJ elements throughout
-- Trust and reliability - solid, dependable design language
+## Animation Guidelines
 
-## Business Context
-WJ Group operates 4 main divisions, each tracked throughout the system:
-1. **WJ Timber Treatments** - Core timber treatment business
-2. **WJ Fire Retardant Ltd** - Fire safety treatments (FireWright)
-3. **WJ Components** - Component manufacturing
-4. **DeckWright** - Premium decking brand (under Timber Treatments)
+### Motion Tokens
+```css
+--transition-fast: 100ms ease-out;
+--transition-normal: 200ms ease-out;
+--transition-slow: 300ms ease-out;
+--transition-enter: 200ms ease-out;
+--transition-exit: 150ms ease-in;
+```
 
-Division identification through color coding appears on:
-- Company records
-- Deal/Opportunity tracking
-- Sales funnel entries
-- Quality issues
-- Activity records
-- Order management
+### When to Animate
+- ✅ State changes (hover, focus, active)
+- ✅ Page transitions
+- ✅ Modal/drawer open/close
+- ✅ Loading indicators
+- ❌ Background decorations
+- ❌ Text color changes
+- ❌ Continuous loops (unless loading)
 
-## Design Consistency
-- All division badges use consistent styling and placement
-- All CTA buttons use WJ Orange for brand consistency
-- Sidebar styling remains consistent across all pages
-- Form patterns remain standardized throughout
-- Spacing follows the defined system consistently
+## Dark Mode Considerations
+
+- Reduce white to off-white for less eye strain
+- Increase saturation of colors slightly
+- Use higher contrast for borders
+- Shadows become subtle or removed
+- Primary colors may need brightness adjustment
+
+## Implementation Notes
+
+### CSS Custom Properties
+All design tokens should be defined as CSS custom properties in `:root` for light mode and `.dark` for dark mode. This enables runtime theme switching.
+
+### Component Library
+Use shadcn/ui components as the foundation, customizing tokens to match WJ Group branding. Prefer composition over custom implementations.
+
+### Icon Usage
+- Use Lucide React for UI icons (consistent, accessible)
+- Use react-icons/si for brand logos
+- Icon size: 16px for inline, 20px for buttons, 24px for headers

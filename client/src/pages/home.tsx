@@ -2,6 +2,8 @@ import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SECTIONS, COSTING_DIVISIONS } from "@/lib/navigation-config";
 import { useAuth } from "@/hooks/useAuth";
+import { PageHeader, PageSection } from "@/components/page-header";
+import { ArrowRight } from "lucide-react";
 
 export default function Home() {
   const { user } = useAuth();
@@ -10,23 +12,26 @@ export default function Home() {
     {
       ...SECTIONS.crm,
       url: "/crm",
-      gradient: "from-blue-500/10 to-blue-600/5",
+      gradient: "from-blue-500/10 via-blue-500/5 to-transparent",
       iconBg: "bg-blue-500/10",
-      iconColor: "text-blue-600",
+      iconColor: "text-blue-600 dark:text-blue-400",
+      borderColor: "border-blue-500/20",
     },
     {
       ...SECTIONS.sop,
       url: "/sop",
-      gradient: "from-green-500/10 to-green-600/5",
-      iconBg: "bg-green-500/10",
-      iconColor: "text-green-600",
+      gradient: "from-emerald-500/10 via-emerald-500/5 to-transparent",
+      iconBg: "bg-emerald-500/10",
+      iconColor: "text-emerald-600 dark:text-emerald-400",
+      borderColor: "border-emerald-500/20",
     },
     {
       ...SECTIONS.costing,
       url: "/costing",
-      gradient: "from-orange-500/10 to-orange-600/5",
+      gradient: "from-orange-500/10 via-orange-500/5 to-transparent",
       iconBg: "bg-orange-500/10",
-      iconColor: "text-orange-600",
+      iconColor: "text-orange-600 dark:text-orange-400",
+      borderColor: "border-orange-500/20",
     },
   ];
 
@@ -34,62 +39,62 @@ export default function Home() {
     {
       ...COSTING_DIVISIONS.deckwright,
       url: "/costing/deckwright",
-      gradient: "from-orange-500/10 to-orange-600/5",
+      gradient: "from-orange-500/10 via-orange-500/5 to-transparent",
       iconBg: "bg-orange-500/10",
-      iconColor: "text-orange-600",
+      iconColor: "text-orange-600 dark:text-orange-400",
+      borderColor: "border-orange-500/20",
     },
     {
       ...COSTING_DIVISIONS.firewright,
       url: "/costing/firewright",
-      gradient: "from-red-500/10 to-red-600/5",
+      gradient: "from-red-500/10 via-red-500/5 to-transparent",
       iconBg: "bg-red-500/10",
-      iconColor: "text-red-600",
+      iconColor: "text-red-600 dark:text-red-400",
+      borderColor: "border-red-500/20",
     },
     {
       ...COSTING_DIVISIONS["timber-treatments"],
       url: "/costing/timber-treatments",
-      gradient: "from-emerald-500/10 to-emerald-600/5",
+      gradient: "from-emerald-500/10 via-emerald-500/5 to-transparent",
       iconBg: "bg-emerald-500/10",
-      iconColor: "text-emerald-600",
+      iconColor: "text-emerald-600 dark:text-emerald-400",
+      borderColor: "border-emerald-500/20",
     },
     {
       ...COSTING_DIVISIONS.components,
       url: "/costing/components",
-      gradient: "from-blue-500/10 to-blue-600/5",
-      iconBg: "bg-blue-500/10",
-      iconColor: "text-blue-600",
+      gradient: "from-sky-500/10 via-sky-500/5 to-transparent",
+      iconBg: "bg-sky-500/10",
+      iconColor: "text-sky-600 dark:text-sky-400",
+      borderColor: "border-sky-500/20",
     },
   ];
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">
-            Welcome{user?.firstName ? `, ${user.firstName}` : ""}
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Select a module to get started
-          </p>
-        </div>
-      </div>
+      <PageHeader 
+        title={`Welcome${user?.firstName ? `, ${user.firstName}` : ""}`}
+        description="Select a module to get started with your workflow"
+      />
 
-      <div>
-        <h2 className="text-lg font-semibold mb-4">Main Modules</h2>
+      <PageSection title="Main Modules">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {mainSections.map((section) => (
             <Link key={section.id} href={section.url}>
               <Card 
-                className={`cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 bg-gradient-to-br ${section.gradient} border-0`}
+                className={`cursor-pointer transition-all-normal hover:shadow-md hover:-translate-y-0.5 bg-gradient-to-br ${section.gradient} border ${section.borderColor} group`}
                 data-testid={`card-module-${section.id}`}
               >
                 <CardHeader className="pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${section.iconBg}`}>
+                  <div className="flex items-center gap-4">
+                    <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${section.iconBg} transition-transform group-hover:scale-110`}>
                       <section.icon className={`h-6 w-6 ${section.iconColor}`} />
                     </div>
-                    <div>
-                      <CardTitle className="text-xl">{section.title}</CardTitle>
+                    <div className="flex-1">
+                      <CardTitle className="text-xl flex items-center justify-between gap-2">
+                        {section.title}
+                        <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
+                      </CardTitle>
                       <CardDescription className="text-sm">
                         {section.description}
                       </CardDescription>
@@ -101,7 +106,7 @@ export default function Home() {
                     {section.menuItems.slice(1, 5).map((item) => (
                       <span 
                         key={item.url} 
-                        className="text-xs px-2 py-1 rounded-full bg-background/80 text-muted-foreground"
+                        className="text-xs px-2.5 py-1 rounded-full bg-background/80 text-muted-foreground border border-border/50"
                       >
                         {item.title}
                       </span>
@@ -112,29 +117,39 @@ export default function Home() {
             </Link>
           ))}
         </div>
-      </div>
+      </PageSection>
 
-      <div>
-        <h2 className="text-lg font-semibold mb-4">WJ Group Divisions</h2>
+      <PageSection title="WJ Group Divisions" description="Costing tools for each business division">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {costingDivisions.map((division) => (
             <Link key={division.id} href={division.url}>
               <Card 
-                className={`cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 bg-gradient-to-br ${division.gradient} border-0 h-full`}
+                className={`cursor-pointer transition-all-normal hover:shadow-md hover:-translate-y-0.5 bg-gradient-to-br ${division.gradient} border ${division.borderColor} h-full group`}
                 data-testid={`card-division-${division.id}`}
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-center gap-3">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${division.iconBg}`}>
-                      <division.icon className={`h-5 w-5 ${division.iconColor}`} />
-                    </div>
-                    <div>
-                      <CardTitle className="text-base">{division.title}</CardTitle>
+                    {division.logo ? (
+                      <img 
+                        src={division.logo} 
+                        alt={`${division.title} logo`}
+                        className="h-8 w-auto object-contain transition-transform group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${division.iconBg} transition-transform group-hover:scale-110`}>
+                        <division.icon className={`h-5 w-5 ${division.iconColor}`} />
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <CardTitle className="text-base flex items-center justify-between gap-2">
+                        {division.title}
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
+                      </CardTitle>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground line-clamp-2">
                     {division.description}
                   </p>
                 </CardContent>
@@ -142,7 +157,7 @@ export default function Home() {
             </Link>
           ))}
         </div>
-      </div>
+      </PageSection>
     </div>
   );
 }

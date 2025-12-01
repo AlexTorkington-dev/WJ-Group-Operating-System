@@ -76,6 +76,27 @@
   --chart-4: 359 85% 50%;
   --chart-5: 210 14% 50%;
 
+  /* Division Colors - Light Mode */
+  --division-deckwright: 32 100% 47%;
+  --division-firewright: 356 75% 50%;
+  --division-timber: 147 57% 43%;
+  --division-components: 199 100% 45%;
+
+  /* Status Colors - Light Mode */
+  --status-success: 147 57% 43%;
+  --status-success-bg: 147 57% 95%;
+  --status-warning: 38 92% 50%;
+  --status-warning-bg: 38 92% 95%;
+  --status-error: 356 75% 50%;
+  --status-error-bg: 356 75% 95%;
+  --status-info: 199 100% 45%;
+  --status-info-bg: 199 100% 95%;
+
+  /* Animation Tokens */
+  --transition-fast: 100ms ease-out;
+  --transition-normal: 200ms ease-out;
+  --transition-slow: 300ms ease-out;
+
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: "JetBrains Mono", Menlo, monospace;
@@ -194,6 +215,27 @@
   --chart-4: 359 85% 56%;
   --chart-5: 210 14% 60%;
 
+  /* Division Colors - Dark Mode */
+  --division-deckwright: 32 100% 55%;
+  --division-firewright: 356 75% 58%;
+  --division-timber: 147 57% 50%;
+  --division-components: 199 100% 52%;
+
+  /* Status Colors - Dark Mode */
+  --status-success: 147 57% 50%;
+  --status-success-bg: 147 57% 15%;
+  --status-warning: 38 92% 55%;
+  --status-warning-bg: 38 92% 15%;
+  --status-error: 356 75% 58%;
+  --status-error-bg: 356 75% 15%;
+  --status-info: 199 100% 52%;
+  --status-info-bg: 199 100% 15%;
+
+  /* Animation Tokens - Dark Mode */
+  --transition-fast: 100ms ease-out;
+  --transition-normal: 200ms ease-out;
+  --transition-slow: 300ms ease-out;
+
   --shadow-2xs: 0px 1px 2px 0px hsl(215 18% 4% / 0.40);
   --shadow-xs: 0px 1px 2px 0px hsl(215 18% 4% / 0.50);
   --shadow-sm: 0px 1px 3px 0px hsl(215 18% 4% / 0.60), 0px 1px 2px -1px hsl(215 18% 4% / 0.50);
@@ -290,6 +332,112 @@
   /* Hide ugly search cancel button in Chrome until we can style it properly */
   input[type="search"]::-webkit-search-cancel-button {
     @apply hidden;
+  }
+
+  /* Page Header Pattern */
+  .page-header {
+    @apply flex flex-col gap-1 pb-4;
+  }
+
+  .page-header-row {
+    @apply flex flex-wrap items-center justify-between gap-4;
+  }
+
+  .page-title {
+    @apply text-2xl font-bold tracking-tight;
+  }
+
+  .page-description {
+    @apply text-sm text-muted-foreground;
+  }
+
+  /* Division Badge Utilities */
+  .badge-deckwright {
+    background-color: hsl(var(--division-deckwright) / 0.15);
+    color: hsl(var(--division-deckwright));
+    border-color: hsl(var(--division-deckwright) / 0.3);
+  }
+
+  .badge-firewright {
+    background-color: hsl(var(--division-firewright) / 0.15);
+    color: hsl(var(--division-firewright));
+    border-color: hsl(var(--division-firewright) / 0.3);
+  }
+
+  .badge-timber {
+    background-color: hsl(var(--division-timber) / 0.15);
+    color: hsl(var(--division-timber));
+    border-color: hsl(var(--division-timber) / 0.3);
+  }
+
+  .badge-components {
+    background-color: hsl(var(--division-components) / 0.15);
+    color: hsl(var(--division-components));
+    border-color: hsl(var(--division-components) / 0.3);
+  }
+
+  /* Status Badge Utilities */
+  .status-success {
+    background-color: hsl(var(--status-success-bg));
+    color: hsl(var(--status-success));
+  }
+
+  .status-warning {
+    background-color: hsl(var(--status-warning-bg));
+    color: hsl(var(--status-warning));
+  }
+
+  .status-error {
+    background-color: hsl(var(--status-error-bg));
+    color: hsl(var(--status-error));
+  }
+
+  .status-info {
+    background-color: hsl(var(--status-info-bg));
+    color: hsl(var(--status-info));
+  }
+
+  /* Stat Card Utility */
+  .stat-card {
+    @apply flex flex-col gap-1 p-4;
+  }
+
+  .stat-value {
+    @apply text-2xl font-bold tracking-tight;
+  }
+
+  .stat-label {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .stat-trend-up {
+    @apply text-sm font-medium;
+    color: hsl(var(--status-success));
+  }
+
+  .stat-trend-down {
+    @apply text-sm font-medium;
+    color: hsl(var(--status-error));
+  }
+
+  /* Smooth transitions for interactive elements */
+  .transition-colors-fast {
+    transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  .transition-all-normal {
+    transition: all var(--transition-normal);
+  }
+
+  /* Loading skeleton animation */
+  @keyframes skeleton-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .skeleton {
+    @apply bg-muted rounded;
+    animation: skeleton-pulse 2s ease-in-out infinite;
   }
 
   /* Placeholder styling for contentEditable div */
