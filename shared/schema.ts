@@ -880,3 +880,373 @@ export interface QuoteWithRelations extends Quote {
 export interface ProductWithPrice extends Product {
   currentPrice?: number; // From active price list
 }
+
+// ============================================
+// WJ COMPONENTS - TRUSS COSTING SYSTEM
+// ============================================
+
+// Component Timber Products - timber sizes with dimensions and costs
+export const componentTimberProducts = pgTable("component_timber_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stockReference: varchar("stock_reference", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 255 }).notNull(),
+  costPricePence: integer("cost_price_pence").notNull().default(0), // Cost per unit in pence
+  category: varchar("category", { length: 50 }).default("timber"), // timber, other
+  nominalWidth: integer("nominal_width"), // mm
+  nominalHeight: integer("nominal_height"), // mm
+  actualWidth: integer("actual_width"), // mm - finished size
+  actualHeight: integer("actual_height"), // mm - finished size
+  useDET: boolean("use_det").default(false), // Whether this timber uses DET machine
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("component_timber_products_stock_ref_idx").on(table.stockReference),
+]);
+
+export const insertComponentTimberProductSchema = createInsertSchema(componentTimberProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentTimberProduct = z.infer<typeof insertComponentTimberProductSchema>;
+export type ComponentTimberProduct = typeof componentTimberProducts.$inferSelect;
+
+// Component Nail Plates - nail plate sizes and costs
+export const componentNailPlates = pgTable("component_nail_plates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stockReference: varchar("stock_reference", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 255 }).notNull(),
+  plateSize: varchar("plate_size", { length: 50 }).notNull(), // e.g., "168 X 150"
+  width: integer("width"), // mm
+  height: integer("height"), // mm
+  costPricePence: integer("cost_price_pence").notNull().default(0), // Cost per plate in pence (fraction stored as decimal * 10000)
+  boxQuantity: integer("box_quantity"), // How many in a box
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("component_nail_plates_stock_ref_idx").on(table.stockReference),
+  index("component_nail_plates_size_idx").on(table.plateSize),
+]);
+
+export const insertComponentNailPlateSchema = createInsertSchema(componentNailPlates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentNailPlate = z.infer<typeof insertComponentNailPlateSchema>;
+export type ComponentNailPlate = typeof componentNailPlates.$inferSelect;
+
+// Component Machines - machine processes with timings and labour costs
+export const componentMachines = pgTable("component_machines", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull().unique(),
+  description: text("description"),
+  operationTimeSeconds: integer("operation_time_seconds").notNull(), // Base time per operation
+  costPerMinutePence: integer("cost_per_minute_pence").notNull().default(30), // Labour cost per minute in pence
+  setupTimeMinutes: integer("setup_time_minutes").default(1), // Setup time for the machine
+  triggerCondition: text("trigger_condition"), // When this machine is used
+  calculationMethod: text("calculation_method"), // How time is calculated
+  sortOrder: integer("sort_order").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertComponentMachineSchema = createInsertSchema(componentMachines).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentMachine = z.infer<typeof insertComponentMachineSchema>;
+export type ComponentMachine = typeof componentMachines.$inferSelect;
+
+// Available timber lengths for costing calculations
+export const componentTimberLengths = pgTable("component_timber_lengths", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  lengthMm: integer("length_mm").notNull().unique(), // e.g., 1800, 2100, 2400, etc.
+  lengthMetres: real("length_metres").notNull(), // e.g., 1.8, 2.1, 2.4
+  isActive: boolean("is_active").default(true),
+});
+
+export const insertComponentTimberLengthSchema = createInsertSchema(componentTimberLengths).omit({
+  id: true,
+});
+
+export type InsertComponentTimberLength = z.infer<typeof insertComponentTimberLengthSchema>;
+export type ComponentTimberLength = typeof componentTimberLengths.$inferSelect;
+
+// Truss Costings - saved costing calculations
+export const trussCostings = pgTable("truss_costings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  costingNumber: varchar("costing_number", { length: 50 }).notNull().unique(), // e.g., WJ-TC-24-0001
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  
+  // Customer/project details (optional)
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  projectReference: varchar("project_reference", { length: 100 }),
+  
+  // Truss specifications
+  maxSparLengthMm: integer("max_spar_length_mm"),
+  maxNominalWidth: integer("max_nominal_width"), // mm
+  isNotched: boolean("is_notched").default(false),
+  notchCount: integer("notch_count").default(0),
+  isMitred: boolean("is_mitred").default(false),
+  mitreOperationCount: integer("mitre_operation_count").default(0),
+  hasDrilledHoles: boolean("has_drilled_holes").default(false),
+  drilledHoleCount: integer("drilled_hole_count").default(0),
+  hasNonStandardNotches: boolean("has_non_standard_notches").default(false),
+  
+  // Press details
+  pressType: varchar("press_type", { length: 50 }), // Click Press, Hydraulic, etc.
+  plateCount: integer("plate_count").default(0),
+  pressCount: integer("press_count").default(1),
+  pressOutputPerHour: integer("press_output_per_hour").default(15),
+  pressMenCount: integer("press_men_count").default(1),
+  
+  // Batch and quantity
+  batchQuantity: integer("batch_quantity").default(100),
+  
+  // Calculated costs (all in pence)
+  materialCostPence: integer("material_cost_pence").default(0),
+  machineShopCostPence: integer("machine_shop_cost_pence").default(0),
+  pressingCostPence: integer("pressing_cost_pence").default(0),
+  deliveryCostPence: integer("delivery_cost_pence").default(0),
+  totalManufacturedCostPence: integer("total_manufactured_cost_pence").default(0),
+  
+  // Pricing
+  targetGrossMargin: real("target_gross_margin").default(0.3), // 30%
+  actualGrossMargin: real("actual_gross_margin"),
+  sellPricePence: integer("sell_price_pence").default(0),
+  
+  // Timing calculations
+  totalMachineTimeSeconds: integer("total_machine_time_seconds").default(0),
+  totalPressingTimeMinutes: integer("total_pressing_time_minutes").default(0),
+  
+  // Status
+  status: varchar("status", { length: 50 }).default("draft"), // draft, finalized, archived
+  
+  // Audit
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("truss_costings_company_id_idx").on(table.companyId),
+  index("truss_costings_status_idx").on(table.status),
+  index("truss_costings_costing_number_idx").on(table.costingNumber),
+]);
+
+export const insertTrussCostingSchema = createInsertSchema(trussCostings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTrussCosting = z.infer<typeof insertTrussCostingSchema>;
+export type TrussCosting = typeof trussCostings.$inferSelect;
+
+// Truss Costing Drawings - uploaded drawings for costings
+export const trussCostingDrawings = pgTable("truss_costing_drawings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  trussCostingId: varchar("truss_costing_id").notNull().references(() => trussCostings.id, { onDelete: 'cascade' }),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  fileUrl: varchar("file_url", { length: 500 }).notNull(),
+  fileSize: integer("file_size").notNull(),
+  fileType: varchar("file_type", { length: 100 }),
+  uploadedById: varchar("uploaded_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("truss_costing_drawings_costing_id_idx").on(table.trussCostingId),
+]);
+
+export const insertTrussCostingDrawingSchema = createInsertSchema(trussCostingDrawings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTrussCostingDrawing = z.infer<typeof insertTrussCostingDrawingSchema>;
+export type TrussCostingDrawing = typeof trussCostingDrawings.$inferSelect;
+
+// Truss Costing Timber Items - timber parts on a costing
+export const trussCostingTimberItems = pgTable("truss_costing_timber_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  trussCostingId: varchar("truss_costing_id").notNull().references(() => trussCostings.id, { onDelete: 'cascade' }),
+  timberProductId: varchar("timber_product_id").references(() => componentTimberProducts.id, { onDelete: 'set null' }),
+  
+  itemType: varchar("item_type", { length: 50 }).notNull(), // top_spar, bottom_spar, brace, noggin
+  itemNumber: integer("item_number").default(1), // For multiple noggins (1-7)
+  
+  quantity: integer("quantity").notNull().default(1),
+  lengthMm: integer("length_mm").notNull(), // Required length
+  costedLengthMm: integer("costed_length_mm"), // Calculated length after wastage
+  
+  // Timber dimensions (copied from product or custom)
+  timberDimension: varchar("timber_dimension", { length: 50 }), // e.g., "36 x 75"
+  thicknessMm: integer("thickness_mm"),
+  widthMm: integer("width_mm"),
+  
+  // Cost calculation
+  unitCostPence: integer("unit_cost_pence").default(0),
+  totalCostPence: integer("total_cost_pence").default(0),
+  
+  // Off-cut tracking for noggins
+  usesOffcut: boolean("uses_offcut").default(false),
+  offcutLengthMm: integer("offcut_length_mm"),
+  
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("truss_costing_timber_items_costing_id_idx").on(table.trussCostingId),
+]);
+
+export const insertTrussCostingTimberItemSchema = createInsertSchema(trussCostingTimberItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTrussCostingTimberItem = z.infer<typeof insertTrussCostingTimberItemSchema>;
+export type TrussCostingTimberItem = typeof trussCostingTimberItems.$inferSelect;
+
+// Truss Costing Nail Plates - nail plates on a costing
+export const trussCostingNailPlates = pgTable("truss_costing_nail_plates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  trussCostingId: varchar("truss_costing_id").notNull().references(() => trussCostings.id, { onDelete: 'cascade' }),
+  nailPlateId: varchar("nail_plate_id").references(() => componentNailPlates.id, { onDelete: 'set null' }),
+  
+  plateNumber: integer("plate_number").default(1), // Position (1-9)
+  quantity: integer("quantity").notNull().default(1),
+  
+  // Plate details (copied from product or custom)
+  plateSize: varchar("plate_size", { length: 50 }),
+  
+  // Cost calculation
+  unitCostPence: integer("unit_cost_pence").default(0),
+  totalCostPence: integer("total_cost_pence").default(0),
+  
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("truss_costing_nail_plates_costing_id_idx").on(table.trussCostingId),
+]);
+
+export const insertTrussCostingNailPlateSchema = createInsertSchema(trussCostingNailPlates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTrussCostingNailPlate = z.infer<typeof insertTrussCostingNailPlateSchema>;
+export type TrussCostingNailPlate = typeof trussCostingNailPlates.$inferSelect;
+
+// Truss Costing Machine Operations - which machines are used
+export const trussCostingMachineOps = pgTable("truss_costing_machine_ops", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  trussCostingId: varchar("truss_costing_id").notNull().references(() => trussCostings.id, { onDelete: 'cascade' }),
+  machineId: varchar("machine_id").references(() => componentMachines.id, { onDelete: 'set null' }),
+  
+  machineName: varchar("machine_name", { length: 100 }).notNull(),
+  isInUse: boolean("is_in_use").default(false),
+  partsCount: integer("parts_count").default(0),
+  timePerOperationSeconds: integer("time_per_operation_seconds").default(0),
+  totalTimeSeconds: integer("total_time_seconds").default(0),
+  costPence: integer("cost_pence").default(0),
+  
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("truss_costing_machine_ops_costing_id_idx").on(table.trussCostingId),
+]);
+
+export const insertTrussCostingMachineOpSchema = createInsertSchema(trussCostingMachineOps).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTrussCostingMachineOp = z.infer<typeof insertTrussCostingMachineOpSchema>;
+export type TrussCostingMachineOp = typeof trussCostingMachineOps.$inferSelect;
+
+// Relations for WJ Components costing system
+export const trussCostingsRelations = relations(trussCostings, ({ one, many }) => ({
+  company: one(companies, {
+    fields: [trussCostings.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [trussCostings.contactId],
+    references: [contacts.id],
+  }),
+  createdBy: one(users, {
+    fields: [trussCostings.createdById],
+    references: [users.id],
+  }),
+  drawings: many(trussCostingDrawings),
+  timberItems: many(trussCostingTimberItems),
+  nailPlates: many(trussCostingNailPlates),
+  machineOps: many(trussCostingMachineOps),
+}));
+
+export const trussCostingDrawingsRelations = relations(trussCostingDrawings, ({ one }) => ({
+  trussCosting: one(trussCostings, {
+    fields: [trussCostingDrawings.trussCostingId],
+    references: [trussCostings.id],
+  }),
+  uploadedBy: one(users, {
+    fields: [trussCostingDrawings.uploadedById],
+    references: [users.id],
+  }),
+}));
+
+export const trussCostingTimberItemsRelations = relations(trussCostingTimberItems, ({ one }) => ({
+  trussCosting: one(trussCostings, {
+    fields: [trussCostingTimberItems.trussCostingId],
+    references: [trussCostings.id],
+  }),
+  timberProduct: one(componentTimberProducts, {
+    fields: [trussCostingTimberItems.timberProductId],
+    references: [componentTimberProducts.id],
+  }),
+}));
+
+export const trussCostingNailPlatesRelations = relations(trussCostingNailPlates, ({ one }) => ({
+  trussCosting: one(trussCostings, {
+    fields: [trussCostingNailPlates.trussCostingId],
+    references: [trussCostings.id],
+  }),
+  nailPlate: one(componentNailPlates, {
+    fields: [trussCostingNailPlates.nailPlateId],
+    references: [componentNailPlates.id],
+  }),
+}));
+
+export const trussCostingMachineOpsRelations = relations(trussCostingMachineOps, ({ one }) => ({
+  trussCosting: one(trussCostings, {
+    fields: [trussCostingMachineOps.trussCostingId],
+    references: [trussCostings.id],
+  }),
+  machine: one(componentMachines, {
+    fields: [trussCostingMachineOps.machineId],
+    references: [componentMachines.id],
+  }),
+}));
+
+// Full truss costing with all related data
+export interface TrussCostingWithRelations extends TrussCosting {
+  company?: Company | null;
+  contact?: Contact | null;
+  createdBy?: User | null;
+  drawings?: TrussCostingDrawing[];
+  timberItems?: TrussCostingTimberItem[];
+  nailPlates?: TrussCostingNailPlate[];
+  machineOps?: TrussCostingMachineOp[];
+}
