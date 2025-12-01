@@ -223,6 +223,7 @@ export interface IStorage {
   getAllQuotes(filters?: { division?: string; status?: string; companyId?: string }): Promise<QuoteWithRelations[]>;
   getQuote(id: string): Promise<QuoteWithRelations | undefined>;
   getQuoteByNumber(quoteNumber: string): Promise<Quote | undefined>;
+  getQuotesByDealId(dealId: string): Promise<QuoteWithRelations[]>;
   createQuote(quote: InsertQuote): Promise<Quote>;
   updateQuote(id: string, quote: Partial<InsertQuote>): Promise<Quote>;
   deleteQuote(id: string): Promise<void>;
@@ -1753,6 +1754,32 @@ export class DatabaseStorage implements IStorage {
   async getQuoteByNumber(quoteNumber: string): Promise<Quote | undefined> {
     const [quote] = await db.select().from(quotes).where(eq(quotes.quoteNumber, quoteNumber));
     return quote;
+  }
+
+  async getQuotesByDealId(dealId: string): Promise<QuoteWithRelations[]> {
+    const results = await db
+      .select({
+        quote: quotes,
+        company: companies,
+        contact: contacts,
+        deal: deals,
+        createdBy: users,
+      })
+      .from(quotes)
+      .leftJoin(companies, eq(quotes.companyId, companies.id))
+      .leftJoin(contacts, eq(quotes.contactId, contacts.id))
+      .leftJoin(deals, eq(quotes.dealId, deals.id))
+      .leftJoin(users, eq(quotes.createdById, users.id))
+      .where(eq(quotes.dealId, dealId))
+      .orderBy(desc(quotes.createdAt));
+
+    return results.map(r => ({
+      ...r.quote,
+      company: r.company,
+      contact: r.contact,
+      deal: r.deal,
+      createdBy: r.createdBy,
+    }));
   }
 
   async createQuote(quote: InsertQuote): Promise<Quote> {

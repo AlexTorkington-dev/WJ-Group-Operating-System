@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -43,12 +43,13 @@ import {
   Calendar,
   FileText,
   Loader2,
+  Briefcase,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useLocation, useParams } from "wouter";
+import { useLocation, useParams, useSearch } from "wouter";
 import { format } from "date-fns";
 import { DivisionBadge } from "@/components/division-badge";
-import type { Quote, QuoteLineItem, Company, Contact, Product, InsertQuoteLineItem } from "@shared/schema";
+import type { Quote, QuoteLineItem, Company, Contact, Product, InsertQuoteLineItem, Deal } from "@shared/schema";
 import { WJ_DIVISIONS } from "@shared/constants";
 
 type QuoteWithRelations = Quote & {
@@ -61,11 +62,19 @@ export default function QuoteEditor() {
   const params = useParams<{ id: string }>();
   const isNew = !params.id || params.id === "new";
   const [, setLocation] = useLocation();
+  const searchString = useSearch();
   const { toast } = useToast();
+
+  // Parse dealId from URL query params (e.g., /quotes/new?dealId=123)
+  const urlDealId = useMemo(() => {
+    const searchParams = new URLSearchParams(searchString);
+    return searchParams.get('dealId') || '';
+  }, [searchString]);
 
   const [division, setDivision] = useState<string>("WJ Components");
   const [companyId, setCompanyId] = useState<string>("");
   const [contactId, setContactId] = useState<string>("");
+  const [dealId, setDealId] = useState<string>("");
   const [title, setTitle] = useState("");
   const [introduction, setIntroduction] = useState("");
   const [terms, setTerms] = useState("");
@@ -81,6 +90,17 @@ export default function QuoteEditor() {
     queryFn: async () => {
       const response = await fetch(`/api/quotes/${params.id}`, { credentials: 'include' });
       if (!response.ok) throw new Error("Failed to fetch quote");
+      return response.json();
+    },
+  });
+
+  // Fetch the deal if creating a quote from a deal
+  const { data: linkedDeal } = useQuery<Deal>({
+    queryKey: ["/api/deals", urlDealId],
+    enabled: isNew && !!urlDealId,
+    queryFn: async () => {
+      const response = await fetch(`/api/deals/${urlDealId}`, { credentials: 'include' });
+      if (!response.ok) throw new Error("Failed to fetch deal");
       return response.json();
     },
   });
@@ -103,11 +123,13 @@ export default function QuoteEditor() {
     enabled: !!division,
   });
 
+  // When editing an existing quote, load its data
   useEffect(() => {
     if (quote && !isNew) {
       setDivision(quote.division);
       setCompanyId(quote.companyId || "");
       setContactId(quote.contactId || "");
+      setDealId(quote.dealId || "");
       setTitle(quote.title || "");
       setIntroduction(quote.introduction || "");
       setTerms(quote.terms || "");
@@ -117,6 +139,17 @@ export default function QuoteEditor() {
       setLineItems(quote.lineItems || []);
     }
   }, [quote, isNew]);
+
+  // When creating from a deal, pre-fill the deal's company/contact/division
+  useEffect(() => {
+    if (linkedDeal && isNew) {
+      setDealId(linkedDeal.id);
+      if (linkedDeal.companyId) setCompanyId(linkedDeal.companyId);
+      if (linkedDeal.contactId) setContactId(linkedDeal.contactId);
+      if (linkedDeal.division) setDivision(linkedDeal.division);
+      setTitle(`Quote for ${linkedDeal.title}`);
+    }
+  }, [linkedDeal, isNew]);
 
   const filteredContacts = contacts?.filter(c => 
     !companyId || c.companyId?.toString() === companyId
@@ -137,9 +170,15 @@ export default function QuoteEditor() {
     onSuccess: async (response) => {
       const savedQuote = await response.json();
       queryClient.invalidateQueries({ queryKey: ["/api/quotes"] });
+      // If the quote is linked to a deal, invalidate deal queries to reflect stage change and show new quote
+      if (dealId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/deals", dealId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/deals", dealId, "quotes"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/deals"] });
+      }
       toast({
         title: "Success",
-        description: isNew ? "Quote created successfully" : "Quote saved successfully",
+        description: isNew ? (dealId ? "Quote created and opportunity moved to Quoted stage" : "Quote created successfully") : "Quote saved successfully",
       });
       if (isNew) {
         setLocation(`/quotes/${savedQuote.id}/edit`);
@@ -212,6 +251,7 @@ export default function QuoteEditor() {
       division,
       companyId: companyId || null,
       contactId: contactId || null,
+      dealId: dealId || null,
       title,
       introduction,
       terms,

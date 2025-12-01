@@ -2113,6 +2113,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get quotes for a specific deal
+  app.get('/api/deals/:dealId/quotes', isAuthenticated, async (req, res) => {
+    try {
+      const quotes = await storage.getQuotesByDealId(req.params.dealId);
+      res.json(quotes);
+    } catch (error) {
+      console.error('Error fetching quotes for deal:', error);
+      res.status(500).json({ message: 'Failed to fetch quotes for deal' });
+    }
+  });
+
   app.post('/api/quotes', isAuthenticated, async (req, res) => {
     try {
       const userId = (req.user as any)?.id;
@@ -2146,6 +2157,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         newStatus: quote.status,
         performedById: userId,
       });
+      
+      // If quote is linked to a deal, automatically move the deal to "quoted" stage
+      if (quote.dealId) {
+        const deal = await storage.getDeal(quote.dealId);
+        if (deal && deal.stage !== 'quoted' && deal.stage !== 'closed_won' && deal.stage !== 'closed_lost') {
+          await storage.updateDeal(quote.dealId, { stage: 'quoted' });
+        }
+      }
       
       res.status(201).json(quote);
     } catch (error) {

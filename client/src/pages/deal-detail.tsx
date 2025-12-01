@@ -37,7 +37,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertDealSchema } from "@shared/schema";
-import type { Deal, Company, Contact, User, InsertDeal, Activity, DealDocument } from "@shared/schema";
+import type { Deal, Company, Contact, User, InsertDeal, Activity, DealDocument, QuoteWithRelations } from "@shared/schema";
 import { format } from "date-fns";
 import { 
   ArrowLeft, 
@@ -51,7 +51,9 @@ import {
   Mail,
   MapPin,
   Upload,
-  Trash2
+  Trash2,
+  Plus,
+  Download
 } from "lucide-react";
 import { WJ_DIVISIONS } from "@shared/constants";
 import { DivisionBadge } from "@/components/division-badge";
@@ -126,6 +128,19 @@ export default function DealDetail() {
       const response = await fetch(`/api/deals/${id}/documents`);
       if (!response.ok) {
         throw new Error("Failed to fetch documents");
+      }
+      return response.json();
+    },
+    enabled: !!id,
+  });
+
+  // Fetch quotes linked to this deal
+  const { data: dealQuotes } = useQuery<QuoteWithRelations[]>({
+    queryKey: ["/api/deals", id, "quotes"],
+    queryFn: async () => {
+      const response = await fetch(`/api/deals/${id}/quotes`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch quotes");
       }
       return response.json();
     },
@@ -632,6 +647,66 @@ export default function DealDetail() {
                     </Button>
                   </div>
                 </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Quotes Card */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-base">Quotes</CardTitle>
+              <Link href={`/quotes/new?dealId=${id}`}>
+                <Button variant="outline" size="sm" data-testid="button-create-quote">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Create Quote
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {dealQuotes && dealQuotes.length > 0 ? (
+                <div className="space-y-3">
+                  {dealQuotes.map((quote) => (
+                    <Link key={quote.id} href={`/quotes/${quote.id}/edit`}>
+                      <div className="flex items-start gap-3 p-3 rounded-md border hover-elevate cursor-pointer" data-testid={`quote-${quote.id}`}>
+                        <FileText className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <Badge 
+                              variant={quote.status === "accepted" ? "default" : quote.status === "sent" ? "secondary" : "outline"}
+                              className="text-xs"
+                            >
+                              {quote.status.charAt(0).toUpperCase() + quote.status.slice(1)}
+                            </Badge>
+                            <p className="font-medium text-sm truncate">{quote.quoteNumber}</p>
+                          </div>
+                          <p className="text-sm text-muted-foreground truncate">{quote.title}</p>
+                          <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                            <span>£{((quote.totalAmount || 0) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2 })}</span>
+                            {quote.createdAt && (
+                              <span>• {format(new Date(quote.createdAt), "dd MMM yyyy")}</span>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            window.open(`/api/quotes/${quote.id}/pdf`, "_blank");
+                          }}
+                          data-testid={`button-download-quote-pdf-${quote.id}`}
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No quotes created for this opportunity yet
+                </p>
               )}
             </CardContent>
           </Card>
