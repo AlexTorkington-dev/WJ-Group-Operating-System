@@ -2951,6 +2951,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // POST /api/components/drawings/extract - extract timber components from an uploaded drawing
+  app.post('/api/components/drawings/extract', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const allowedTypes = [
+        'application/pdf',
+        'application/dxf',
+        'application/x-dxf',
+        'image/vnd.dxf',
+        'image/x-dxf',
+        'application/acad',
+        'application/x-acad',
+        'application/autocad_dwg',
+        'image/vnd.dwg',
+        'image/x-dwg',
+      ];
+      
+      const ext = req.file.originalname.toLowerCase().split('.').pop();
+      const allowedExtensions = ['pdf', 'dxf', 'dwg'];
+      
+      if (!allowedExtensions.includes(ext) && !allowedTypes.includes(req.file.mimetype)) {
+        return res.status(400).json({ 
+          message: "Invalid file type. Please upload a PDF, DXF, or DWG file." 
+        });
+      }
+
+      // Get timber products for matching
+      const timberProducts = await storage.getComponentTimberProducts();
+      
+      // Import and use the extraction module
+      const { extractTimberFromDrawing } = await import('./lib/drawing-extraction');
+      
+      const result = await extractTimberFromDrawing(
+        req.file.buffer,
+        req.file.originalname,
+        req.file.mimetype || '',
+        timberProducts
+      );
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error extracting timber from drawing:", error);
+      res.status(500).json({ 
+        success: false,
+        method: 'error',
+        components: [],
+        error: "Failed to extract timber components from drawing" 
+      });
+    }
+  });
+
+  // POST /api/components/costings/:id/drawings/:drawingId/extract - extract timber from an existing drawing
+  app.post('/api/components/costings/:id/drawings/:drawingId/extract', isAuthenticated, async (req, res) => {
+    try {
+      const drawing = await storage.getTrussCostingDrawing(req.params.drawingId);
+      if (!drawing) {
+        return res.status(404).json({ message: "Drawing not found" });
+      }
+
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+
+      const { ok, value, error } = await client.downloadAsBytes(drawing.fileUrl);
+      
+      if (!ok || !value) {
+        console.error("Error downloading file:", error);
+        return res.status(500).json({ message: "Failed to download drawing file" });
+      }
+
+      // Get timber products for matching
+      const timberProducts = await storage.getComponentTimberProducts();
+      
+      // Import and use the extraction module
+      const { extractTimberFromDrawing } = await import('./lib/drawing-extraction');
+      
+      const result = await extractTimberFromDrawing(
+        value,
+        drawing.fileName,
+        drawing.fileType || '',
+        timberProducts
+      );
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error extracting timber from drawing:", error);
+      res.status(500).json({ 
+        success: false,
+        method: 'error',
+        components: [],
+        error: "Failed to extract timber components from drawing" 
+      });
+    }
+  });
+
   // Helper function to recalculate quote totals
   async function recalculateQuoteTotals(quoteId: string) {
     const lineItems = await storage.getQuoteLineItems(quoteId);
