@@ -1,4 +1,4 @@
-import { Bell, MessageSquare, Search, Settings, Menu, ChevronRight } from "lucide-react";
+import { Bell, MessageSquare, Search, Settings, ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -16,21 +16,100 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useLocation, Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { 
+  SECTIONS, 
+  COSTING_DIVISIONS, 
+  getSectionFromPath, 
+  getCostingDivisionFromPath 
+} from "@/lib/navigation-config";
 
 const routeTitles: Record<string, string> = {
-  "/": "Dashboard",
-  "/companies": "Companies",
-  "/contacts": "Contacts",
-  "/deals": "Deals",
-  "/activities": "Activities",
-  "/sales-funnel": "Sales Funnel",
-  "/quality": "Quality Issues",
-  "/activity-analytics": "Activity Analytics",
-  "/opportunities-analytics": "Opportunities Analytics",
-  "/import-spending": "Import Spending",
-  "/admin/fix-activities": "Fix Activity Links",
-  "/admin/password-reset": "Password Reset Manager",
+  "/crm": "Dashboard",
+  "/crm/companies": "Companies",
+  "/crm/contacts": "Contacts",
+  "/crm/deals": "Deals",
+  "/crm/quotes": "Quotes",
+  "/crm/activities": "Activities",
+  "/crm/sales-funnel": "Sales Funnel",
+  "/crm/quality": "Quality Issues",
+  "/crm/analytics/activity": "Activity Analytics",
+  "/crm/analytics/opportunities": "Opportunities Analytics",
+  "/crm/import-spending": "Import Spending",
+  "/crm/admin/fix-activities": "Fix Activity Links",
+  "/crm/admin/password-reset": "Password Reset Manager",
+  "/sop": "Dashboard",
+  "/sop/orders": "Orders",
+  "/sop/dispatch": "Dispatch",
+  "/costing": "Overview",
+  "/costing/products": "All Products",
 };
+
+function getBreadcrumbs(location: string): Array<{ label: string; href: string }> {
+  const breadcrumbs: Array<{ label: string; href: string }> = [];
+  
+  const section = getSectionFromPath(location);
+  
+  if (!section) {
+    return [{ label: "Home", href: "/" }];
+  }
+
+  const sectionConfig = SECTIONS[section];
+  breadcrumbs.push({ label: sectionConfig.title, href: sectionConfig.menuItems[0].url });
+
+  if (section === "crm") {
+    if (location.includes("/companies/") && !location.endsWith("/companies")) {
+      breadcrumbs.push({ label: "Companies", href: "/crm/companies" });
+      breadcrumbs.push({ label: "Company Details", href: location });
+      return breadcrumbs;
+    }
+    
+    if (location.includes("/deals/") && !location.endsWith("/deals")) {
+      breadcrumbs.push({ label: "Deals", href: "/crm/deals" });
+      breadcrumbs.push({ label: "Deal Details", href: location });
+      return breadcrumbs;
+    }
+    
+    if (location.includes("/quotes/") && !location.endsWith("/quotes")) {
+      breadcrumbs.push({ label: "Quotes", href: "/crm/quotes" });
+      if (location.includes("/new")) {
+        breadcrumbs.push({ label: "New Quote", href: location });
+      } else if (location.includes("/edit")) {
+        breadcrumbs.push({ label: "Edit Quote", href: location });
+      } else {
+        breadcrumbs.push({ label: "Quote Details", href: location });
+      }
+      return breadcrumbs;
+    }
+
+    const pageTitle = routeTitles[location];
+    if (pageTitle && pageTitle !== "Dashboard") {
+      breadcrumbs.push({ label: pageTitle, href: location });
+    }
+  } else if (section === "sop") {
+    const pageTitle = routeTitles[location];
+    if (pageTitle && pageTitle !== "Dashboard") {
+      breadcrumbs.push({ label: pageTitle, href: location });
+    }
+  } else if (section === "costing") {
+    const division = getCostingDivisionFromPath(location);
+    if (division) {
+      const divisionConfig = COSTING_DIVISIONS[division];
+      breadcrumbs.push({ label: divisionConfig.title, href: divisionConfig.menuItems[0].url });
+      
+      const pageTitle = divisionConfig.menuItems.find(item => item.url === location)?.title;
+      if (pageTitle && pageTitle !== "Dashboard") {
+        breadcrumbs.push({ label: pageTitle, href: location });
+      }
+    } else {
+      const pageTitle = routeTitles[location];
+      if (pageTitle && pageTitle !== "Overview") {
+        breadcrumbs.push({ label: pageTitle, href: location });
+      }
+    }
+  }
+
+  return breadcrumbs;
+}
 
 export function AppHeader() {
   const { user } = useAuth();
@@ -60,7 +139,7 @@ export function AppHeader() {
     }
   };
 
-  const currentTitle = routeTitles[location] || "Page";
+  const breadcrumbs = getBreadcrumbs(location);
 
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center justify-between gap-4 border-b bg-background px-4 lg:px-6" data-testid="app-header">
@@ -68,11 +147,24 @@ export function AppHeader() {
         <SidebarTrigger data-testid="button-sidebar-toggle" />
         
         <nav className="hidden md:flex items-center gap-1 text-sm">
-          <Link href="/" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-breadcrumb-home">
-            Home
-          </Link>
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium" data-testid="text-breadcrumb-current">{currentTitle}</span>
+          {breadcrumbs.map((crumb, index) => (
+            <span key={crumb.href} className="flex items-center gap-1">
+              {index > 0 && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+              {index === breadcrumbs.length - 1 ? (
+                <span className="font-medium" data-testid="text-breadcrumb-current">
+                  {crumb.label}
+                </span>
+              ) : (
+                <Link 
+                  href={crumb.href} 
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid={`link-breadcrumb-${crumb.label.toLowerCase().replace(/\s+/g, '-')}`}
+                >
+                  {crumb.label}
+                </Link>
+              )}
+            </span>
+          ))}
         </nav>
       </div>
 

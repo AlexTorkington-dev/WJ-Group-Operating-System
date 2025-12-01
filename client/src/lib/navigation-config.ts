@@ -1,0 +1,178 @@
+import { 
+  Home, 
+  Users, 
+  Briefcase, 
+  Calendar, 
+  TrendingUp, 
+  AlertTriangle, 
+  BarChart3, 
+  Phone, 
+  Target, 
+  Upload, 
+  Wrench, 
+  Key,
+  FileText,
+  Package,
+  ShoppingCart,
+  ClipboardList,
+  Truck,
+  Calculator,
+  Layers,
+  Flame,
+  TreeDeciduous,
+  Blocks,
+  Settings,
+  LucideIcon
+} from "lucide-react";
+
+export type Section = "crm" | "sop" | "costing";
+export type CostingDivision = "deckwright" | "firewright" | "timber-treatments" | "components";
+
+export interface MenuItem {
+  title: string;
+  url: string;
+  icon: LucideIcon;
+  adminOnly?: boolean;
+}
+
+export interface SectionConfig {
+  id: Section;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  color: string;
+  menuItems: MenuItem[];
+  analyticsItems?: MenuItem[];
+  adminItems?: MenuItem[];
+}
+
+export interface CostingDivisionConfig {
+  id: CostingDivision;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  color: string;
+  menuItems: MenuItem[];
+}
+
+export const SECTIONS: Record<Section, SectionConfig> = {
+  crm: {
+    id: "crm",
+    title: "CRM",
+    description: "Customer Relationship Management",
+    icon: Users,
+    color: "hsl(var(--primary))",
+    menuItems: [
+      { title: "Dashboard", url: "/crm", icon: Home },
+      { title: "Companies", url: "/crm/companies", icon: Briefcase },
+      { title: "Contacts", url: "/crm/contacts", icon: Users },
+      { title: "Deals", url: "/crm/deals", icon: TrendingUp },
+      { title: "Quotes", url: "/crm/quotes", icon: FileText },
+      { title: "Activities", url: "/crm/activities", icon: Calendar },
+      { title: "Sales Funnel", url: "/crm/sales-funnel", icon: BarChart3 },
+      { title: "Quality Issues", url: "/crm/quality", icon: AlertTriangle },
+    ],
+    analyticsItems: [
+      { title: "Activity Analytics", url: "/crm/analytics/activity", icon: Phone },
+      { title: "Opportunities", url: "/crm/analytics/opportunities", icon: Target },
+      { title: "Import Data", url: "/crm/import-spending", icon: Upload },
+    ],
+    adminItems: [
+      { title: "Fix Activity Links", url: "/crm/admin/fix-activities", icon: Wrench, adminOnly: true },
+      { title: "Password Reset", url: "/crm/admin/password-reset", icon: Key, adminOnly: true },
+    ],
+  },
+  sop: {
+    id: "sop",
+    title: "Sales Order Processing",
+    description: "Order Management & Fulfilment",
+    icon: ShoppingCart,
+    color: "hsl(142 76% 36%)",
+    menuItems: [
+      { title: "Dashboard", url: "/sop", icon: Home },
+      { title: "Orders", url: "/sop/orders", icon: ClipboardList },
+      { title: "Dispatch", url: "/sop/dispatch", icon: Truck },
+    ],
+  },
+  costing: {
+    id: "costing",
+    title: "Costing Portal",
+    description: "Product Costing & Pricing",
+    icon: Calculator,
+    color: "hsl(25 95% 53%)",
+    menuItems: [
+      { title: "Overview", url: "/costing", icon: Home },
+      { title: "Products", url: "/costing/products", icon: Package },
+    ],
+  },
+};
+
+export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> = {
+  deckwright: {
+    id: "deckwright",
+    title: "DeckWright",
+    description: "Decking & Timber Products",
+    icon: Layers,
+    color: "hsl(25 95% 53%)",
+    menuItems: [
+      { title: "Dashboard", url: "/costing/deckwright", icon: Home },
+      { title: "Products", url: "/costing/deckwright/products", icon: Package },
+      { title: "Price Lists", url: "/costing/deckwright/price-lists", icon: FileText },
+      { title: "Calculator", url: "/costing/deckwright/calculator", icon: Calculator },
+    ],
+  },
+  firewright: {
+    id: "firewright",
+    title: "FireWright",
+    description: "Fire Retardant Solutions",
+    icon: Flame,
+    color: "hsl(0 84% 60%)",
+    menuItems: [
+      { title: "Dashboard", url: "/costing/firewright", icon: Home },
+      { title: "Products", url: "/costing/firewright/products", icon: Package },
+      { title: "Price Lists", url: "/costing/firewright/price-lists", icon: FileText },
+      { title: "Calculator", url: "/costing/firewright/calculator", icon: Calculator },
+    ],
+  },
+  "timber-treatments": {
+    id: "timber-treatments",
+    title: "Timber Treatments",
+    description: "Wood Treatment Services",
+    icon: TreeDeciduous,
+    color: "hsl(142 76% 36%)",
+    menuItems: [
+      { title: "Dashboard", url: "/costing/timber-treatments", icon: Home },
+      { title: "Products", url: "/costing/timber-treatments/products", icon: Package },
+      { title: "Price Lists", url: "/costing/timber-treatments/price-lists", icon: FileText },
+      { title: "Calculator", url: "/costing/timber-treatments/calculator", icon: Calculator },
+    ],
+  },
+  components: {
+    id: "components",
+    title: "Components",
+    description: "Component Manufacturing",
+    icon: Blocks,
+    color: "hsl(221 83% 53%)",
+    menuItems: [
+      { title: "Dashboard", url: "/costing/components", icon: Home },
+      { title: "Products", url: "/costing/components/products", icon: Package },
+      { title: "Price Lists", url: "/costing/components/price-lists", icon: FileText },
+      { title: "Calculator", url: "/costing/components/calculator", icon: Calculator },
+    ],
+  },
+};
+
+export function getSectionFromPath(pathname: string): Section | null {
+  if (pathname.startsWith("/crm")) return "crm";
+  if (pathname.startsWith("/sop")) return "sop";
+  if (pathname.startsWith("/costing")) return "costing";
+  return null;
+}
+
+export function getCostingDivisionFromPath(pathname: string): CostingDivision | null {
+  if (pathname.startsWith("/costing/deckwright")) return "deckwright";
+  if (pathname.startsWith("/costing/firewright")) return "firewright";
+  if (pathname.startsWith("/costing/timber-treatments")) return "timber-treatments";
+  if (pathname.startsWith("/costing/components")) return "components";
+  return null;
+}

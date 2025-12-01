@@ -1,21 +1,9 @@
 import { 
-  Home, 
-  Users, 
-  Briefcase, 
-  Calendar, 
-  TrendingUp, 
-  AlertTriangle, 
-  BarChart3, 
-  Phone, 
-  Target, 
-  Upload, 
-  Wrench, 
-  Key,
   Settings,
   LogOut,
   ChevronDown,
-  FileText,
-  Package
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   Sidebar,
@@ -32,10 +20,10 @@ import {
 } from "@/components/ui/sidebar";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { useAnalyticsNavigation } from "@/hooks/useAnalyticsNavigation";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,43 +37,37 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import wjLogo from "@assets/WJ-Group-RGB-SML_1764369817182.png";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-
-const crmMenuItems = [
-  { title: "Dashboard", url: "/", icon: Home },
-  { title: "Companies", url: "/companies", icon: Briefcase },
-  { title: "Contacts", url: "/contacts", icon: Users },
-  { title: "Deals", url: "/deals", icon: TrendingUp },
-  { title: "Quotes", url: "/quotes", icon: FileText },
-  { title: "Products", url: "/products", icon: Package },
-  { title: "Activities", url: "/activities", icon: Calendar },
-  { title: "Sales Funnel", url: "/sales-funnel", icon: BarChart3 },
-  { title: "Quality Issues", url: "/quality", icon: AlertTriangle },
-];
-
-const analyticsMenuItems = [
-  { title: "Activity Analytics", url: "/activity-analytics", icon: Phone },
-  { title: "Opportunities", url: "/opportunities-analytics", icon: Target },
-  { title: "Import Data", url: "/import-spending", icon: Upload },
-];
-
-const adminMenuItems = [
-  { title: "Fix Activity Links", url: "/admin/fix-activities", icon: Wrench },
-  { title: "Password Reset", url: "/admin/password-reset", icon: Key },
-];
+import { 
+  SECTIONS, 
+  COSTING_DIVISIONS, 
+  getSectionFromPath, 
+  getCostingDivisionFromPath,
+  type Section,
+  type CostingDivision,
+  type MenuItem
+} from "@/lib/navigation-config";
 
 export function AppSidebar() {
   const [location, setLocation] = useLocation();
   const { user } = useAuth();
-  const { getAnalyticsHref } = useAnalyticsNavigation();
   const { toast } = useToast();
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
   
-  const [crmOpen, setCrmOpen] = useState(true);
   const [analyticsOpen, setAnalyticsOpen] = useState(true);
   const [adminOpen, setAdminOpen] = useState(true);
+  const [divisionsOpen, setDivisionsOpen] = useState(true);
+
+  const currentSection = getSectionFromPath(location);
+  const currentDivision = getCostingDivisionFromPath(location);
+
+  useEffect(() => {
+    if (currentDivision) {
+      setDivisionsOpen(true);
+    }
+  }, [currentDivision]);
 
   const handleLogout = async () => {
     try {
@@ -110,8 +92,8 @@ export function AppSidebar() {
     return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase();
   };
 
-  const renderMenuItem = (item: { title: string; url: string; icon: any }) => {
-    const isActive = location === item.url;
+  const renderMenuItem = (item: MenuItem, checkActive = true) => {
+    const isActive = checkActive && location === item.url;
     return (
       <SidebarMenuItem key={item.title}>
         <SidebarMenuButton 
@@ -124,7 +106,7 @@ export function AppSidebar() {
           )}
         >
           <Link 
-            href={getAnalyticsHref(item.url)} 
+            href={item.url} 
             data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
           >
             <item.icon className="h-4 w-4" />
@@ -132,6 +114,212 @@ export function AppSidebar() {
           </Link>
         </SidebarMenuButton>
       </SidebarMenuItem>
+    );
+  };
+
+  const renderSectionSelector = () => (
+    <SidebarContent className="px-2 py-4">
+      <SidebarGroup>
+        <SidebarGroupLabel className="text-xs uppercase tracking-wider mb-2">
+          Select Module
+        </SidebarGroupLabel>
+        <SidebarGroupContent>
+          <SidebarMenu className="space-y-1">
+            {Object.values(SECTIONS).map((section) => (
+              <SidebarMenuItem key={section.id}>
+                <SidebarMenuButton 
+                  asChild 
+                  tooltip={section.title}
+                  className="h-auto py-3 hover-elevate"
+                >
+                  <Link 
+                    href={section.menuItems[0].url}
+                    data-testid={`link-section-${section.id}`}
+                  >
+                    <div 
+                      className="flex h-9 w-9 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: `${section.color}20` }}
+                    >
+                      <section.icon 
+                        className="h-5 w-5" 
+                        style={{ color: section.color }}
+                      />
+                    </div>
+                    {!isCollapsed && (
+                      <div className="flex flex-col gap-0.5 flex-1">
+                        <span className="font-medium">{section.title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {section.description}
+                        </span>
+                      </div>
+                    )}
+                    {!isCollapsed && (
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    )}
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </SidebarContent>
+  );
+
+  const renderSectionMenu = (section: Section) => {
+    const config = SECTIONS[section];
+    
+    return (
+      <SidebarContent className="px-2 py-4">
+        <div className="px-2 mb-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
+            onClick={() => setLocation("/")}
+            data-testid="button-back-to-modules"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            {!isCollapsed && <span>All Modules</span>}
+          </Button>
+        </div>
+
+        <SidebarGroup>
+          <SidebarGroupLabel 
+            className="flex items-center gap-2"
+            style={{ color: config.color }}
+          >
+            <config.icon className="h-4 w-4" />
+            <span>{config.title}</span>
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {config.menuItems.map((item) => renderMenuItem(item))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {section === "crm" && config.analyticsItems && (
+          <Collapsible open={analyticsOpen} onOpenChange={setAnalyticsOpen}>
+            <SidebarGroup>
+              <CollapsibleTrigger asChild>
+                <SidebarGroupLabel className="flex items-center justify-between cursor-pointer hover:text-sidebar-foreground transition-colors">
+                  <span>Analytics</span>
+                  {!isCollapsed && (
+                    <ChevronDown className={cn(
+                      "h-4 w-4 transition-transform duration-200",
+                      analyticsOpen && "rotate-180"
+                    )} />
+                  )}
+                </SidebarGroupLabel>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {config.analyticsItems.map((item) => renderMenuItem(item))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </CollapsibleContent>
+            </SidebarGroup>
+          </Collapsible>
+        )}
+
+        {section === "crm" && user?.role === "admin" && config.adminItems && (
+          <Collapsible open={adminOpen} onOpenChange={setAdminOpen}>
+            <SidebarGroup>
+              <CollapsibleTrigger asChild>
+                <SidebarGroupLabel className="flex items-center justify-between cursor-pointer hover:text-sidebar-foreground transition-colors">
+                  <span>Admin</span>
+                  {!isCollapsed && (
+                    <ChevronDown className={cn(
+                      "h-4 w-4 transition-transform duration-200",
+                      adminOpen && "rotate-180"
+                    )} />
+                  )}
+                </SidebarGroupLabel>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {config.adminItems.map((item) => renderMenuItem(item))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </CollapsibleContent>
+            </SidebarGroup>
+          </Collapsible>
+        )}
+
+        {section === "costing" && (
+          <Collapsible open={divisionsOpen} onOpenChange={setDivisionsOpen}>
+            <SidebarGroup>
+              <CollapsibleTrigger asChild>
+                <SidebarGroupLabel className="flex items-center justify-between cursor-pointer hover:text-sidebar-foreground transition-colors">
+                  <span>Divisions</span>
+                  {!isCollapsed && (
+                    <ChevronDown className={cn(
+                      "h-4 w-4 transition-transform duration-200",
+                      divisionsOpen && "rotate-180"
+                    )} />
+                  )}
+                </SidebarGroupLabel>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <SidebarGroupContent>
+                  <SidebarMenu className="space-y-1">
+                    {Object.values(COSTING_DIVISIONS).map((division) => {
+                      const isActiveDivision = currentDivision === division.id;
+                      return (
+                        <SidebarMenuItem key={division.id}>
+                          <SidebarMenuButton 
+                            asChild 
+                            isActive={isActiveDivision}
+                            tooltip={division.title}
+                            className={cn(
+                              "transition-all duration-200",
+                              isActiveDivision && "bg-primary text-primary-foreground hover:bg-primary/90"
+                            )}
+                          >
+                            <Link 
+                              href={division.menuItems[0].url}
+                              data-testid={`link-division-${division.id}`}
+                            >
+                              <division.icon 
+                                className="h-4 w-4"
+                                style={{ color: isActiveDivision ? undefined : division.color }}
+                              />
+                              <span>{division.title}</span>
+                            </Link>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      );
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </CollapsibleContent>
+            </SidebarGroup>
+          </Collapsible>
+        )}
+
+        {section === "costing" && currentDivision && (
+          <SidebarGroup>
+            <SidebarGroupLabel 
+              className="flex items-center gap-2"
+              style={{ color: COSTING_DIVISIONS[currentDivision].color }}
+            >
+              {(() => {
+                const DivisionIcon = COSTING_DIVISIONS[currentDivision].icon;
+                return <DivisionIcon className="h-4 w-4" />;
+              })()}
+              <span>{COSTING_DIVISIONS[currentDivision].title}</span>
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {COSTING_DIVISIONS[currentDivision].menuItems.map((item) => renderMenuItem(item))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+      </SidebarContent>
     );
   };
 
@@ -155,78 +343,7 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 py-4">
-        <Collapsible open={crmOpen} onOpenChange={setCrmOpen}>
-          <SidebarGroup>
-            <CollapsibleTrigger asChild>
-              <SidebarGroupLabel className="flex items-center justify-between cursor-pointer hover:text-sidebar-foreground transition-colors">
-                <span>CRM</span>
-                {!isCollapsed && (
-                  <ChevronDown className={cn(
-                    "h-4 w-4 transition-transform duration-200",
-                    crmOpen && "rotate-180"
-                  )} />
-                )}
-              </SidebarGroupLabel>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {crmMenuItems.map(renderMenuItem)}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </SidebarGroup>
-        </Collapsible>
-
-        <Collapsible open={analyticsOpen} onOpenChange={setAnalyticsOpen}>
-          <SidebarGroup>
-            <CollapsibleTrigger asChild>
-              <SidebarGroupLabel className="flex items-center justify-between cursor-pointer hover:text-sidebar-foreground transition-colors">
-                <span>Analytics</span>
-                {!isCollapsed && (
-                  <ChevronDown className={cn(
-                    "h-4 w-4 transition-transform duration-200",
-                    analyticsOpen && "rotate-180"
-                  )} />
-                )}
-              </SidebarGroupLabel>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {analyticsMenuItems.map(renderMenuItem)}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </SidebarGroup>
-        </Collapsible>
-
-        {user?.role === "admin" && (
-          <Collapsible open={adminOpen} onOpenChange={setAdminOpen}>
-            <SidebarGroup>
-              <CollapsibleTrigger asChild>
-                <SidebarGroupLabel className="flex items-center justify-between cursor-pointer hover:text-sidebar-foreground transition-colors">
-                  <span>Admin</span>
-                  {!isCollapsed && (
-                    <ChevronDown className={cn(
-                      "h-4 w-4 transition-transform duration-200",
-                      adminOpen && "rotate-180"
-                    )} />
-                  )}
-                </SidebarGroupLabel>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {adminMenuItems.map(renderMenuItem)}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </CollapsibleContent>
-            </SidebarGroup>
-          </Collapsible>
-        )}
-      </SidebarContent>
+      {currentSection ? renderSectionMenu(currentSection) : renderSectionSelector()}
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">
         <DropdownMenu>

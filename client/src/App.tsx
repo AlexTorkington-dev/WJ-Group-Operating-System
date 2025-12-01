@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -7,6 +7,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppHeader } from "@/components/app-header";
 import { useAuth } from "@/hooks/useAuth";
+
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
@@ -31,7 +32,17 @@ import Quotes from "@/pages/quotes";
 import QuoteEditor from "@/pages/quote-editor";
 import Products from "@/pages/products";
 import NotFound from "@/pages/not-found";
-import { Redirect } from "wouter";
+
+import SOPDashboard from "@/pages/sop/dashboard";
+import SOPOrders from "@/pages/sop/orders";
+import SOPDispatch from "@/pages/sop/dispatch";
+
+import CostingOverview from "@/pages/costing/overview";
+import CostingProducts from "@/pages/costing/products";
+import DivisionDashboard from "@/pages/costing/division-dashboard";
+import DivisionProducts from "@/pages/costing/division-products";
+import DivisionPriceLists from "@/pages/costing/division-price-lists";
+import DivisionCalculator from "@/pages/costing/division-calculator";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -62,29 +73,110 @@ function Router() {
           <AppHeader />
           <main className="flex-1 overflow-auto p-6">
             <Switch>
-              <Route path="/" component={Dashboard} />
-              <Route path="/companies/:id" component={CompanyDetail} />
-              <Route path="/companies" component={Companies} />
-              <Route path="/contacts" component={Contacts} />
-              <Route path="/deals/:id" component={DealDetail} />
-              <Route path="/deals" component={Deals} />
-              <Route path="/activities" component={Activities} />
-              <Route path="/sales-funnel" component={SalesFunnel} />
-              <Route path="/quality" component={Quality} />
-              <Route path="/activity-analytics" component={ActivityAnalytics} />
-              <Route path="/opportunities-analytics" component={OpportunitiesAnalytics} />
-              <Route path="/analytics">
-                {() => <Redirect to="/activity-analytics" />}
+              <Route path="/">
+                {() => <Redirect to="/crm" />}
               </Route>
-              <Route path="/import-spending" component={ImportSpending} />
-              <Route path="/quotes/new" component={QuoteEditor} />
-              <Route path="/quotes/:id/edit" component={QuoteEditor} />
-              <Route path="/quotes/:id" component={QuoteEditor} />
-              <Route path="/quotes" component={Quotes} />
-              <Route path="/products" component={Products} />
-              <Route path="/admin/fix-activities" component={AdminFixActivities} />
-              <Route path="/admin/password-reset" component={PasswordResetManager} />
+
+              <Route path="/crm" component={Dashboard} />
+              <Route path="/crm/companies/:id" component={CompanyDetail} />
+              <Route path="/crm/companies" component={Companies} />
+              <Route path="/crm/contacts" component={Contacts} />
+              <Route path="/crm/deals/:id" component={DealDetail} />
+              <Route path="/crm/deals" component={Deals} />
+              <Route path="/crm/activities" component={Activities} />
+              <Route path="/crm/sales-funnel" component={SalesFunnel} />
+              <Route path="/crm/quality" component={Quality} />
+              <Route path="/crm/quotes/new" component={QuoteEditor} />
+              <Route path="/crm/quotes/:id/edit" component={QuoteEditor} />
+              <Route path="/crm/quotes/:id" component={QuoteEditor} />
+              <Route path="/crm/quotes" component={Quotes} />
+              <Route path="/crm/analytics">
+                {() => <Redirect to="/crm/analytics/activity" />}
+              </Route>
+              <Route path="/crm/analytics/activity" component={ActivityAnalytics} />
+              <Route path="/crm/analytics/opportunities" component={OpportunitiesAnalytics} />
+              <Route path="/crm/import-spending" component={ImportSpending} />
+              <Route path="/crm/admin/fix-activities" component={AdminFixActivities} />
+              <Route path="/crm/admin/password-reset" component={PasswordResetManager} />
+
+              <Route path="/sop" component={SOPDashboard} />
+              <Route path="/sop/orders" component={SOPOrders} />
+              <Route path="/sop/dispatch" component={SOPDispatch} />
+
+              <Route path="/costing" component={CostingOverview} />
+              <Route path="/costing/products" component={CostingProducts} />
+              
+              <Route path="/costing/deckwright" component={DivisionDashboard} />
+              <Route path="/costing/deckwright/products" component={DivisionProducts} />
+              <Route path="/costing/deckwright/price-lists" component={DivisionPriceLists} />
+              <Route path="/costing/deckwright/calculator" component={DivisionCalculator} />
+              
+              <Route path="/costing/firewright" component={DivisionDashboard} />
+              <Route path="/costing/firewright/products" component={DivisionProducts} />
+              <Route path="/costing/firewright/price-lists" component={DivisionPriceLists} />
+              <Route path="/costing/firewright/calculator" component={DivisionCalculator} />
+              
+              <Route path="/costing/timber-treatments" component={DivisionDashboard} />
+              <Route path="/costing/timber-treatments/products" component={DivisionProducts} />
+              <Route path="/costing/timber-treatments/price-lists" component={DivisionPriceLists} />
+              <Route path="/costing/timber-treatments/calculator" component={DivisionCalculator} />
+              
+              <Route path="/costing/components" component={DivisionDashboard} />
+              <Route path="/costing/components/products" component={DivisionProducts} />
+              <Route path="/costing/components/price-lists" component={DivisionPriceLists} />
+              <Route path="/costing/components/calculator" component={DivisionCalculator} />
+
               <Route path="/migrate" component={MigratePage} />
+
+              <Route path="/companies/:id">
+                {(params) => <Redirect to={`/crm/companies/${params.id}`} />}
+              </Route>
+              <Route path="/companies">
+                {() => <Redirect to="/crm/companies" />}
+              </Route>
+              <Route path="/contacts">
+                {() => <Redirect to="/crm/contacts" />}
+              </Route>
+              <Route path="/deals/:id">
+                {(params) => <Redirect to={`/crm/deals/${params.id}`} />}
+              </Route>
+              <Route path="/deals">
+                {() => <Redirect to="/crm/deals" />}
+              </Route>
+              <Route path="/activities">
+                {() => <Redirect to="/crm/activities" />}
+              </Route>
+              <Route path="/sales-funnel">
+                {() => <Redirect to="/crm/sales-funnel" />}
+              </Route>
+              <Route path="/quality">
+                {() => <Redirect to="/crm/quality" />}
+              </Route>
+              <Route path="/quotes">
+                {() => <Redirect to="/crm/quotes" />}
+              </Route>
+              <Route path="/products">
+                {() => <Redirect to="/costing/products" />}
+              </Route>
+              <Route path="/activity-analytics">
+                {() => <Redirect to="/crm/analytics/activity" />}
+              </Route>
+              <Route path="/opportunities-analytics">
+                {() => <Redirect to="/crm/analytics/opportunities" />}
+              </Route>
+              <Route path="/analytics">
+                {() => <Redirect to="/crm/analytics/activity" />}
+              </Route>
+              <Route path="/import-spending">
+                {() => <Redirect to="/crm/import-spending" />}
+              </Route>
+              <Route path="/admin/fix-activities">
+                {() => <Redirect to="/crm/admin/fix-activities" />}
+              </Route>
+              <Route path="/admin/password-reset">
+                {() => <Redirect to="/crm/admin/password-reset" />}
+              </Route>
+
               <Route component={NotFound} />
             </Switch>
           </main>
