@@ -59,9 +59,17 @@ export function AppSidebar() {
   const [analyticsOpen, setAnalyticsOpen] = useState(true);
   const [adminOpen, setAdminOpen] = useState(true);
   const [divisionsOpen, setDivisionsOpen] = useState(true);
+  const [showModuleSelector, setShowModuleSelector] = useState(false);
 
   const currentSection = getSectionFromPath(location);
   const currentDivision = getCostingDivisionFromPath(location);
+  
+  // Reset module selector when navigating to a new section
+  useEffect(() => {
+    if (currentSection) {
+      setShowModuleSelector(false);
+    }
+  }, [currentSection]);
 
   useEffect(() => {
     if (currentDivision) {
@@ -176,7 +184,7 @@ export function AppSidebar() {
             variant="ghost"
             size="sm"
             className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
-            onClick={() => setLocation("/")}
+            onClick={() => setShowModuleSelector(true)}
             data-testid="button-back-to-modules"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -343,7 +351,7 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      {currentSection ? renderSectionMenu(currentSection) : renderSectionSelector()}
+      {showModuleSelector || !currentSection ? renderSectionSelector() : renderSectionMenu(currentSection)}
 
       <SidebarFooter className="p-3 border-t border-sidebar-border">
         <DropdownMenu>
