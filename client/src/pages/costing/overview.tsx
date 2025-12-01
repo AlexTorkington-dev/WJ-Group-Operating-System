@@ -299,24 +299,24 @@ export default function CostingOverview() {
                           className="h-10 w-auto object-contain transition-transform group-hover:scale-105"
                         />
                       ) : (
-                        <div 
-                          className="flex h-12 w-12 items-center justify-center rounded-xl transition-transform group-hover:scale-110"
-                          style={{ backgroundColor: `${division.color}15` }}
-                        >
-                          <division.icon 
-                            className="h-6 w-6" 
-                            style={{ color: division.color }}
-                          />
-                        </div>
+                        <>
+                          <div 
+                            className="flex h-12 w-12 items-center justify-center rounded-xl transition-transform group-hover:scale-110"
+                            style={{ backgroundColor: `${division.color}15` }}
+                          >
+                            <division.icon 
+                              className="h-6 w-6" 
+                              style={{ color: division.color }}
+                            />
+                          </div>
+                          <CardTitle className="flex-1">
+                            {division.title}
+                          </CardTitle>
+                        </>
                       )}
-                      <div className="flex-1">
-                        <CardTitle className="flex items-center justify-between gap-2">
-                          {division.title}
-                          <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
-                        </CardTitle>
-                        <CardDescription>{division.description}</CardDescription>
-                      </div>
+                      <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
                     </div>
+                    <CardDescription className="mt-2">{division.description}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="flex gap-2 flex-wrap">

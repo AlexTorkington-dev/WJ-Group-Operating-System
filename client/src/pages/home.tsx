@@ -128,7 +128,7 @@ export default function Home() {
                 data-testid={`card-division-${division.id}`}
               >
                 <CardHeader className="pb-2">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     {division.logo ? (
                       <img 
                         src={division.logo} 
@@ -136,16 +136,16 @@ export default function Home() {
                         className="h-8 w-auto object-contain transition-transform group-hover:scale-105"
                       />
                     ) : (
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${division.iconBg} transition-transform group-hover:scale-110`}>
-                        <division.icon className={`h-5 w-5 ${division.iconColor}`} />
-                      </div>
+                      <>
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${division.iconBg} transition-transform group-hover:scale-110`}>
+                          <division.icon className={`h-5 w-5 ${division.iconColor}`} />
+                        </div>
+                        <CardTitle className="text-base flex-1">
+                          {division.title}
+                        </CardTitle>
+                      </>
                     )}
-                    <div className="flex-1">
-                      <CardTitle className="text-base flex items-center justify-between gap-2">
-                        {division.title}
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
-                      </CardTitle>
-                    </div>
+                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0" />
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0">
