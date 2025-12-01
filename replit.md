@@ -80,6 +80,49 @@ API endpoints for quoting:
 - GET/POST/PATCH/DELETE /api/price-lists - Price list management
 - GET/POST/PATCH/DELETE /api/quote-line-items - Line item management
 
+**WJ Components Truss Costing System:**
+A comprehensive costing calculator for truss manufacturing with:
+- **Timber Products**: 34 timber products with dimensions (e.g., 47x22 TR26) and cost prices per metre stored in pence
+- **Nail Plates**: 62 nail plate sizes with descriptions and cost prices per 100 units
+- **Machines**: 7 machine types with operation times (seconds per operation)
+- **Timber Lengths**: 15 standard lengths (2400mm to 6000mm) for wastage calculations
+
+Costing calculation logic:
+- Timber cost: Rounds up to nearest available length, calculates price per metre × length × quantity × batch
+- Nail plates: Price per plate × quantity × 2 (pair) × batch
+- Machine shop: Total operation time × £0.30 per minute (MACHINE_COST_PER_MINUTE_PENCE = 30)
+- Press labour: Batch ÷ output per hour × men count × £15/hour (PRESS_HOURLY_RATE_PENCE = 1500)
+- Sell price: Total cost ÷ (1 - target gross margin)
+
+Database tables:
+- `componentTimberProducts`: Timber product catalog
+- `componentNailPlates`: Nail plate catalog
+- `componentMachines`: Machine definitions with operation times
+- `componentTimberLengths`: Available timber lengths for wastage calculation
+- `trussCostings`: Saved costing headers with totals and metadata
+- `trussCostingTimberItems`: Timber items per costing
+- `trussCostingNailPlates`: Nail plates per costing
+- `trussCostingMachineOps`: Machine operations per costing
+- `trussCostingDrawings`: Uploaded drawing files per costing
+
+API endpoints:
+- GET /api/components/timber-products - List all timber products
+- GET /api/components/nail-plates - List all nail plates
+- GET /api/components/machines - List all machines
+- GET /api/components/timber-lengths - List available timber lengths
+- GET/POST /api/components/costings - List and create costings
+- GET/PATCH/DELETE /api/components/costings/:id - Costing CRUD operations
+- POST /api/components/costings/:id/drawings/upload - Upload drawing file
+- GET /api/components/costings/:id/drawings - List drawings
+- GET /api/components/costings/:id/drawings/:drawingId/download - Download drawing
+
+Pages:
+- /costing/components/costings - Saved costings list
+- /costing/components/costings/:id - Costing detail view
+- /costing/components/calculator - Truss costing calculator
+
+Costing number format: WJ-TC-YY-XXXX (e.g., WJ-TC-24-0001)
+
 ### Authentication & Authorization
 
 Authentication uses local email/password authentication with bcrypt password hashing and session storage in PostgreSQL via `connect-pg-simple`. This replaces the previous Replit Auth system to enable users to switch between development and production accounts on the same browser. Key features include:
