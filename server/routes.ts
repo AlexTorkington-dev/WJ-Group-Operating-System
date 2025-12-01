@@ -21,6 +21,10 @@ import {
   insertPriceListItemSchema,
   insertQuoteSchema,
   insertQuoteLineItemSchema,
+  insertTrussCostingSchema,
+  insertTrussCostingTimberItemSchema,
+  insertTrussCostingNailPlateSchema,
+  insertTrussCostingMachineOpSchema,
 } from "@shared/schema";
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
@@ -2488,6 +2492,310 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error generating quote PDF:', error);
       res.status(500).json({ message: 'Failed to generate PDF' });
+    }
+  });
+
+  // ============================================
+  // WJ Components - Lookup Endpoints (Read-only)
+  // ============================================
+
+  // GET /api/components/timber-products - list all active timber products
+  app.get('/api/components/timber-products', isAuthenticated, async (req, res) => {
+    try {
+      const products = await storage.getActiveTimberProducts();
+      res.json(products);
+    } catch (error) {
+      console.error('Error fetching timber products:', error);
+      res.status(500).json({ message: 'Failed to fetch timber products' });
+    }
+  });
+
+  // GET /api/components/nail-plates - list all active nail plates
+  app.get('/api/components/nail-plates', isAuthenticated, async (req, res) => {
+    try {
+      const plates = await storage.getActiveNailPlates();
+      res.json(plates);
+    } catch (error) {
+      console.error('Error fetching nail plates:', error);
+      res.status(500).json({ message: 'Failed to fetch nail plates' });
+    }
+  });
+
+  // GET /api/components/machines - list all active machines
+  app.get('/api/components/machines', isAuthenticated, async (req, res) => {
+    try {
+      const machines = await storage.getActiveMachines();
+      res.json(machines);
+    } catch (error) {
+      console.error('Error fetching machines:', error);
+      res.status(500).json({ message: 'Failed to fetch machines' });
+    }
+  });
+
+  // GET /api/components/timber-lengths - list all timber lengths
+  app.get('/api/components/timber-lengths', isAuthenticated, async (req, res) => {
+    try {
+      const lengths = await storage.getTimberLengths();
+      res.json(lengths);
+    } catch (error) {
+      console.error('Error fetching timber lengths:', error);
+      res.status(500).json({ message: 'Failed to fetch timber lengths' });
+    }
+  });
+
+  // ============================================
+  // WJ Components - Truss Costings CRUD
+  // ============================================
+
+  // GET /api/components/costings - list all costings with pagination
+  app.get('/api/components/costings', isAuthenticated, async (req, res) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      const result = await storage.getAllTrussCostings({ limit, offset });
+      res.json({
+        costings: result.costings,
+        total: result.total,
+        limit,
+        offset,
+      });
+    } catch (error) {
+      console.error('Error fetching truss costings:', error);
+      res.status(500).json({ message: 'Failed to fetch truss costings' });
+    }
+  });
+
+  // GET /api/components/costings/:id - get single costing with all related data
+  app.get('/api/components/costings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const costing = await storage.getTrussCosting(req.params.id);
+      if (!costing) {
+        return res.status(404).json({ message: 'Truss costing not found' });
+      }
+      res.json(costing);
+    } catch (error) {
+      console.error('Error fetching truss costing:', error);
+      res.status(500).json({ message: 'Failed to fetch truss costing' });
+    }
+  });
+
+  // POST /api/components/costings - create new costing with nested items
+  app.post('/api/components/costings', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.user as any)?.id;
+      const { timberItems, nailPlates, machineOps, ...costingData } = req.body;
+
+      // Generate costing number
+      const costingNumber = await storage.getNextTrussCostingNumber();
+
+      // Calculate totals from nested items
+      let materialCost = 0;
+      let machineShopCost = 0;
+      let pressingCost = 0;
+
+      // Calculate timber costs
+      if (timberItems && Array.isArray(timberItems)) {
+        for (const item of timberItems) {
+          materialCost += item.lineCost || 0;
+        }
+      }
+
+      // Calculate nail plate costs (pressing)
+      if (nailPlates && Array.isArray(nailPlates)) {
+        for (const plate of nailPlates) {
+          pressingCost += plate.lineCost || 0;
+        }
+      }
+
+      // Calculate machine shop costs
+      if (machineOps && Array.isArray(machineOps)) {
+        for (const op of machineOps) {
+          machineShopCost += op.lineCost || 0;
+        }
+      }
+
+      const totalCost = materialCost + machineShopCost + pressingCost;
+
+      // Validate and create the costing
+      const parsed = insertTrussCostingSchema.safeParse({
+        ...costingData,
+        costingNumber,
+        createdById: userId,
+        materialCostPence: materialCost,
+        machineShopCostPence: machineShopCost,
+        pressingCostPence: pressingCost,
+        totalCostPence: totalCost,
+      });
+
+      if (!parsed.success) {
+        return res.status(400).json({ 
+          message: 'Invalid costing data', 
+          errors: parsed.error.errors 
+        });
+      }
+
+      const costing = await storage.createTrussCosting(parsed.data);
+
+      // Create nested timber items
+      if (timberItems && Array.isArray(timberItems)) {
+        for (let i = 0; i < timberItems.length; i++) {
+          const itemParsed = insertTrussCostingTimberItemSchema.safeParse({
+            ...timberItems[i],
+            trussCostingId: costing.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createTrussCostingTimberItem(itemParsed.data);
+          }
+        }
+      }
+
+      // Create nested nail plates
+      if (nailPlates && Array.isArray(nailPlates)) {
+        for (let i = 0; i < nailPlates.length; i++) {
+          const plateParsed = insertTrussCostingNailPlateSchema.safeParse({
+            ...nailPlates[i],
+            trussCostingId: costing.id,
+            sortOrder: i,
+          });
+          if (plateParsed.success) {
+            await storage.createTrussCostingNailPlate(plateParsed.data);
+          }
+        }
+      }
+
+      // Create nested machine operations
+      if (machineOps && Array.isArray(machineOps)) {
+        for (let i = 0; i < machineOps.length; i++) {
+          const opParsed = insertTrussCostingMachineOpSchema.safeParse({
+            ...machineOps[i],
+            trussCostingId: costing.id,
+            sortOrder: i,
+          });
+          if (opParsed.success) {
+            await storage.createTrussCostingMachineOp(opParsed.data);
+          }
+        }
+      }
+
+      // Return the full costing with relations
+      const fullCosting = await storage.getTrussCosting(costing.id);
+      res.status(201).json(fullCosting);
+    } catch (error) {
+      console.error('Error creating truss costing:', error);
+      res.status(500).json({ message: 'Failed to create truss costing' });
+    }
+  });
+
+  // PATCH /api/components/costings/:id - update existing costing
+  app.patch('/api/components/costings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const existingCosting = await storage.getTrussCosting(req.params.id);
+      if (!existingCosting) {
+        return res.status(404).json({ message: 'Truss costing not found' });
+      }
+
+      const { timberItems, nailPlates, machineOps, ...costingData } = req.body;
+
+      // Calculate totals if nested items are provided
+      let materialCost = existingCosting.materialCostPence;
+      let machineShopCost = existingCosting.machineShopCostPence;
+      let pressingCost = existingCosting.pressingCostPence;
+
+      // If new timber items are provided, replace and recalculate
+      if (timberItems && Array.isArray(timberItems)) {
+        await storage.deleteTrussCostingTimberItems(req.params.id);
+        materialCost = 0;
+        for (let i = 0; i < timberItems.length; i++) {
+          materialCost += timberItems[i].lineCost || 0;
+          const itemParsed = insertTrussCostingTimberItemSchema.safeParse({
+            ...timberItems[i],
+            trussCostingId: req.params.id,
+            sortOrder: i,
+          });
+          if (itemParsed.success) {
+            await storage.createTrussCostingTimberItem(itemParsed.data);
+          }
+        }
+      }
+
+      // If new nail plates are provided, replace and recalculate
+      if (nailPlates && Array.isArray(nailPlates)) {
+        await storage.deleteTrussCostingNailPlates(req.params.id);
+        pressingCost = 0;
+        for (let i = 0; i < nailPlates.length; i++) {
+          pressingCost += nailPlates[i].lineCost || 0;
+          const plateParsed = insertTrussCostingNailPlateSchema.safeParse({
+            ...nailPlates[i],
+            trussCostingId: req.params.id,
+            sortOrder: i,
+          });
+          if (plateParsed.success) {
+            await storage.createTrussCostingNailPlate(plateParsed.data);
+          }
+        }
+      }
+
+      // If new machine ops are provided, replace and recalculate
+      if (machineOps && Array.isArray(machineOps)) {
+        await storage.deleteTrussCostingMachineOps(req.params.id);
+        machineShopCost = 0;
+        for (let i = 0; i < machineOps.length; i++) {
+          machineShopCost += machineOps[i].lineCost || 0;
+          const opParsed = insertTrussCostingMachineOpSchema.safeParse({
+            ...machineOps[i],
+            trussCostingId: req.params.id,
+            sortOrder: i,
+          });
+          if (opParsed.success) {
+            await storage.createTrussCostingMachineOp(opParsed.data);
+          }
+        }
+      }
+
+      const totalCost = materialCost + machineShopCost + pressingCost;
+
+      // Update the main costing record
+      const updateData = {
+        ...costingData,
+        materialCostPence: materialCost,
+        machineShopCostPence: machineShopCost,
+        pressingCostPence: pressingCost,
+        totalCostPence: totalCost,
+      };
+
+      await storage.updateTrussCosting(req.params.id, updateData);
+
+      // Return the full updated costing with relations
+      const fullCosting = await storage.getTrussCosting(req.params.id);
+      res.json(fullCosting);
+    } catch (error) {
+      console.error('Error updating truss costing:', error);
+      res.status(500).json({ message: 'Failed to update truss costing' });
+    }
+  });
+
+  // DELETE /api/components/costings/:id - delete costing
+  app.delete('/api/components/costings/:id', isAuthenticated, async (req, res) => {
+    try {
+      const existingCosting = await storage.getTrussCosting(req.params.id);
+      if (!existingCosting) {
+        return res.status(404).json({ message: 'Truss costing not found' });
+      }
+
+      // Delete related items first (cascade manually to be safe)
+      await storage.deleteTrussCostingTimberItems(req.params.id);
+      await storage.deleteTrussCostingNailPlates(req.params.id);
+      await storage.deleteTrussCostingMachineOps(req.params.id);
+      
+      // Delete the main costing
+      await storage.deleteTrussCosting(req.params.id);
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error('Error deleting truss costing:', error);
+      res.status(500).json({ message: 'Failed to delete truss costing' });
     }
   });
 

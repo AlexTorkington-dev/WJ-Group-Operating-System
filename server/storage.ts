@@ -18,6 +18,15 @@ import {
   quotes,
   quoteLineItems,
   quoteHistory,
+  componentTimberProducts,
+  componentNailPlates,
+  componentMachines,
+  componentTimberLengths,
+  trussCostings,
+  trussCostingTimberItems,
+  trussCostingNailPlates,
+  trussCostingMachineOps,
+  trussCostingDrawings,
   type User,
   type UpsertUser,
   type Company,
@@ -55,6 +64,22 @@ import {
   type QuoteHistory,
   type InsertQuoteHistory,
   type QuoteWithRelations,
+  type ComponentTimberProduct,
+  type InsertComponentTimberProduct,
+  type ComponentNailPlate,
+  type InsertComponentNailPlate,
+  type ComponentMachine,
+  type InsertComponentMachine,
+  type ComponentTimberLength,
+  type TrussCosting,
+  type InsertTrussCosting,
+  type TrussCostingTimberItem,
+  type InsertTrussCostingTimberItem,
+  type TrussCostingNailPlate,
+  type InsertTrussCostingNailPlate,
+  type TrussCostingMachineOp,
+  type InsertTrussCostingMachineOp,
+  type TrussCostingWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
@@ -239,6 +264,44 @@ export interface IStorage {
   // Quote History operations
   getQuoteHistory(quoteId: string): Promise<QuoteHistory[]>;
   createQuoteHistory(history: InsertQuoteHistory): Promise<QuoteHistory>;
+
+  // WJ Components - Timber Products operations
+  getActiveTimberProducts(): Promise<ComponentTimberProduct[]>;
+  getTimberProduct(id: string): Promise<ComponentTimberProduct | undefined>;
+
+  // WJ Components - Nail Plates operations
+  getActiveNailPlates(): Promise<ComponentNailPlate[]>;
+  getNailPlate(id: string): Promise<ComponentNailPlate | undefined>;
+
+  // WJ Components - Machines operations
+  getActiveMachines(): Promise<ComponentMachine[]>;
+  getMachine(id: string): Promise<ComponentMachine | undefined>;
+
+  // WJ Components - Timber Lengths operations
+  getTimberLengths(): Promise<ComponentTimberLength[]>;
+
+  // WJ Components - Truss Costings operations
+  getAllTrussCostings(params?: { limit?: number; offset?: number }): Promise<{ costings: TrussCostingWithRelations[]; total: number }>;
+  getTrussCosting(id: string): Promise<TrussCostingWithRelations | undefined>;
+  createTrussCosting(costing: InsertTrussCosting): Promise<TrussCosting>;
+  updateTrussCosting(id: string, costing: Partial<InsertTrussCosting>): Promise<TrussCosting>;
+  deleteTrussCosting(id: string): Promise<void>;
+  getNextTrussCostingNumber(): Promise<string>;
+
+  // WJ Components - Truss Costing Timber Items operations
+  getTrussCostingTimberItems(costingId: string): Promise<TrussCostingTimberItem[]>;
+  createTrussCostingTimberItem(item: InsertTrussCostingTimberItem): Promise<TrussCostingTimberItem>;
+  deleteTrussCostingTimberItems(costingId: string): Promise<void>;
+
+  // WJ Components - Truss Costing Nail Plates operations
+  getTrussCostingNailPlates(costingId: string): Promise<TrussCostingNailPlate[]>;
+  createTrussCostingNailPlate(item: InsertTrussCostingNailPlate): Promise<TrussCostingNailPlate>;
+  deleteTrussCostingNailPlates(costingId: string): Promise<void>;
+
+  // WJ Components - Truss Costing Machine Ops operations
+  getTrussCostingMachineOps(costingId: string): Promise<TrussCostingMachineOp[]>;
+  createTrussCostingMachineOp(item: InsertTrussCostingMachineOp): Promise<TrussCostingMachineOp>;
+  deleteTrussCostingMachineOps(costingId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1853,6 +1916,223 @@ export class DatabaseStorage implements IStorage {
   async createQuoteHistory(history: InsertQuoteHistory): Promise<QuoteHistory> {
     const [created] = await db.insert(quoteHistory).values(history).returning();
     return created;
+  }
+
+  // WJ Components - Timber Products operations
+  async getActiveTimberProducts(): Promise<ComponentTimberProduct[]> {
+    return await db
+      .select()
+      .from(componentTimberProducts)
+      .where(eq(componentTimberProducts.isActive, true))
+      .orderBy(componentTimberProducts.stockReference);
+  }
+
+  async getTimberProduct(id: string): Promise<ComponentTimberProduct | undefined> {
+    const [product] = await db
+      .select()
+      .from(componentTimberProducts)
+      .where(eq(componentTimberProducts.id, id));
+    return product;
+  }
+
+  // WJ Components - Nail Plates operations
+  async getActiveNailPlates(): Promise<ComponentNailPlate[]> {
+    return await db
+      .select()
+      .from(componentNailPlates)
+      .where(eq(componentNailPlates.isActive, true))
+      .orderBy(componentNailPlates.plateSize);
+  }
+
+  async getNailPlate(id: string): Promise<ComponentNailPlate | undefined> {
+    const [plate] = await db
+      .select()
+      .from(componentNailPlates)
+      .where(eq(componentNailPlates.id, id));
+    return plate;
+  }
+
+  // WJ Components - Machines operations
+  async getActiveMachines(): Promise<ComponentMachine[]> {
+    return await db
+      .select()
+      .from(componentMachines)
+      .where(eq(componentMachines.isActive, true))
+      .orderBy(componentMachines.sortOrder);
+  }
+
+  async getMachine(id: string): Promise<ComponentMachine | undefined> {
+    const [machine] = await db
+      .select()
+      .from(componentMachines)
+      .where(eq(componentMachines.id, id));
+    return machine;
+  }
+
+  // WJ Components - Timber Lengths operations
+  async getTimberLengths(): Promise<ComponentTimberLength[]> {
+    return await db
+      .select()
+      .from(componentTimberLengths)
+      .where(eq(componentTimberLengths.isActive, true))
+      .orderBy(componentTimberLengths.lengthMm);
+  }
+
+  // WJ Components - Truss Costings operations
+  async getAllTrussCostings(params?: { limit?: number; offset?: number }): Promise<{ costings: TrussCostingWithRelations[]; total: number }> {
+    const limit = params?.limit || 50;
+    const offset = params?.offset || 0;
+
+    const [countResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(trussCostings);
+    
+    const total = Number(countResult?.count || 0);
+
+    const results = await db
+      .select({
+        costing: trussCostings,
+        company: companies,
+        contact: contacts,
+        createdBy: users,
+      })
+      .from(trussCostings)
+      .leftJoin(companies, eq(trussCostings.companyId, companies.id))
+      .leftJoin(contacts, eq(trussCostings.contactId, contacts.id))
+      .leftJoin(users, eq(trussCostings.createdById, users.id))
+      .orderBy(desc(trussCostings.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const costings = results.map(r => ({
+      ...r.costing,
+      company: r.company,
+      contact: r.contact,
+      createdBy: r.createdBy,
+    }));
+
+    return { costings, total };
+  }
+
+  async getTrussCosting(id: string): Promise<TrussCostingWithRelations | undefined> {
+    const [result] = await db
+      .select({
+        costing: trussCostings,
+        company: companies,
+        contact: contacts,
+        createdBy: users,
+      })
+      .from(trussCostings)
+      .leftJoin(companies, eq(trussCostings.companyId, companies.id))
+      .leftJoin(contacts, eq(trussCostings.contactId, contacts.id))
+      .leftJoin(users, eq(trussCostings.createdById, users.id))
+      .where(eq(trussCostings.id, id));
+
+    if (!result) return undefined;
+
+    const [timberItems, nailPlates, machineOps, drawings] = await Promise.all([
+      this.getTrussCostingTimberItems(id),
+      this.getTrussCostingNailPlates(id),
+      this.getTrussCostingMachineOps(id),
+      db.select().from(trussCostingDrawings).where(eq(trussCostingDrawings.trussCostingId, id)),
+    ]);
+
+    return {
+      ...result.costing,
+      company: result.company,
+      contact: result.contact,
+      createdBy: result.createdBy,
+      timberItems,
+      nailPlates,
+      machineOps,
+      drawings,
+    };
+  }
+
+  async createTrussCosting(costing: InsertTrussCosting): Promise<TrussCosting> {
+    const [created] = await db.insert(trussCostings).values(costing).returning();
+    return created;
+  }
+
+  async updateTrussCosting(id: string, costing: Partial<InsertTrussCosting>): Promise<TrussCosting> {
+    const [updated] = await db
+      .update(trussCostings)
+      .set({ ...costing, updatedAt: new Date() })
+      .where(eq(trussCostings.id, id))
+      .returning();
+    if (!updated) throw new Error("Truss costing not found");
+    return updated;
+  }
+
+  async deleteTrussCosting(id: string): Promise<void> {
+    const result = await db.delete(trussCostings).where(eq(trussCostings.id, id)).returning();
+    if (result.length === 0) throw new Error("Truss costing not found");
+  }
+
+  async getNextTrussCostingNumber(): Promise<string> {
+    const year = new Date().getFullYear().toString().slice(-2);
+    
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(trussCostings)
+      .where(sql`EXTRACT(YEAR FROM ${trussCostings.createdAt}) = EXTRACT(YEAR FROM CURRENT_DATE)`);
+    
+    const nextNum = Number(result?.count || 0) + 1;
+    return `WJ-TC-${year}-${nextNum.toString().padStart(4, '0')}`;
+  }
+
+  // WJ Components - Truss Costing Timber Items operations
+  async getTrussCostingTimberItems(costingId: string): Promise<TrussCostingTimberItem[]> {
+    return await db
+      .select()
+      .from(trussCostingTimberItems)
+      .where(eq(trussCostingTimberItems.trussCostingId, costingId))
+      .orderBy(trussCostingTimberItems.sortOrder);
+  }
+
+  async createTrussCostingTimberItem(item: InsertTrussCostingTimberItem): Promise<TrussCostingTimberItem> {
+    const [created] = await db.insert(trussCostingTimberItems).values(item).returning();
+    return created;
+  }
+
+  async deleteTrussCostingTimberItems(costingId: string): Promise<void> {
+    await db.delete(trussCostingTimberItems).where(eq(trussCostingTimberItems.trussCostingId, costingId));
+  }
+
+  // WJ Components - Truss Costing Nail Plates operations
+  async getTrussCostingNailPlates(costingId: string): Promise<TrussCostingNailPlate[]> {
+    return await db
+      .select()
+      .from(trussCostingNailPlates)
+      .where(eq(trussCostingNailPlates.trussCostingId, costingId))
+      .orderBy(trussCostingNailPlates.sortOrder);
+  }
+
+  async createTrussCostingNailPlate(item: InsertTrussCostingNailPlate): Promise<TrussCostingNailPlate> {
+    const [created] = await db.insert(trussCostingNailPlates).values(item).returning();
+    return created;
+  }
+
+  async deleteTrussCostingNailPlates(costingId: string): Promise<void> {
+    await db.delete(trussCostingNailPlates).where(eq(trussCostingNailPlates.trussCostingId, costingId));
+  }
+
+  // WJ Components - Truss Costing Machine Ops operations
+  async getTrussCostingMachineOps(costingId: string): Promise<TrussCostingMachineOp[]> {
+    return await db
+      .select()
+      .from(trussCostingMachineOps)
+      .where(eq(trussCostingMachineOps.trussCostingId, costingId))
+      .orderBy(trussCostingMachineOps.sortOrder);
+  }
+
+  async createTrussCostingMachineOp(item: InsertTrussCostingMachineOp): Promise<TrussCostingMachineOp> {
+    const [created] = await db.insert(trussCostingMachineOps).values(item).returning();
+    return created;
+  }
+
+  async deleteTrussCostingMachineOps(costingId: string): Promise<void> {
+    await db.delete(trussCostingMachineOps).where(eq(trussCostingMachineOps.trussCostingId, costingId));
   }
 }
 
