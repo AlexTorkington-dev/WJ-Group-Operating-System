@@ -79,6 +79,8 @@ import {
   type InsertTrussCostingNailPlate,
   type TrussCostingMachineOp,
   type InsertTrussCostingMachineOp,
+  type TrussCostingDrawing,
+  type InsertTrussCostingDrawing,
   type TrussCostingWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
@@ -302,6 +304,12 @@ export interface IStorage {
   getTrussCostingMachineOps(costingId: string): Promise<TrussCostingMachineOp[]>;
   createTrussCostingMachineOp(item: InsertTrussCostingMachineOp): Promise<TrussCostingMachineOp>;
   deleteTrussCostingMachineOps(costingId: string): Promise<void>;
+
+  // WJ Components - Truss Costing Drawings operations
+  getTrussCostingDrawings(trussCostingId: string): Promise<TrussCostingDrawing[]>;
+  getTrussCostingDrawing(id: string): Promise<TrussCostingDrawing | undefined>;
+  createTrussCostingDrawing(drawing: InsertTrussCostingDrawing): Promise<TrussCostingDrawing>;
+  deleteTrussCostingDrawing(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2133,6 +2141,32 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTrussCostingMachineOps(costingId: string): Promise<void> {
     await db.delete(trussCostingMachineOps).where(eq(trussCostingMachineOps.trussCostingId, costingId));
+  }
+
+  // WJ Components - Truss Costing Drawings operations
+  async getTrussCostingDrawings(trussCostingId: string): Promise<TrussCostingDrawing[]> {
+    return await db
+      .select()
+      .from(trussCostingDrawings)
+      .where(eq(trussCostingDrawings.trussCostingId, trussCostingId))
+      .orderBy(desc(trussCostingDrawings.createdAt));
+  }
+
+  async getTrussCostingDrawing(id: string): Promise<TrussCostingDrawing | undefined> {
+    const [drawing] = await db.select().from(trussCostingDrawings).where(eq(trussCostingDrawings.id, id));
+    return drawing;
+  }
+
+  async createTrussCostingDrawing(drawing: InsertTrussCostingDrawing): Promise<TrussCostingDrawing> {
+    const [created] = await db.insert(trussCostingDrawings).values(drawing).returning();
+    return created;
+  }
+
+  async deleteTrussCostingDrawing(id: string): Promise<void> {
+    const result = await db.delete(trussCostingDrawings).where(eq(trussCostingDrawings.id, id)).returning();
+    if (result.length === 0) {
+      throw new Error("Drawing not found");
+    }
   }
 }
 

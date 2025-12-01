@@ -2799,6 +2799,158 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET /api/components/costings/:id/drawings - list all drawings for a costing
+  app.get('/api/components/costings/:id/drawings', isAuthenticated, async (req, res) => {
+    try {
+      const drawings = await storage.getTrussCostingDrawings(req.params.id);
+      res.json(drawings);
+    } catch (error) {
+      console.error("Error fetching drawings:", error);
+      res.status(500).json({ message: "Failed to fetch drawings" });
+    }
+  });
+
+  // POST /api/components/costings/:id/drawings/upload - upload a drawing
+  app.post('/api/components/costings/:id/drawings/upload', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const costing = await storage.getTrussCosting(req.params.id);
+      if (!costing) {
+        return res.status(404).json({ message: "Truss costing not found" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      // Validate file size (max 10MB)
+      const maxSize = 10 * 1024 * 1024;
+      if (req.file.size > maxSize) {
+        return res.status(400).json({ message: "File size must be less than 10MB" });
+      }
+
+      // Validate file type - PDF, DWG, DXF, and image files
+      const allowedTypes = [
+        'application/pdf',
+        'application/acad',
+        'application/x-dwg',
+        'application/x-autocad',
+        'image/x-dwg',
+        'image/vnd.dwg',
+        'application/dxf',
+        'application/x-dxf',
+        'image/vnd.dxf',
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+      ];
+
+      // Also check by file extension for CAD files (MIME type detection can be unreliable)
+      const fileName = req.file.originalname.toLowerCase();
+      const hasAllowedExtension = 
+        fileName.endsWith('.pdf') ||
+        fileName.endsWith('.dwg') ||
+        fileName.endsWith('.dxf') ||
+        fileName.endsWith('.png') ||
+        fileName.endsWith('.jpg') ||
+        fileName.endsWith('.jpeg');
+
+      if (!allowedTypes.includes(req.file.mimetype) && !hasAllowedExtension) {
+        return res.status(400).json({ 
+          message: "File type not supported. Please upload PDF, DWG, DXF, PNG, JPG, or JPEG files" 
+        });
+      }
+
+      // Upload to object storage
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+      
+      const storedFileName = `${Date.now()}-${req.file.originalname}`;
+      const filePath = `.private/truss-drawings/${req.params.id}/${storedFileName}`;
+      
+      const { ok, error } = await client.uploadFromBytes(filePath, req.file.buffer);
+      
+      if (!ok) {
+        console.error("Error uploading to storage:", error);
+        return res.status(500).json({ message: "Failed to upload file to storage" });
+      }
+
+      // Create drawing record
+      const drawing = await storage.createTrussCostingDrawing({
+        trussCostingId: req.params.id,
+        fileName: req.file.originalname,
+        fileUrl: filePath,
+        fileSize: req.file.size,
+        fileType: req.file.mimetype,
+        uploadedById: req.user.id,
+      });
+
+      res.json(drawing);
+    } catch (error) {
+      console.error("Error uploading drawing:", error);
+      res.status(500).json({ message: "Failed to upload drawing" });
+    }
+  });
+
+  // GET /api/components/costings/:id/drawings/:drawingId/download - download a drawing
+  app.get('/api/components/costings/:id/drawings/:drawingId/download', isAuthenticated, async (req, res) => {
+    try {
+      const drawing = await storage.getTrussCostingDrawing(req.params.drawingId);
+      if (!drawing) {
+        return res.status(404).json({ message: "Drawing not found" });
+      }
+
+      const { Client } = await import('@replit/object-storage');
+      const client = new Client({
+        bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+      });
+
+      const { ok, value, error } = await client.downloadAsBytes(drawing.fileUrl);
+      
+      if (!ok || !value) {
+        console.error("Error downloading file:", error);
+        return res.status(500).json({ message: "Failed to download file" });
+      }
+
+      const contentType = drawing.fileType || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${drawing.fileName}"`);
+      res.send(value);
+    } catch (error) {
+      console.error("Error downloading drawing:", error);
+      res.status(500).json({ message: "Failed to download drawing" });
+    }
+  });
+
+  // DELETE /api/components/costings/:id/drawings/:drawingId - delete a drawing
+  app.delete('/api/components/costings/:id/drawings/:drawingId', isAuthenticated, async (req, res) => {
+    try {
+      const drawing = await storage.getTrussCostingDrawing(req.params.drawingId);
+      if (!drawing) {
+        return res.status(404).json({ message: "Drawing not found" });
+      }
+
+      // Delete file from object storage
+      try {
+        const { Client } = await import('@replit/object-storage');
+        const client = new Client({
+          bucketId: process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID
+        });
+        await client.delete(drawing.fileUrl);
+      } catch (error) {
+        console.error("Error deleting file from storage:", error);
+      }
+
+      // Delete drawing record
+      await storage.deleteTrussCostingDrawing(req.params.drawingId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting drawing:", error);
+      res.status(500).json({ message: "Failed to delete drawing" });
+    }
+  });
+
   // Helper function to recalculate quote totals
   async function recalculateQuoteTotals(quoteId: string) {
     const lineItems = await storage.getQuoteLineItems(quoteId);
