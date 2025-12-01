@@ -143,23 +143,48 @@ function calculateLineLength(start: { x: number; y: number }, end: { x: number; 
   return Math.sqrt(dx * dx + dy * dy);
 }
 
+function tryDecodeBuffer(buffer: Buffer): string {
+  const utf8String = buffer.toString('utf-8');
+  if (!utf8String.includes('\uFFFD')) {
+    return utf8String;
+  }
+  
+  const latin1String = buffer.toString('latin1');
+  return latin1String;
+}
+
 export async function extractFromDXF(
   fileContent: Buffer,
   timberProducts: ComponentTimberProduct[]
 ): Promise<ExtractionResult> {
   try {
     const parser = new DxfParser();
-    const dxfString = fileContent.toString('utf-8');
-    const dxf = parser.parseSync(dxfString);
+    const dxfString = tryDecodeBuffer(fileContent);
     
-    if (!dxf || !dxf.entities) {
+    let dxf;
+    try {
+      dxf = parser.parseSync(dxfString);
+    } catch (parseError: any) {
+      console.error('[DXF Extraction] Parse error:', parseError.message);
       return {
         success: false,
         method: 'dxf',
         components: [],
-        error: 'Failed to parse DXF file or no entities found',
+        error: `DXF parsing failed: ${parseError.message}. The file may be corrupted or in a non-standard format.`,
       };
     }
+    
+    if (!dxf || !dxf.entities) {
+      console.warn('[DXF Extraction] No entities found in DXF file');
+      return {
+        success: false,
+        method: 'dxf',
+        components: [],
+        error: 'No drawing entities found in the DXF file. The file may be empty or in an incompatible format.',
+      };
+    }
+    
+    console.log(`[DXF Extraction] Found ${dxf.entities.length} entities`);
     
     const textEntities: Array<{ text: string; x: number; y: number; layer: string }> = [];
     const lineEntities: Array<{ start: { x: number; y: number }; end: { x: number; y: number }; layer: string; length: number }> = [];
@@ -423,25 +448,43 @@ Only return the JSON array, no other text.`,
     let itemCounts = { top_spar: 0, bottom_spar: 0, brace: 0, noggin: 0 };
     
     for (const parsed of parsedComponents) {
-      const itemType = parsed.itemType as 'top_spar' | 'bottom_spar' | 'brace' | 'noggin' || 'brace';
+      const validItemTypes = ['top_spar', 'bottom_spar', 'brace', 'noggin'];
+      const itemType = (validItemTypes.includes(parsed.itemType) ? parsed.itemType : 'brace') as 'top_spar' | 'bottom_spar' | 'brace' | 'noggin';
+      
+      const dimWidth = typeof parsed.dimensionWidth === 'number' && parsed.dimensionWidth > 0 && parsed.dimensionWidth < 500 
+        ? parsed.dimensionWidth : null;
+      const dimHeight = typeof parsed.dimensionHeight === 'number' && parsed.dimensionHeight > 0 && parsed.dimensionHeight < 500 
+        ? parsed.dimensionHeight : null;
+      
+      const lengthMm = typeof parsed.lengthMm === 'number' && parsed.lengthMm >= 100 && parsed.lengthMm <= 15000 
+        ? Math.round(parsed.lengthMm) : 1000;
+      
+      const quantity = typeof parsed.quantity === 'number' && parsed.quantity >= 1 && parsed.quantity <= 100 
+        ? Math.round(parsed.quantity) : 1;
+      
+      const confidence = typeof parsed.confidence === 'number' && parsed.confidence >= 0 && parsed.confidence <= 1 
+        ? parsed.confidence : 0.6;
+      
       itemCounts[itemType]++;
       
-      const match = matchTimberProduct(parsed.dimensionWidth, parsed.dimensionHeight, timberProducts);
+      const match = matchTimberProduct(dimWidth, dimHeight, timberProducts);
       
       components.push({
         itemType,
         itemNumber: itemCounts[itemType],
-        lengthMm: parsed.lengthMm || 1000,
-        quantity: parsed.quantity || 1,
-        dimensionWidth: parsed.dimensionWidth || null,
-        dimensionHeight: parsed.dimensionHeight || null,
-        dimensionText: parsed.dimensionWidth && parsed.dimensionHeight 
-          ? `${parsed.dimensionWidth} x ${parsed.dimensionHeight}`
+        lengthMm,
+        quantity,
+        dimensionWidth: dimWidth,
+        dimensionHeight: dimHeight,
+        dimensionText: dimWidth && dimHeight 
+          ? `${dimWidth} x ${dimHeight}`
           : 'Unknown',
         matchedProductId: match?.productId || null,
-        confidence: parsed.confidence || 0.7,
+        confidence,
       });
     }
+    
+    console.log(`[PDF Vision] Extracted ${components.length} valid components from AI response`);
     
     return {
       success: true,
