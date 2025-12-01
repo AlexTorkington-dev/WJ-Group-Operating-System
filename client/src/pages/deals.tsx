@@ -63,9 +63,7 @@ import { DivisionBadge } from "@/components/division-badge";
 const DEAL_STAGES = [
   { value: "leads", label: "Leads" },
   { value: "qualified", label: "Qualified" },
-  { value: "proposal", label: "Proposal" },
   { value: "quoted", label: "Quoted" },
-  { value: "negotiation", label: "Negotiation" },
   { value: "closed_won", label: "Closed Won" },
   { value: "closed_lost", label: "Closed Lost" },
 ];
@@ -480,13 +478,13 @@ export default function Deals() {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-visible">
+          <div className="flex gap-3 overflow-x-scroll pb-4 scrollbar-visible">
             {DEAL_STAGES.map((stage) => {
               const stageDeals = getStageDeals(stage.value);
               const stageValue = stageDeals.reduce((sum, deal) => sum + deal.value, 0);
 
               return (
-                <Card key={stage.value} className="flex-shrink-0 w-72" data-testid={`stage-column-${stage.value}`}>
+                <Card key={stage.value} className="flex-shrink-0 w-52 lg:w-56 xl:w-64" data-testid={`stage-column-${stage.value}`}>
                   <CardHeader className="space-y-1">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-base">{stage.label}</CardTitle>
