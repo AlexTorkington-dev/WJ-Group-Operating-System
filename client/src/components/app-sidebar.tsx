@@ -188,11 +188,11 @@ export function AppSidebar() {
             variant="ghost"
             size="sm"
             className="w-full justify-start gap-2 text-muted-foreground hover:text-foreground"
-            onClick={() => setShowModuleSelector(true)}
+            onClick={() => setLocation("/")}
             data-testid="button-back-to-modules"
           >
             <ChevronLeft className="h-4 w-4" />
-            {!isCollapsed && <span>All Modules</span>}
+            {!isCollapsed && <span>Select Module</span>}
           </Button>
         </div>
 
