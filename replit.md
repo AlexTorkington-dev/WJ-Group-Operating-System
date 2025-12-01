@@ -22,6 +22,21 @@ The frontend is built with React 18, TypeScript, and Vite, using Wouter for clie
 - Nullable value support with explicit "Clear selection" option
 - Real-time search with keyboard navigation
 
+**UI/UX Components (December 2025 Modernization):**
+- **PageHeader**: Consistent page headers with title, description, icon, and optional action buttons
+- **PageSection**: Content sections with optional titles and descriptions for better visual hierarchy
+- **StatCard**: Metric display cards with variants (blue/green/orange/red) for dashboards
+- **DataTable**: Enhanced data tables with sorting, filtering, column visibility, and pagination
+- **StatusBadge**: Status taxonomy with 5 variants (default, success, warning, error, info)
+- **CommandPalette**: Quick navigation with Cmd+K/Ctrl+K keyboard shortcut, searchable modules and actions
+- **DivisionBadge**: Division-specific styling with brand colors (DeckWright orange, FireWright red, Timber green, Components blue)
+
+**Design Tokens in index.css:**
+- Division colors: `--division-deckwright`, `--division-firewright`, `--division-timber`, `--division-components`
+- Status colors: `--status-success`, `--status-warning`, `--status-error`, `--status-info`
+- Animation tokens: `--transition-fast` (150ms), `--transition-normal` (200ms), `--transition-slow` (300ms)
+- Utility classes: `transition-all-fast`, `transition-all-normal`, `transition-all-slow` for micro-interactions
+
 ### Backend Architecture
 
 The backend is developed with Express.js, Node.js, TypeScript, and ESM modules. It exposes a RESTful API with session-based authentication using secure cookie storage and middleware for logging and error handling. The data layer uses Drizzle ORM for type-safe interactions with PostgreSQL, employing a schema-first approach with TypeScript and Zod for runtime validation.
