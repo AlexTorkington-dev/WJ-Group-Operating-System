@@ -19,17 +19,25 @@ export default function CostingOverview() {
             <Card className="cursor-pointer hover-elevate transition-all">
               <CardHeader>
                 <div className="flex items-center gap-4">
-                  <div 
-                    className="flex h-12 w-12 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${division.color}20` }}
-                  >
-                    <division.icon 
-                      className="h-6 w-6" 
-                      style={{ color: division.color }}
+                  {division.logo ? (
+                    <img 
+                      src={division.logo} 
+                      alt={`${division.title} logo`}
+                      className="h-10 w-auto object-contain"
                     />
-                  </div>
+                  ) : (
+                    <div 
+                      className="flex h-12 w-12 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: `${division.color}20` }}
+                    >
+                      <division.icon 
+                        className="h-6 w-6" 
+                        style={{ color: division.color }}
+                      />
+                    </div>
+                  )}
                   <div className="flex-1">
-                    <CardTitle className="flex items-center justify-between">
+                    <CardTitle className="flex items-center justify-between gap-2">
                       {division.title}
                       <ArrowRight className="h-4 w-4 text-muted-foreground" />
                     </CardTitle>

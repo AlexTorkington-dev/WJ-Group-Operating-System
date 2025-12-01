@@ -27,6 +27,11 @@ import {
   Construction
 } from "lucide-react";
 
+import deckwrightLogo from "@assets/image_1764628224152.png";
+import firewrightLogo from "@assets/image_1764628238547.png";
+import timberTreatmentsLogo from "@assets/image_1764628231635.png";
+import componentsLogo from "@assets/image_1764628207348.png";
+
 export type Section = "home" | "crm" | "sop" | "costing";
 export type CostingDivision = "deckwright" | "firewright" | "timber-treatments" | "components";
 
@@ -54,6 +59,7 @@ export interface CostingDivisionConfig {
   description: string;
   icon: LucideIcon;
   color: string;
+  logo?: string;
   menuItems: MenuItem[];
 }
 
@@ -124,6 +130,7 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
     description: "Decking & Timber Products",
     icon: Layers,
     color: "hsl(25 95% 53%)",
+    logo: deckwrightLogo,
     menuItems: [
       { title: "Dashboard", url: "/costing/deckwright", icon: Home },
       { title: "Products", url: "/costing/deckwright/products", icon: Package },
@@ -137,6 +144,7 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
     description: "Fire Retardant Solutions",
     icon: Flame,
     color: "hsl(0 84% 60%)",
+    logo: firewrightLogo,
     menuItems: [
       { title: "Dashboard", url: "/costing/firewright", icon: Home },
       { title: "Products", url: "/costing/firewright/products", icon: Package },
@@ -150,6 +158,7 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
     description: "Wood Treatment Services",
     icon: TreeDeciduous,
     color: "hsl(142 76% 36%)",
+    logo: timberTreatmentsLogo,
     menuItems: [
       { title: "Dashboard", url: "/costing/timber-treatments", icon: Home },
       { title: "Products", url: "/costing/timber-treatments/products", icon: Package },
@@ -163,6 +172,7 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
     description: "Component Manufacturing",
     icon: Blocks,
     color: "hsl(221 83% 53%)",
+    logo: componentsLogo,
     menuItems: [
       { title: "Dashboard", url: "/costing/components", icon: Home },
       { title: "Saved Costings", url: "/costing/components/costings", icon: ClipboardList },

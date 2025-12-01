@@ -27,15 +27,23 @@ export default function DivisionDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <div 
-          className="flex h-12 w-12 items-center justify-center rounded-lg"
-          style={{ backgroundColor: `${division.color}20` }}
-        >
-          <division.icon 
-            className="h-6 w-6" 
-            style={{ color: division.color }}
+        {division.logo ? (
+          <img 
+            src={division.logo} 
+            alt={`${division.title} logo`}
+            className="h-10 w-auto object-contain"
           />
-        </div>
+        ) : (
+          <div 
+            className="flex h-12 w-12 items-center justify-center rounded-lg"
+            style={{ backgroundColor: `${division.color}20` }}
+          >
+            <division.icon 
+              className="h-6 w-6" 
+              style={{ color: division.color }}
+            />
+          </div>
+        )}
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-page-title">
             {division.title}
