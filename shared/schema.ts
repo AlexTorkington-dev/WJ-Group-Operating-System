@@ -9,6 +9,7 @@ import {
   integer,
   boolean,
   real,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1249,4 +1250,342 @@ export interface TrussCostingWithRelations extends TrussCosting {
   timberItems?: TrussCostingTimberItem[];
   nailPlates?: TrussCostingNailPlate[];
   machineOps?: TrussCostingMachineOp[];
+}
+
+// ============================================
+// I-BEAM COSTING SYSTEM
+// ============================================
+
+// I-Beam Rail Products - rails with dimensions and cost per m³
+export const componentIBeamRails = pgTable("component_ibeam_rails", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stockReference: varchar("stock_reference", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 255 }).notNull(),
+  widthMm: integer("width_mm").notNull(), // Rail width in mm (e.g., 20, 30, 46, 60)
+  heightMm: integer("height_mm").notNull(), // Rail height in mm (e.g., 30, 46, 60)
+  gaugeMm: numeric("gauge_mm", { precision: 10, scale: 3 }), // Gauge/thickness in mm
+  costPricePerM3Pence: integer("cost_price_per_m3_pence").notNull().default(0), // Cost per m³ in pence (e.g., 407 = £4.07/m³)
+  stockLengthM: numeric("stock_length_m", { precision: 5, scale: 2 }).default("3.6"), // Standard stock length in metres
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("component_ibeam_rails_stock_ref_idx").on(table.stockReference),
+  index("component_ibeam_rails_dimensions_idx").on(table.widthMm, table.heightMm),
+]);
+
+export const insertComponentIBeamRailSchema = createInsertSchema(componentIBeamRails).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentIBeamRail = z.infer<typeof insertComponentIBeamRailSchema>;
+export type ComponentIBeamRail = typeof componentIBeamRails.$inferSelect;
+
+// OSB Board Products - OSB sheets with dimensions and cost per board
+export const componentOsbBoards = pgTable("component_osb_boards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stockReference: varchar("stock_reference", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 255 }).notNull(),
+  thicknessMm: integer("thickness_mm").notNull(), // OSB thickness in mm (e.g., 9, 11, 15, 18)
+  sheetLengthMm: integer("sheet_length_mm").notNull().default(2440), // Standard sheet length in mm
+  sheetWidthMm: integer("sheet_width_mm").notNull().default(1220), // Standard sheet width in mm
+  costPricePence: integer("cost_price_pence").notNull().default(0), // Cost per board in pence
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("component_osb_boards_stock_ref_idx").on(table.stockReference),
+  index("component_osb_boards_thickness_idx").on(table.thicknessMm),
+]);
+
+export const insertComponentOsbBoardSchema = createInsertSchema(componentOsbBoards).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentOsbBoard = z.infer<typeof insertComponentOsbBoardSchema>;
+export type ComponentOsbBoard = typeof componentOsbBoards.$inferSelect;
+
+// Resin Products - resin pricing for I-beam assembly
+export const componentResinProducts = pgTable("component_resin_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stockReference: varchar("stock_reference", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 255 }).notNull(),
+  costPricePerUnitPence: integer("cost_price_per_unit_pence").notNull().default(19), // Cost per unit/application in pence (e.g., £0.19)
+  unitType: varchar("unit_type", { length: 50 }).default("application"), // application, litre, etc.
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertComponentResinProductSchema = createInsertSchema(componentResinProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentResinProduct = z.infer<typeof insertComponentResinProductSchema>;
+export type ComponentResinProduct = typeof componentResinProducts.$inferSelect;
+
+// I-Beam Labour Rates - hourly rates for different operations
+export const componentIBeamLabourRates = pgTable("component_ibeam_labour_rates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  operationType: varchar("operation_type", { length: 50 }).notNull().unique(), // setup, stapling, cuts, osb_cnc, stacking, sorting
+  description: varchar("description", { length: 255 }).notNull(),
+  ratePerHourPence: integer("rate_per_hour_pence").notNull().default(1500), // £15/hour = 1500 pence
+  defaultMinutesPerUnit: numeric("default_minutes_per_unit", { precision: 5, scale: 2 }).default("1.0"), // Default time per operation
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertComponentIBeamLabourRateSchema = createInsertSchema(componentIBeamLabourRates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertComponentIBeamLabourRate = z.infer<typeof insertComponentIBeamLabourRateSchema>;
+export type ComponentIBeamLabourRate = typeof componentIBeamLabourRates.$inferSelect;
+
+// I-Beam Costings - main costing header table
+export const ibeamCostings = pgTable("ibeam_costings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  costingNumber: varchar("costing_number", { length: 50 }).notNull().unique(), // e.g., WJ-IB-24-0001
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  
+  // Customer/project details (optional)
+  companyId: varchar("company_id").references(() => companies.id, { onDelete: 'set null' }),
+  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: 'set null' }),
+  projectReference: varchar("project_reference", { length: 100 }),
+  
+  // Kit options
+  isWallKit: boolean("is_wall_kit").default(false), // Wall kit Y/N
+  totalLengthKitMm: integer("total_length_kit_mm"), // Total length for kit
+  scrapPercentage: numeric("scrap_percentage", { precision: 5, scale: 2 }).default("5.0"), // Scrap % (default 5%)
+  numberOfBeams: integer("number_of_beams").default(1),
+  
+  // Batch details
+  batchQuantity: integer("batch_quantity").notNull().default(100),
+  
+  // Margin
+  targetGrossMargin: numeric("target_gross_margin", { precision: 5, scale: 2 }).notNull().default("40.0"), // Default 40%
+  
+  // Cost totals (stored in pence)
+  totalMaterialCostPence: integer("total_material_cost_pence").default(0),
+  totalLabourCostPence: integer("total_labour_cost_pence").default(0),
+  totalCostPence: integer("total_cost_pence").default(0),
+  sellingPricePence: integer("selling_price_pence").default(0),
+  
+  // Audit fields
+  status: varchar("status", { length: 20 }).default("draft"), // draft, completed, archived
+  createdById: varchar("created_by_id").references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("ibeam_costings_number_idx").on(table.costingNumber),
+  index("ibeam_costings_company_idx").on(table.companyId),
+  index("ibeam_costings_status_idx").on(table.status),
+]);
+
+export const insertIBeamCostingSchema = createInsertSchema(ibeamCostings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertIBeamCosting = z.infer<typeof insertIBeamCostingSchema>;
+export type IBeamCosting = typeof ibeamCostings.$inferSelect;
+
+// I-Beam Costing Rail Items - rails used in a costing
+export const ibeamCostingRailItems = pgTable("ibeam_costing_rail_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ibeamCostingId: varchar("ibeam_costing_id").notNull().references(() => ibeamCostings.id, { onDelete: 'cascade' }),
+  railType: varchar("rail_type", { length: 20 }).notNull(), // top_rail, bottom_rail
+  railProductId: varchar("rail_product_id").references(() => componentIBeamRails.id, { onDelete: 'set null' }),
+  lengthMm: integer("length_mm").notNull(),
+  widthMm: integer("width_mm"),
+  heightMm: integer("height_mm"),
+  gaugeMm: numeric("gauge_mm", { precision: 10, scale: 3 }),
+  quantity: integer("quantity").notNull().default(1),
+  volumeM3: numeric("volume_m3", { precision: 10, scale: 6 }), // Calculated volume
+  costPence: integer("cost_pence").default(0), // Line cost in pence
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertIBeamCostingRailItemSchema = createInsertSchema(ibeamCostingRailItems).omit({
+  id: true,
+});
+
+export type InsertIBeamCostingRailItem = z.infer<typeof insertIBeamCostingRailItemSchema>;
+export type IBeamCostingRailItem = typeof ibeamCostingRailItems.$inferSelect;
+
+// I-Beam Costing OSB Items - OSB boards used in a costing
+export const ibeamCostingOsbItems = pgTable("ibeam_costing_osb_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ibeamCostingId: varchar("ibeam_costing_id").notNull().references(() => ibeamCostings.id, { onDelete: 'cascade' }),
+  osbBoardId: varchar("osb_board_id").references(() => componentOsbBoards.id, { onDelete: 'set null' }),
+  itemLabel: varchar("item_label", { length: 20 }).default("OSB 1"), // OSB 1, OSB 2, etc.
+  lengthMm: integer("length_mm").notNull(),
+  widthMm: integer("width_mm").notNull(),
+  depthMm: integer("depth_mm"), // Same as thickness
+  quantity: integer("quantity").notNull().default(1),
+  // Nesting calculations
+  lengthCutsPerBoard: integer("length_cuts_per_board").default(1), // L-No. from Excel
+  widthCutsPerBoard: integer("width_cuts_per_board").default(1), // W-No. from Excel
+  totalPiecesNeeded: integer("total_pieces_needed").default(1),
+  netBoardsRequired: numeric("net_boards_required", { precision: 8, scale: 2 }).default("1"), // Net Total
+  costPence: integer("cost_pence").default(0), // Line cost in pence
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertIBeamCostingOsbItemSchema = createInsertSchema(ibeamCostingOsbItems).omit({
+  id: true,
+});
+
+export type InsertIBeamCostingOsbItem = z.infer<typeof insertIBeamCostingOsbItemSchema>;
+export type IBeamCostingOsbItem = typeof ibeamCostingOsbItems.$inferSelect;
+
+// I-Beam Costing Labour - labour breakdown for a costing
+export const ibeamCostingLabour = pgTable("ibeam_costing_labour", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ibeamCostingId: varchar("ibeam_costing_id").notNull().references(() => ibeamCostings.id, { onDelete: 'cascade' }),
+  labourType: varchar("labour_type", { length: 50 }).notNull(), // setup, stapling, cuts, osb_cnc, stacking, sorting
+  description: varchar("description", { length: 255 }),
+  hoursRequired: numeric("hours_required", { precision: 8, scale: 4 }).default("0"),
+  ratePerHourPence: integer("rate_per_hour_pence").default(1500),
+  costPence: integer("cost_pence").default(0),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertIBeamCostingLabourSchema = createInsertSchema(ibeamCostingLabour).omit({
+  id: true,
+});
+
+export type InsertIBeamCostingLabour = z.infer<typeof insertIBeamCostingLabourSchema>;
+export type IBeamCostingLabour = typeof ibeamCostingLabour.$inferSelect;
+
+// I-Beam Costing Resin - resin cost for a costing
+export const ibeamCostingResin = pgTable("ibeam_costing_resin", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ibeamCostingId: varchar("ibeam_costing_id").notNull().references(() => ibeamCostings.id, { onDelete: 'cascade' }),
+  resinProductId: varchar("resin_product_id").references(() => componentResinProducts.id, { onDelete: 'set null' }),
+  quantity: integer("quantity").notNull().default(1),
+  costPerUnitPence: integer("cost_per_unit_pence").default(19),
+  totalCostPence: integer("total_cost_pence").default(0),
+});
+
+export const insertIBeamCostingResinSchema = createInsertSchema(ibeamCostingResin).omit({
+  id: true,
+});
+
+export type InsertIBeamCostingResin = z.infer<typeof insertIBeamCostingResinSchema>;
+export type IBeamCostingResin = typeof ibeamCostingResin.$inferSelect;
+
+// I-Beam Costing Drawings - uploaded drawings for a costing
+export const ibeamCostingDrawings = pgTable("ibeam_costing_drawings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ibeamCostingId: varchar("ibeam_costing_id").notNull().references(() => ibeamCostings.id, { onDelete: 'cascade' }),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  fileType: varchar("file_type", { length: 50 }).notNull(),
+  fileSize: integer("file_size"),
+  storagePath: varchar("storage_path", { length: 500 }).notNull(),
+  uploadedById: varchar("uploaded_by_id").references(() => users.id, { onDelete: 'set null' }),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+});
+
+export const insertIBeamCostingDrawingSchema = createInsertSchema(ibeamCostingDrawings).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+export type InsertIBeamCostingDrawing = z.infer<typeof insertIBeamCostingDrawingSchema>;
+export type IBeamCostingDrawing = typeof ibeamCostingDrawings.$inferSelect;
+
+// I-Beam Costing Relations
+export const ibeamCostingsRelations = relations(ibeamCostings, ({ one, many }) => ({
+  company: one(companies, {
+    fields: [ibeamCostings.companyId],
+    references: [companies.id],
+  }),
+  contact: one(contacts, {
+    fields: [ibeamCostings.contactId],
+    references: [contacts.id],
+  }),
+  createdBy: one(users, {
+    fields: [ibeamCostings.createdById],
+    references: [users.id],
+  }),
+  railItems: many(ibeamCostingRailItems),
+  osbItems: many(ibeamCostingOsbItems),
+  labourItems: many(ibeamCostingLabour),
+  resinItems: many(ibeamCostingResin),
+  drawings: many(ibeamCostingDrawings),
+}));
+
+export const ibeamCostingRailItemsRelations = relations(ibeamCostingRailItems, ({ one }) => ({
+  ibeamCosting: one(ibeamCostings, {
+    fields: [ibeamCostingRailItems.ibeamCostingId],
+    references: [ibeamCostings.id],
+  }),
+  railProduct: one(componentIBeamRails, {
+    fields: [ibeamCostingRailItems.railProductId],
+    references: [componentIBeamRails.id],
+  }),
+}));
+
+export const ibeamCostingOsbItemsRelations = relations(ibeamCostingOsbItems, ({ one }) => ({
+  ibeamCosting: one(ibeamCostings, {
+    fields: [ibeamCostingOsbItems.ibeamCostingId],
+    references: [ibeamCostings.id],
+  }),
+  osbBoard: one(componentOsbBoards, {
+    fields: [ibeamCostingOsbItems.osbBoardId],
+    references: [componentOsbBoards.id],
+  }),
+}));
+
+export const ibeamCostingLabourRelations = relations(ibeamCostingLabour, ({ one }) => ({
+  ibeamCosting: one(ibeamCostings, {
+    fields: [ibeamCostingLabour.ibeamCostingId],
+    references: [ibeamCostings.id],
+  }),
+}));
+
+export const ibeamCostingResinRelations = relations(ibeamCostingResin, ({ one }) => ({
+  ibeamCosting: one(ibeamCostings, {
+    fields: [ibeamCostingResin.ibeamCostingId],
+    references: [ibeamCostings.id],
+  }),
+  resinProduct: one(componentResinProducts, {
+    fields: [ibeamCostingResin.resinProductId],
+    references: [componentResinProducts.id],
+  }),
+}));
+
+export const ibeamCostingDrawingsRelations = relations(ibeamCostingDrawings, ({ one }) => ({
+  ibeamCosting: one(ibeamCostings, {
+    fields: [ibeamCostingDrawings.ibeamCostingId],
+    references: [ibeamCostings.id],
+  }),
+  uploadedBy: one(users, {
+    fields: [ibeamCostingDrawings.uploadedById],
+    references: [users.id],
+  }),
+}));
+
+// Full I-beam costing with all related data
+export interface IBeamCostingWithRelations extends IBeamCosting {
+  company?: Company | null;
+  contact?: Contact | null;
+  createdBy?: User | null;
+  railItems?: IBeamCostingRailItem[];
+  osbItems?: IBeamCostingOsbItem[];
+  labourItems?: IBeamCostingLabour[];
+  resinItems?: IBeamCostingResin[];
+  drawings?: IBeamCostingDrawing[];
 }
