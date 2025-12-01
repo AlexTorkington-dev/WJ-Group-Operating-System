@@ -186,15 +186,53 @@ export function CommandPalette() {
 
         <CommandSeparator />
 
-        <CommandGroup heading="SOP Pages" data-testid="group-sop-pages">
-          {SECTIONS.sop.menuItems.map((item) => {
+        <CommandGroup heading="Maintenance Pages" data-testid="group-maintenance-pages">
+          {SECTIONS.maintenance.menuItems.map((item) => {
             const Icon = item.icon;
             return (
               <CommandItem
                 key={item.url}
-                value={`sop-${item.title}`}
-                onSelect={() => handleSelect(item.url, `SOP - ${item.title}`)}
-                data-testid={`item-sop-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                value={`maintenance-${item.title}`}
+                onSelect={() => handleSelect(item.url, `Maintenance - ${item.title}`)}
+                data-testid={`item-maintenance-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <Icon className="mr-2 h-4 w-4" />
+                <span>{item.title}</span>
+              </CommandItem>
+            );
+          })}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        <CommandGroup heading="Transport Pages" data-testid="group-transport-pages">
+          {SECTIONS.transport.menuItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <CommandItem
+                key={item.url}
+                value={`transport-${item.title}`}
+                onSelect={() => handleSelect(item.url, `Transport - ${item.title}`)}
+                data-testid={`item-transport-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <Icon className="mr-2 h-4 w-4" />
+                <span>{item.title}</span>
+              </CommandItem>
+            );
+          })}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        <CommandGroup heading="HR Pages" data-testid="group-hr-pages">
+          {SECTIONS.hr.menuItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <CommandItem
+                key={item.url}
+                value={`hr-${item.title}`}
+                onSelect={() => handleSelect(item.url, `HR - ${item.title}`)}
+                data-testid={`item-hr-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 <Icon className="mr-2 h-4 w-4" />
                 <span>{item.title}</span>

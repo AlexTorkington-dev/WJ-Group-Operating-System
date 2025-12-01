@@ -37,9 +37,9 @@ import QuoteEditor from "@/pages/quote-editor";
 import Products from "@/pages/products";
 import NotFound from "@/pages/not-found";
 
-import SOPDashboard from "@/pages/sop/dashboard";
-import SOPOrders from "@/pages/sop/orders";
-import SOPDispatch from "@/pages/sop/dispatch";
+import MaintenanceDashboard from "@/pages/maintenance/index";
+import TransportDashboard from "@/pages/transport/index";
+import HRDashboard from "@/pages/hr/index";
 
 import CostingOverview from "@/pages/costing/overview";
 import CostingProducts from "@/pages/costing/products";
@@ -107,9 +107,9 @@ function Router() {
               <Route path="/crm/admin/fix-activities" component={AdminFixActivities} />
               <Route path="/crm/admin/password-reset" component={PasswordResetManager} />
 
-              <Route path="/sop" component={SOPDashboard} />
-              <Route path="/sop/orders" component={SOPOrders} />
-              <Route path="/sop/dispatch" component={SOPDispatch} />
+              <Route path="/maintenance" component={MaintenanceDashboard} />
+              <Route path="/transport" component={TransportDashboard} />
+              <Route path="/hr" component={HRDashboard} />
 
               <Route path="/costing" component={CostingOverview} />
               <Route path="/costing/products" component={CostingProducts} />

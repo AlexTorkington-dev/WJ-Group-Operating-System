@@ -24,7 +24,13 @@ import {
   Settings,
   LucideIcon,
   Ruler,
-  Construction
+  Construction,
+  HardHat,
+  Shield,
+  HeartPulse,
+  Route,
+  MapPin,
+  Clock
 } from "lucide-react";
 
 import deckwrightLogo from "@assets/image_1764628224152.png";
@@ -32,7 +38,7 @@ import firewrightLogo from "@assets/image_1764628238547.png";
 import timberTreatmentsLogo from "@assets/image_1764628231635.png";
 import componentsLogo from "@assets/image_1764628207348.png";
 
-export type Section = "home" | "crm" | "sop" | "costing";
+export type Section = "home" | "crm" | "maintenance" | "transport" | "hr" | "costing";
 export type CostingDivision = "deckwright" | "firewright" | "timber-treatments" | "components";
 
 export interface MenuItem {
@@ -98,16 +104,45 @@ export const SECTIONS: Record<Section, SectionConfig> = {
       { title: "Password Reset", url: "/crm/admin/password-reset", icon: Key, adminOnly: true },
     ],
   },
-  sop: {
-    id: "sop",
-    title: "Sales Order Processing",
-    description: "Order Management & Fulfilment",
-    icon: ShoppingCart,
+  maintenance: {
+    id: "maintenance",
+    title: "Maintenance & Engineering",
+    description: "Equipment & Facility Management",
+    icon: Wrench,
     color: "hsl(142 76% 36%)",
     menuItems: [
-      { title: "Dashboard", url: "/sop", icon: Home },
-      { title: "Orders", url: "/sop/orders", icon: ClipboardList },
-      { title: "Dispatch", url: "/sop/dispatch", icon: Truck },
+      { title: "Dashboard", url: "/maintenance", icon: Home },
+      { title: "Work Orders", url: "/maintenance/work-orders", icon: ClipboardList },
+      { title: "Equipment", url: "/maintenance/equipment", icon: HardHat },
+      { title: "Maintenance Schedule", url: "/maintenance/schedule", icon: Calendar },
+    ],
+  },
+  transport: {
+    id: "transport",
+    title: "Transport Planning",
+    description: "Fleet & Logistics Management",
+    icon: Truck,
+    color: "hsl(200 95% 40%)",
+    menuItems: [
+      { title: "Dashboard", url: "/transport", icon: Home },
+      { title: "Routes", url: "/transport/routes", icon: Route },
+      { title: "Vehicles", url: "/transport/vehicles", icon: Truck },
+      { title: "Deliveries", url: "/transport/deliveries", icon: MapPin },
+      { title: "Schedule", url: "/transport/schedule", icon: Clock },
+    ],
+  },
+  hr: {
+    id: "hr",
+    title: "H&S and HR",
+    description: "Health, Safety & Human Resources",
+    icon: Shield,
+    color: "hsl(280 70% 50%)",
+    menuItems: [
+      { title: "Dashboard", url: "/hr", icon: Home },
+      { title: "Employees", url: "/hr/employees", icon: Users },
+      { title: "Health & Safety", url: "/hr/health-safety", icon: HeartPulse },
+      { title: "Incidents", url: "/hr/incidents", icon: AlertTriangle },
+      { title: "Training", url: "/hr/training", icon: Target },
     ],
   },
   costing: {
@@ -187,7 +222,9 @@ export const COSTING_DIVISIONS: Record<CostingDivision, CostingDivisionConfig> =
 export function getSectionFromPath(pathname: string): Section | null {
   if (pathname === "/" || pathname === "/home") return "home";
   if (pathname.startsWith("/crm")) return "crm";
-  if (pathname.startsWith("/sop")) return "sop";
+  if (pathname.startsWith("/maintenance")) return "maintenance";
+  if (pathname.startsWith("/transport")) return "transport";
+  if (pathname.startsWith("/hr")) return "hr";
   if (pathname.startsWith("/costing")) return "costing";
   return null;
 }
