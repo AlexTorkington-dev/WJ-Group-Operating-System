@@ -30,6 +30,12 @@ import {
   insertIBeamCostingOsbItemSchema,
   insertIBeamCostingLabourSchema,
   insertIBeamCostingResinSchema,
+  insertTransportVehicleSchema,
+  insertTransportDriverSchema,
+  insertTransportJourneySchema,
+  insertTransportMaintenanceSchema,
+  vehicleAverageSpeeds,
+  type VehicleType,
 } from "@shared/schema";
 import { readFile } from "fs/promises";
 import { parse } from "csv-parse/sync";
@@ -3607,6 +3613,369 @@ export async function registerRoutes(app: Express): Promise<Server> {
       total,
     });
   }
+
+  // ============================================
+  // TRANSPORT PLANNING ROUTES
+  // ============================================
+
+  // Helper function to calculate journey time based on miles and vehicle type
+  function calculateJourneyTime(miles: number, vehicleType: string): number {
+    const avgSpeed = vehicleAverageSpeeds[vehicleType as VehicleType] || 45;
+    const hours = miles / avgSpeed;
+    const minutes = Math.round(hours * 60);
+    // Add 30 minutes for loading/unloading
+    return minutes + 30;
+  }
+
+  // GET /api/transport/vehicles - List all vehicles
+  app.get('/api/transport/vehicles', isAuthenticated, async (req, res) => {
+    try {
+      const vehicles = await storage.getTransportVehicles();
+      res.json(vehicles);
+    } catch (error) {
+      console.error("Error fetching vehicles:", error);
+      res.status(500).json({ message: "Failed to fetch vehicles" });
+    }
+  });
+
+  // GET /api/transport/vehicles/:id - Get a single vehicle
+  app.get('/api/transport/vehicles/:id', isAuthenticated, async (req, res) => {
+    try {
+      const vehicle = await storage.getTransportVehicle(req.params.id);
+      if (!vehicle) {
+        return res.status(404).json({ message: "Vehicle not found" });
+      }
+      res.json(vehicle);
+    } catch (error) {
+      console.error("Error fetching vehicle:", error);
+      res.status(500).json({ message: "Failed to fetch vehicle" });
+    }
+  });
+
+  // POST /api/transport/vehicles - Create a new vehicle
+  app.post('/api/transport/vehicles', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertTransportVehicleSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid vehicle data", errors: parsed.error.errors });
+      }
+      const vehicle = await storage.createTransportVehicle(parsed.data);
+      res.status(201).json(vehicle);
+    } catch (error) {
+      console.error("Error creating vehicle:", error);
+      res.status(500).json({ message: "Failed to create vehicle" });
+    }
+  });
+
+  // PATCH /api/transport/vehicles/:id - Update a vehicle
+  app.patch('/api/transport/vehicles/:id', isAuthenticated, async (req, res) => {
+    try {
+      const vehicle = await storage.updateTransportVehicle(req.params.id, req.body);
+      if (!vehicle) {
+        return res.status(404).json({ message: "Vehicle not found" });
+      }
+      res.json(vehicle);
+    } catch (error) {
+      console.error("Error updating vehicle:", error);
+      res.status(500).json({ message: "Failed to update vehicle" });
+    }
+  });
+
+  // DELETE /api/transport/vehicles/:id - Delete a vehicle
+  app.delete('/api/transport/vehicles/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTransportVehicle(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting vehicle:", error);
+      res.status(500).json({ message: "Failed to delete vehicle" });
+    }
+  });
+
+  // GET /api/transport/drivers - List all drivers
+  app.get('/api/transport/drivers', isAuthenticated, async (req, res) => {
+    try {
+      const drivers = await storage.getTransportDrivers();
+      res.json(drivers);
+    } catch (error) {
+      console.error("Error fetching drivers:", error);
+      res.status(500).json({ message: "Failed to fetch drivers" });
+    }
+  });
+
+  // GET /api/transport/drivers/:id - Get a single driver
+  app.get('/api/transport/drivers/:id', isAuthenticated, async (req, res) => {
+    try {
+      const driver = await storage.getTransportDriver(req.params.id);
+      if (!driver) {
+        return res.status(404).json({ message: "Driver not found" });
+      }
+      res.json(driver);
+    } catch (error) {
+      console.error("Error fetching driver:", error);
+      res.status(500).json({ message: "Failed to fetch driver" });
+    }
+  });
+
+  // POST /api/transport/drivers - Create a new driver
+  app.post('/api/transport/drivers', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertTransportDriverSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid driver data", errors: parsed.error.errors });
+      }
+      const driver = await storage.createTransportDriver(parsed.data);
+      res.status(201).json(driver);
+    } catch (error) {
+      console.error("Error creating driver:", error);
+      res.status(500).json({ message: "Failed to create driver" });
+    }
+  });
+
+  // PATCH /api/transport/drivers/:id - Update a driver
+  app.patch('/api/transport/drivers/:id', isAuthenticated, async (req, res) => {
+    try {
+      const driver = await storage.updateTransportDriver(req.params.id, req.body);
+      if (!driver) {
+        return res.status(404).json({ message: "Driver not found" });
+      }
+      res.json(driver);
+    } catch (error) {
+      console.error("Error updating driver:", error);
+      res.status(500).json({ message: "Failed to update driver" });
+    }
+  });
+
+  // DELETE /api/transport/drivers/:id - Delete a driver
+  app.delete('/api/transport/drivers/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTransportDriver(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting driver:", error);
+      res.status(500).json({ message: "Failed to delete driver" });
+    }
+  });
+
+  // GET /api/transport/journeys - List journeys with optional filtering
+  app.get('/api/transport/journeys', isAuthenticated, async (req, res) => {
+    try {
+      const { date, vehicleId, driverId, status } = req.query;
+      const filters: any = {};
+      if (date) filters.date = new Date(date as string);
+      if (vehicleId) filters.vehicleId = vehicleId as string;
+      if (driverId) filters.driverId = driverId as string;
+      if (status) filters.status = status as string;
+      
+      const journeys = await storage.getTransportJourneys(filters);
+      res.json(journeys);
+    } catch (error) {
+      console.error("Error fetching journeys:", error);
+      res.status(500).json({ message: "Failed to fetch journeys" });
+    }
+  });
+
+  // GET /api/transport/journeys/:id - Get a single journey
+  app.get('/api/transport/journeys/:id', isAuthenticated, async (req, res) => {
+    try {
+      const journey = await storage.getTransportJourney(req.params.id);
+      if (!journey) {
+        return res.status(404).json({ message: "Journey not found" });
+      }
+      res.json(journey);
+    } catch (error) {
+      console.error("Error fetching journey:", error);
+      res.status(500).json({ message: "Failed to fetch journey" });
+    }
+  });
+
+  // POST /api/transport/journeys - Create a new journey
+  app.post('/api/transport/journeys', isAuthenticated, async (req: any, res) => {
+    try {
+      const parsed = insertTransportJourneySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid journey data", errors: parsed.error.errors });
+      }
+      
+      // Calculate estimated time if not provided
+      let estimatedTimeMinutes = parsed.data.estimatedTimeMinutes;
+      if (!estimatedTimeMinutes && parsed.data.miles) {
+        const vehicle = parsed.data.vehicleId ? await storage.getTransportVehicle(parsed.data.vehicleId) : null;
+        const vehicleType = vehicle?.vehicleType || 'flatbed_trailer';
+        estimatedTimeMinutes = calculateJourneyTime(parsed.data.miles, vehicleType);
+      }
+      
+      const journey = await storage.createTransportJourney({
+        ...parsed.data,
+        estimatedTimeMinutes,
+        createdById: req.user?.id,
+      });
+      res.status(201).json(journey);
+    } catch (error) {
+      console.error("Error creating journey:", error);
+      res.status(500).json({ message: "Failed to create journey" });
+    }
+  });
+
+  // POST /api/transport/journeys/calculate-time - Calculate journey time
+  app.post('/api/transport/journeys/calculate-time', isAuthenticated, async (req, res) => {
+    try {
+      const { miles, vehicleId, vehicleType } = req.body;
+      
+      if (!miles || miles <= 0) {
+        return res.status(400).json({ message: "Valid miles required" });
+      }
+      
+      let type = vehicleType;
+      if (!type && vehicleId) {
+        const vehicle = await storage.getTransportVehicle(vehicleId);
+        type = vehicle?.vehicleType;
+      }
+      
+      const estimatedMinutes = calculateJourneyTime(miles, type || 'flatbed_trailer');
+      const hours = Math.floor(estimatedMinutes / 60);
+      const minutes = estimatedMinutes % 60;
+      
+      res.json({
+        estimatedMinutes,
+        formattedTime: hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`,
+        averageSpeed: vehicleAverageSpeeds[type as VehicleType] || 45,
+      });
+    } catch (error) {
+      console.error("Error calculating journey time:", error);
+      res.status(500).json({ message: "Failed to calculate journey time" });
+    }
+  });
+
+  // PATCH /api/transport/journeys/:id - Update a journey
+  app.patch('/api/transport/journeys/:id', isAuthenticated, async (req, res) => {
+    try {
+      const journey = await storage.updateTransportJourney(req.params.id, req.body);
+      if (!journey) {
+        return res.status(404).json({ message: "Journey not found" });
+      }
+      res.json(journey);
+    } catch (error) {
+      console.error("Error updating journey:", error);
+      res.status(500).json({ message: "Failed to update journey" });
+    }
+  });
+
+  // DELETE /api/transport/journeys/:id - Delete a journey
+  app.delete('/api/transport/journeys/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTransportJourney(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting journey:", error);
+      res.status(500).json({ message: "Failed to delete journey" });
+    }
+  });
+
+  // GET /api/transport/maintenance - List maintenance records
+  app.get('/api/transport/maintenance', isAuthenticated, async (req, res) => {
+    try {
+      const { vehicleId, type, status, upcoming } = req.query;
+      const filters: any = {};
+      if (vehicleId) filters.vehicleId = vehicleId as string;
+      if (type) filters.maintenanceType = type as string;
+      if (status) filters.status = status as string;
+      if (upcoming === 'true') filters.upcoming = true;
+      
+      const maintenance = await storage.getTransportMaintenance(filters);
+      res.json(maintenance);
+    } catch (error) {
+      console.error("Error fetching maintenance:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance records" });
+    }
+  });
+
+  // GET /api/transport/maintenance/:id - Get a single maintenance record
+  app.get('/api/transport/maintenance/:id', isAuthenticated, async (req, res) => {
+    try {
+      const maintenance = await storage.getTransportMaintenanceRecord(req.params.id);
+      if (!maintenance) {
+        return res.status(404).json({ message: "Maintenance record not found" });
+      }
+      res.json(maintenance);
+    } catch (error) {
+      console.error("Error fetching maintenance record:", error);
+      res.status(500).json({ message: "Failed to fetch maintenance record" });
+    }
+  });
+
+  // POST /api/transport/maintenance - Create a new maintenance record
+  app.post('/api/transport/maintenance', isAuthenticated, async (req: any, res) => {
+    try {
+      const parsed = insertTransportMaintenanceSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
+      }
+      const maintenance = await storage.createTransportMaintenance({
+        ...parsed.data,
+        createdById: req.user?.id,
+      });
+      res.status(201).json(maintenance);
+    } catch (error) {
+      console.error("Error creating maintenance record:", error);
+      res.status(500).json({ message: "Failed to create maintenance record" });
+    }
+  });
+
+  // PATCH /api/transport/maintenance/:id - Update a maintenance record
+  app.patch('/api/transport/maintenance/:id', isAuthenticated, async (req, res) => {
+    try {
+      const maintenance = await storage.updateTransportMaintenance(req.params.id, req.body);
+      if (!maintenance) {
+        return res.status(404).json({ message: "Maintenance record not found" });
+      }
+      res.json(maintenance);
+    } catch (error) {
+      console.error("Error updating maintenance record:", error);
+      res.status(500).json({ message: "Failed to update maintenance record" });
+    }
+  });
+
+  // DELETE /api/transport/maintenance/:id - Delete a maintenance record
+  app.delete('/api/transport/maintenance/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteTransportMaintenance(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting maintenance record:", error);
+      res.status(500).json({ message: "Failed to delete maintenance record" });
+    }
+  });
+
+  // GET /api/transport/schedule - Get schedule for a date range
+  app.get('/api/transport/schedule', isAuthenticated, async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "startDate and endDate required" });
+      }
+      
+      const schedule = await storage.getTransportSchedule(
+        new Date(startDate as string),
+        new Date(endDate as string)
+      );
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error fetching schedule:", error);
+      res.status(500).json({ message: "Failed to fetch schedule" });
+    }
+  });
+
+  // GET /api/transport/stats - Get transport dashboard stats
+  app.get('/api/transport/stats', isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getTransportStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching transport stats:", error);
+      res.status(500).json({ message: "Failed to fetch transport stats" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

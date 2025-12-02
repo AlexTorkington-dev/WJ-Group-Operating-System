@@ -27,6 +27,10 @@ import {
   trussCostingNailPlates,
   trussCostingMachineOps,
   trussCostingDrawings,
+  transportVehicles,
+  transportDrivers,
+  transportJourneys,
+  transportMaintenance,
   type User,
   type UpsertUser,
   type Company,
@@ -109,9 +113,19 @@ import {
   type IBeamCostingDrawing,
   type InsertIBeamCostingDrawing,
   type IBeamCostingWithRelations,
+  type TransportVehicle,
+  type InsertTransportVehicle,
+  type TransportDriver,
+  type InsertTransportDriver,
+  type TransportJourney,
+  type InsertTransportJourney,
+  type TransportJourneyWithRelations,
+  type TransportMaintenance,
+  type InsertTransportMaintenance,
+  type TransportMaintenanceWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
 import { sub } from "date-fns";
 
 export interface IStorage {
@@ -2503,6 +2517,326 @@ export class DatabaseStorage implements IStorage {
     if (result.length === 0) {
       throw new Error("Drawing not found");
     }
+  }
+
+  // ============================================
+  // TRANSPORT PLANNING OPERATIONS
+  // ============================================
+
+  // Transport Vehicles operations
+  async getTransportVehicles(): Promise<TransportVehicle[]> {
+    return await db.select().from(transportVehicles).orderBy(transportVehicles.registration);
+  }
+
+  async getTransportVehicle(id: string): Promise<TransportVehicle | undefined> {
+    const [vehicle] = await db.select().from(transportVehicles).where(eq(transportVehicles.id, id));
+    return vehicle;
+  }
+
+  async createTransportVehicle(vehicle: InsertTransportVehicle): Promise<TransportVehicle> {
+    const [created] = await db.insert(transportVehicles).values(vehicle).returning();
+    return created;
+  }
+
+  async updateTransportVehicle(id: string, vehicle: Partial<InsertTransportVehicle>): Promise<TransportVehicle | undefined> {
+    const [updated] = await db
+      .update(transportVehicles)
+      .set({ ...vehicle, updatedAt: new Date() })
+      .where(eq(transportVehicles.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteTransportVehicle(id: string): Promise<void> {
+    await db.delete(transportVehicles).where(eq(transportVehicles.id, id));
+  }
+
+  // Transport Drivers operations
+  async getTransportDrivers(): Promise<TransportDriver[]> {
+    return await db.select().from(transportDrivers).orderBy(transportDrivers.firstName, transportDrivers.lastName);
+  }
+
+  async getTransportDriver(id: string): Promise<TransportDriver | undefined> {
+    const [driver] = await db.select().from(transportDrivers).where(eq(transportDrivers.id, id));
+    return driver;
+  }
+
+  async createTransportDriver(driver: InsertTransportDriver): Promise<TransportDriver> {
+    const [created] = await db.insert(transportDrivers).values(driver).returning();
+    return created;
+  }
+
+  async updateTransportDriver(id: string, driver: Partial<InsertTransportDriver>): Promise<TransportDriver | undefined> {
+    const [updated] = await db
+      .update(transportDrivers)
+      .set({ ...driver, updatedAt: new Date() })
+      .where(eq(transportDrivers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteTransportDriver(id: string): Promise<void> {
+    await db.delete(transportDrivers).where(eq(transportDrivers.id, id));
+  }
+
+  // Transport Journeys operations
+  async getTransportJourneys(filters?: {
+    date?: Date;
+    vehicleId?: string;
+    driverId?: string;
+    status?: string;
+  }): Promise<TransportJourneyWithRelations[]> {
+    let conditions = [];
+    
+    if (filters?.vehicleId) {
+      conditions.push(eq(transportJourneys.vehicleId, filters.vehicleId));
+    }
+    if (filters?.driverId) {
+      conditions.push(eq(transportJourneys.driverId, filters.driverId));
+    }
+    if (filters?.status) {
+      conditions.push(eq(transportJourneys.status, filters.status));
+    }
+    if (filters?.date) {
+      const startOfDay = new Date(filters.date);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(filters.date);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(gte(transportJourneys.date, startOfDay));
+      conditions.push(lte(transportJourneys.date, endOfDay));
+    }
+
+    const journeys = await db
+      .select()
+      .from(transportJourneys)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(transportJourneys.date));
+
+    // Get related vehicles and drivers
+    const journeysWithRelations: TransportJourneyWithRelations[] = [];
+    for (const journey of journeys) {
+      const vehicle = journey.vehicleId ? await this.getTransportVehicle(journey.vehicleId) : null;
+      const driver = journey.driverId ? await this.getTransportDriver(journey.driverId) : null;
+      const company = journey.companyId ? await this.getCompany(journey.companyId) : null;
+      journeysWithRelations.push({ ...journey, vehicle, driver, company });
+    }
+
+    return journeysWithRelations;
+  }
+
+  async getTransportJourney(id: string): Promise<TransportJourneyWithRelations | undefined> {
+    const [journey] = await db.select().from(transportJourneys).where(eq(transportJourneys.id, id));
+    if (!journey) return undefined;
+    
+    const vehicle = journey.vehicleId ? await this.getTransportVehicle(journey.vehicleId) : null;
+    const driver = journey.driverId ? await this.getTransportDriver(journey.driverId) : null;
+    const company = journey.companyId ? await this.getCompany(journey.companyId) : null;
+    
+    return { ...journey, vehicle, driver, company };
+  }
+
+  async createTransportJourney(journey: InsertTransportJourney): Promise<TransportJourney> {
+    const [created] = await db.insert(transportJourneys).values(journey).returning();
+    return created;
+  }
+
+  async updateTransportJourney(id: string, journey: Partial<InsertTransportJourney>): Promise<TransportJourney | undefined> {
+    const [updated] = await db
+      .update(transportJourneys)
+      .set({ ...journey, updatedAt: new Date() })
+      .where(eq(transportJourneys.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteTransportJourney(id: string): Promise<void> {
+    await db.delete(transportJourneys).where(eq(transportJourneys.id, id));
+  }
+
+  // Transport Maintenance operations
+  async getTransportMaintenance(filters?: {
+    vehicleId?: string;
+    maintenanceType?: string;
+    status?: string;
+    upcoming?: boolean;
+  }): Promise<TransportMaintenanceWithRelations[]> {
+    let conditions = [];
+    
+    if (filters?.vehicleId) {
+      conditions.push(eq(transportMaintenance.vehicleId, filters.vehicleId));
+    }
+    if (filters?.maintenanceType) {
+      conditions.push(eq(transportMaintenance.maintenanceType, filters.maintenanceType));
+    }
+    if (filters?.status) {
+      conditions.push(eq(transportMaintenance.status, filters.status));
+    }
+    if (filters?.upcoming) {
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+      conditions.push(lte(transportMaintenance.scheduledDate, thirtyDaysFromNow));
+      conditions.push(eq(transportMaintenance.status, 'scheduled'));
+    }
+
+    const records = await db
+      .select()
+      .from(transportMaintenance)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(transportMaintenance.scheduledDate);
+
+    // Get related vehicles
+    const recordsWithRelations: TransportMaintenanceWithRelations[] = [];
+    for (const record of records) {
+      const vehicle = await this.getTransportVehicle(record.vehicleId);
+      recordsWithRelations.push({ ...record, vehicle });
+    }
+
+    return recordsWithRelations;
+  }
+
+  async getTransportMaintenanceRecord(id: string): Promise<TransportMaintenanceWithRelations | undefined> {
+    const [record] = await db.select().from(transportMaintenance).where(eq(transportMaintenance.id, id));
+    if (!record) return undefined;
+    
+    const vehicle = await this.getTransportVehicle(record.vehicleId);
+    return { ...record, vehicle };
+  }
+
+  async createTransportMaintenance(record: InsertTransportMaintenance): Promise<TransportMaintenance> {
+    const [created] = await db.insert(transportMaintenance).values(record).returning();
+    return created;
+  }
+
+  async updateTransportMaintenance(id: string, record: Partial<InsertTransportMaintenance>): Promise<TransportMaintenance | undefined> {
+    const [updated] = await db
+      .update(transportMaintenance)
+      .set({ ...record, updatedAt: new Date() })
+      .where(eq(transportMaintenance.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteTransportMaintenance(id: string): Promise<void> {
+    await db.delete(transportMaintenance).where(eq(transportMaintenance.id, id));
+  }
+
+  // Transport Schedule - get all journeys and maintenance for a date range
+  async getTransportSchedule(startDate: Date, endDate: Date): Promise<{
+    journeys: TransportJourneyWithRelations[];
+    maintenance: TransportMaintenanceWithRelations[];
+  }> {
+    // Get journeys in range
+    const journeys = await db
+      .select()
+      .from(transportJourneys)
+      .where(and(
+        gte(transportJourneys.date, startDate),
+        lte(transportJourneys.date, endDate)
+      ))
+      .orderBy(transportJourneys.date);
+
+    const journeysWithRelations: TransportJourneyWithRelations[] = [];
+    for (const journey of journeys) {
+      const vehicle = journey.vehicleId ? await this.getTransportVehicle(journey.vehicleId) : null;
+      const driver = journey.driverId ? await this.getTransportDriver(journey.driverId) : null;
+      const company = journey.companyId ? await this.getCompany(journey.companyId) : null;
+      journeysWithRelations.push({ ...journey, vehicle, driver, company });
+    }
+
+    // Get maintenance in range
+    const maintenanceRecords = await db
+      .select()
+      .from(transportMaintenance)
+      .where(and(
+        gte(transportMaintenance.scheduledDate, startDate),
+        lte(transportMaintenance.scheduledDate, endDate)
+      ))
+      .orderBy(transportMaintenance.scheduledDate);
+
+    const maintenanceWithRelations: TransportMaintenanceWithRelations[] = [];
+    for (const record of maintenanceRecords) {
+      const vehicle = await this.getTransportVehicle(record.vehicleId);
+      maintenanceWithRelations.push({ ...record, vehicle });
+    }
+
+    return {
+      journeys: journeysWithRelations,
+      maintenance: maintenanceWithRelations,
+    };
+  }
+
+  // Transport Stats for dashboard
+  async getTransportStats(): Promise<{
+    totalVehicles: number;
+    availableVehicles: number;
+    totalDrivers: number;
+    availableDrivers: number;
+    todayJourneys: number;
+    weekJourneys: number;
+    upcomingMaintenance: number;
+    overdueMaintenance: number;
+  }> {
+    const vehicles = await this.getTransportVehicles();
+    const drivers = await this.getTransportDrivers();
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const weekFromNow = new Date(today);
+    weekFromNow.setDate(weekFromNow.getDate() + 7);
+
+    // Today's journeys
+    const todayJourneys = await db
+      .select()
+      .from(transportJourneys)
+      .where(and(
+        gte(transportJourneys.date, today),
+        lte(transportJourneys.date, tomorrow)
+      ));
+
+    // This week's journeys
+    const weekJourneys = await db
+      .select()
+      .from(transportJourneys)
+      .where(and(
+        gte(transportJourneys.date, today),
+        lte(transportJourneys.date, weekFromNow)
+      ));
+
+    // Upcoming maintenance (next 30 days)
+    const thirtyDaysFromNow = new Date(today);
+    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+    
+    const upcomingMaintenance = await db
+      .select()
+      .from(transportMaintenance)
+      .where(and(
+        gte(transportMaintenance.scheduledDate, today),
+        lte(transportMaintenance.scheduledDate, thirtyDaysFromNow),
+        eq(transportMaintenance.status, 'scheduled')
+      ));
+
+    // Overdue maintenance
+    const overdueMaintenance = await db
+      .select()
+      .from(transportMaintenance)
+      .where(and(
+        lte(transportMaintenance.scheduledDate, today),
+        eq(transportMaintenance.status, 'scheduled')
+      ));
+
+    return {
+      totalVehicles: vehicles.length,
+      availableVehicles: vehicles.filter(v => v.status === 'available' && v.isActive).length,
+      totalDrivers: drivers.length,
+      availableDrivers: drivers.filter(d => d.status === 'available' && d.isActive).length,
+      todayJourneys: todayJourneys.length,
+      weekJourneys: weekJourneys.length,
+      upcomingMaintenance: upcomingMaintenance.length,
+      overdueMaintenance: overdueMaintenance.length,
+    };
   }
 }
 
