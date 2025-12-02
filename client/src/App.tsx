@@ -39,6 +39,11 @@ import NotFound from "@/pages/not-found";
 
 import MaintenanceDashboard from "@/pages/maintenance/index";
 import TransportDashboard from "@/pages/transport/index";
+import TransportVehicles from "@/pages/transport/vehicles";
+import TransportDrivers from "@/pages/transport/drivers";
+import TransportJourneys from "@/pages/transport/journeys";
+import TransportMaintenance from "@/pages/transport/maintenance";
+import TransportSchedule from "@/pages/transport/schedule";
 import HRDashboard from "@/pages/hr/index";
 import HealthSafetyDashboard from "@/pages/hs/index";
 import ProjectsDashboard from "@/pages/projects/index";
@@ -111,6 +116,11 @@ function Router() {
 
               <Route path="/maintenance" component={MaintenanceDashboard} />
               <Route path="/transport" component={TransportDashboard} />
+              <Route path="/transport/vehicles" component={TransportVehicles} />
+              <Route path="/transport/drivers" component={TransportDrivers} />
+              <Route path="/transport/journeys" component={TransportJourneys} />
+              <Route path="/transport/schedule" component={TransportSchedule} />
+              <Route path="/transport/maintenance" component={TransportMaintenance} />
               <Route path="/hr" component={HRDashboard} />
               <Route path="/hs" component={HealthSafetyDashboard} />
               <Route path="/projects" component={ProjectsDashboard} />

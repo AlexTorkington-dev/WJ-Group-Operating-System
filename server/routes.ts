@@ -3720,7 +3720,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/transport/drivers - Create a new driver
   app.post('/api/transport/drivers', isAuthenticated, async (req, res) => {
     try {
-      const parsed = insertTransportDriverSchema.safeParse(req.body);
+      // Preprocess date strings to Date objects
+      const body = {
+        ...req.body,
+        licenseExpiry: req.body.licenseExpiry ? new Date(req.body.licenseExpiry) : null,
+        cpcExpiry: req.body.cpcExpiry ? new Date(req.body.cpcExpiry) : null,
+        tachoCardExpiry: req.body.tachoCardExpiry ? new Date(req.body.tachoCardExpiry) : null,
+      };
+      const parsed = insertTransportDriverSchema.safeParse(body);
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid driver data", errors: parsed.error.errors });
       }
@@ -3735,7 +3742,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PATCH /api/transport/drivers/:id - Update a driver
   app.patch('/api/transport/drivers/:id', isAuthenticated, async (req, res) => {
     try {
-      const driver = await storage.updateTransportDriver(req.params.id, req.body);
+      // Preprocess date strings to Date objects
+      const body = { ...req.body };
+      if (body.licenseExpiry !== undefined) {
+        body.licenseExpiry = body.licenseExpiry ? new Date(body.licenseExpiry) : null;
+      }
+      if (body.cpcExpiry !== undefined) {
+        body.cpcExpiry = body.cpcExpiry ? new Date(body.cpcExpiry) : null;
+      }
+      if (body.tachoCardExpiry !== undefined) {
+        body.tachoCardExpiry = body.tachoCardExpiry ? new Date(body.tachoCardExpiry) : null;
+      }
+      const driver = await storage.updateTransportDriver(req.params.id, body);
       if (!driver) {
         return res.status(404).json({ message: "Driver not found" });
       }
@@ -3792,7 +3810,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/transport/journeys - Create a new journey
   app.post('/api/transport/journeys', isAuthenticated, async (req: any, res) => {
     try {
-      const parsed = insertTransportJourneySchema.safeParse(req.body);
+      // Preprocess date strings to Date objects
+      const body = {
+        ...req.body,
+        date: req.body.date ? new Date(req.body.date) : null,
+        scheduledDeparture: req.body.scheduledDeparture ? new Date(req.body.scheduledDeparture) : null,
+        actualDeparture: req.body.actualDeparture ? new Date(req.body.actualDeparture) : null,
+        actualArrival: req.body.actualArrival ? new Date(req.body.actualArrival) : null,
+        loadDescription: req.body.loadDescription || null,
+        notes: req.body.notes || null,
+        vehicleId: req.body.vehicleId || null,
+        driverId: req.body.driverId || null,
+        companyId: req.body.companyId || null,
+      };
+      const parsed = insertTransportJourneySchema.safeParse(body);
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid journey data", errors: parsed.error.errors });
       }
@@ -3850,7 +3881,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PATCH /api/transport/journeys/:id - Update a journey
   app.patch('/api/transport/journeys/:id', isAuthenticated, async (req, res) => {
     try {
-      const journey = await storage.updateTransportJourney(req.params.id, req.body);
+      // Preprocess date strings to Date objects
+      const body = { ...req.body };
+      if (body.date !== undefined) {
+        body.date = body.date ? new Date(body.date) : null;
+      }
+      if (body.scheduledDeparture !== undefined) {
+        body.scheduledDeparture = body.scheduledDeparture ? new Date(body.scheduledDeparture) : null;
+      }
+      if (body.actualDeparture !== undefined) {
+        body.actualDeparture = body.actualDeparture ? new Date(body.actualDeparture) : null;
+      }
+      if (body.actualArrival !== undefined) {
+        body.actualArrival = body.actualArrival ? new Date(body.actualArrival) : null;
+      }
+      const journey = await storage.updateTransportJourney(req.params.id, body);
       if (!journey) {
         return res.status(404).json({ message: "Journey not found" });
       }
@@ -3907,7 +3952,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/transport/maintenance - Create a new maintenance record
   app.post('/api/transport/maintenance', isAuthenticated, async (req: any, res) => {
     try {
-      const parsed = insertTransportMaintenanceSchema.safeParse(req.body);
+      // Preprocess date strings to Date objects
+      const body = {
+        ...req.body,
+        scheduledDate: req.body.scheduledDate ? new Date(req.body.scheduledDate) : null,
+        completedDate: req.body.completedDate ? new Date(req.body.completedDate) : null,
+        nextDueDate: req.body.nextDueDate ? new Date(req.body.nextDueDate) : null,
+        description: req.body.description || null,
+        notes: req.body.notes || null,
+        costPence: req.body.costPence || null,
+        mileageAtService: req.body.mileageAtService || null,
+        performedBy: req.body.performedBy || null,
+      };
+      const parsed = insertTransportMaintenanceSchema.safeParse(body);
       if (!parsed.success) {
         return res.status(400).json({ message: "Invalid maintenance data", errors: parsed.error.errors });
       }
@@ -3925,7 +3982,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PATCH /api/transport/maintenance/:id - Update a maintenance record
   app.patch('/api/transport/maintenance/:id', isAuthenticated, async (req, res) => {
     try {
-      const maintenance = await storage.updateTransportMaintenance(req.params.id, req.body);
+      // Preprocess date strings to Date objects
+      const body = { ...req.body };
+      if (body.scheduledDate !== undefined) {
+        body.scheduledDate = body.scheduledDate ? new Date(body.scheduledDate) : null;
+      }
+      if (body.completedDate !== undefined) {
+        body.completedDate = body.completedDate ? new Date(body.completedDate) : null;
+      }
+      if (body.nextDueDate !== undefined) {
+        body.nextDueDate = body.nextDueDate ? new Date(body.nextDueDate) : null;
+      }
+      const maintenance = await storage.updateTransportMaintenance(req.params.id, body);
       if (!maintenance) {
         return res.status(404).json({ message: "Maintenance record not found" });
       }

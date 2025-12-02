@@ -130,10 +130,11 @@ export const SECTIONS: Record<Section, SectionConfig> = {
     color: "hsl(200 95% 40%)",
     menuItems: [
       { title: "Dashboard", url: "/transport", icon: Home },
-      { title: "Routes", url: "/transport/routes", icon: Route },
-      { title: "Vehicles", url: "/transport/vehicles", icon: Truck },
-      { title: "Deliveries", url: "/transport/deliveries", icon: MapPin },
+      { title: "Journey Planner", url: "/transport/journeys", icon: Route },
+      { title: "Vehicle Fleet", url: "/transport/vehicles", icon: Truck },
+      { title: "Drivers", url: "/transport/drivers", icon: Users },
       { title: "Schedule", url: "/transport/schedule", icon: Clock },
+      { title: "Maintenance", url: "/transport/maintenance", icon: Wrench },
     ],
   },
   hr: {
