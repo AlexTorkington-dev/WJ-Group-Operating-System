@@ -167,6 +167,8 @@ export default function JourneysPage() {
       setDialogOpen(false);
       form.reset();
       setCalculatedTime(null);
+      setJourneyBreakdown(null);
+      setBreakdownOpen(false);
       toast({ title: "Journey created successfully" });
     },
     onError: () => {
@@ -193,6 +195,8 @@ export default function JourneysPage() {
       setEditingJourney(null);
       form.reset();
       setCalculatedTime(null);
+      setJourneyBreakdown(null);
+      setBreakdownOpen(false);
       toast({ title: "Journey updated successfully" });
     },
     onError: () => {
@@ -244,6 +248,13 @@ export default function JourneysPage() {
       const hours = Math.floor(journey.estimatedTimeMinutes / 60);
       const mins = journey.estimatedTimeMinutes % 60;
       setCalculatedTime(hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
+      // Also calculate the HGV breakdown for existing journeys
+      const breakdown = calculateJourneyBreakdown(journey.estimatedTimeMinutes);
+      setJourneyBreakdown(breakdown);
+      setBreakdownOpen(false); // Collapsed by default when editing
+    } else {
+      setJourneyBreakdown(null);
+      setBreakdownOpen(false);
     }
     setDialogOpen(true);
   };
