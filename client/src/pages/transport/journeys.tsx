@@ -30,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Route, Plus, Pencil, Trash2, AlertTriangle, Clock, MapPin, Calculator, Truck, User } from "lucide-react";
+import { Route, Plus, Pencil, Trash2, AlertTriangle, Clock, MapPin, Calculator, Truck, User, Coffee, Info, CheckCircle, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { TransportVehicle, TransportDriver, TransportJourneyWithRelations, Company } from "@shared/schema";
@@ -46,6 +46,17 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { format } from "date-fns";
+import { calculateJourneyBreakdown, formatDuration, type JourneyBreakdown } from "@/lib/hgv-driving-rules";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 const journeyFormSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -85,6 +96,8 @@ export default function JourneysPage() {
   const [editingJourney, setEditingJourney] = useState<TransportJourneyWithRelations | null>(null);
   const [deleteJourney, setDeleteJourney] = useState<TransportJourneyWithRelations | null>(null);
   const [calculatedTime, setCalculatedTime] = useState<string | null>(null);
+  const [journeyBreakdown, setJourneyBreakdown] = useState<JourneyBreakdown | null>(null);
+  const [breakdownOpen, setBreakdownOpen] = useState(false);
 
   const form = useForm<JourneyFormData>({
     resolver: zodResolver(journeyFormSchema),
@@ -129,6 +142,10 @@ export default function JourneysPage() {
     onSuccess: (data) => {
       setCalculatedTime(data.formattedTime);
       form.setValue("estimatedTimeMinutes", data.estimatedMinutes);
+      // Calculate HGV compliance breakdown
+      const breakdown = calculateJourneyBreakdown(data.estimatedMinutes);
+      setJourneyBreakdown(breakdown);
+      setBreakdownOpen(true);
     },
   });
 
@@ -235,6 +252,8 @@ export default function JourneysPage() {
     setDialogOpen(false);
     setEditingJourney(null);
     setCalculatedTime(null);
+    setJourneyBreakdown(null);
+    setBreakdownOpen(false);
     form.reset();
   };
 
@@ -420,6 +439,114 @@ export default function JourneysPage() {
                       )}
                     />
                   </div>
+
+                  {/* HGV Driving Rules Compliance */}
+                  {journeyBreakdown && (
+                    <Collapsible open={breakdownOpen} onOpenChange={setBreakdownOpen}>
+                      <div className="rounded-lg border bg-muted/30 p-4 space-y-3" data-testid="hgv-compliance-section">
+                        <CollapsibleTrigger className="flex items-center justify-between w-full">
+                          <div className="flex items-center gap-2">
+                            <Info className="h-4 w-4 text-cyan-600" />
+                            <span className="font-medium text-sm">HGV Driving Time Compliance</span>
+                            {journeyBreakdown.exceedsExtendedLimit ? (
+                              <Badge variant="outline" className="bg-red-500/10 text-red-600 border-red-500/20">
+                                <XCircle className="h-3 w-3 mr-1" />
+                                Exceeds Limit
+                              </Badge>
+                            ) : journeyBreakdown.exceedsDailyLimit ? (
+                              <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">
+                                <AlertTriangle className="h-3 w-3 mr-1" />
+                                Extended Day
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Compliant
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {breakdownOpen ? "Click to collapse" : "Click to expand"}
+                          </span>
+                        </CollapsibleTrigger>
+
+                        <CollapsibleContent className="space-y-3">
+                          {/* Summary stats */}
+                          <div className="grid grid-cols-3 gap-3 pt-2">
+                            <div className="text-center p-2 rounded bg-background">
+                              <div className="text-xs text-muted-foreground">Driving Time</div>
+                              <div className="font-semibold text-cyan-600">
+                                {formatDuration(journeyBreakdown.totalDrivingTime)}
+                              </div>
+                            </div>
+                            <div className="text-center p-2 rounded bg-background">
+                              <div className="text-xs text-muted-foreground">Break Time</div>
+                              <div className="font-semibold text-amber-600">
+                                {journeyBreakdown.totalBreakTime > 0 ? formatDuration(journeyBreakdown.totalBreakTime) : "None required"}
+                              </div>
+                            </div>
+                            <div className="text-center p-2 rounded bg-background">
+                              <div className="text-xs text-muted-foreground">Total Journey</div>
+                              <div className="font-semibold">
+                                {formatDuration(journeyBreakdown.totalJourneyTime)}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Warnings */}
+                          {journeyBreakdown.warnings.length > 0 && (
+                            <div className="space-y-2">
+                              {journeyBreakdown.warnings.map((warning, idx) => (
+                                <div key={idx} className="flex items-start gap-2 text-sm p-2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                                  <span>{warning}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Journey breakdown */}
+                          {journeyBreakdown.segments.length > 1 && (
+                            <div className="space-y-2">
+                              <div className="text-xs font-medium text-muted-foreground">Journey Schedule</div>
+                              <div className="space-y-1">
+                                {journeyBreakdown.segments.map((segment, idx) => (
+                                  <div 
+                                    key={idx} 
+                                    className={`flex items-center gap-2 text-sm p-2 rounded ${
+                                      segment.type === 'driving' 
+                                        ? 'bg-cyan-500/10' 
+                                        : 'bg-amber-500/10'
+                                    }`}
+                                  >
+                                    {segment.type === 'driving' ? (
+                                      <Truck className="h-4 w-4 text-cyan-600" />
+                                    ) : (
+                                      <Coffee className="h-4 w-4 text-amber-600" />
+                                    )}
+                                    <span className="flex-1">{segment.description}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                      {formatDuration(segment.duration)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Rules reminder */}
+                          <div className="text-xs text-muted-foreground border-t pt-2 mt-2">
+                            <div className="font-medium mb-1">UK HGV Driving Rules:</div>
+                            <ul className="list-disc list-inside space-y-0.5">
+                              <li>Max 4.5 hours continuous driving before 45-min break</li>
+                              <li>Max 9 hours daily driving (10 hours twice per week)</li>
+                              <li>11 hours minimum daily rest period</li>
+                            </ul>
+                          </div>
+                        </CollapsibleContent>
+                      </div>
+                    </Collapsible>
+                  )}
 
                   <div className="grid grid-cols-2 gap-4">
                     <FormField
