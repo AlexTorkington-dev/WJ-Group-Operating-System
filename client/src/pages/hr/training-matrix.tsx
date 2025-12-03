@@ -447,11 +447,11 @@ export default function TrainingMatrix() {
                 <Skeleton className="h-10 w-full" />
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-auto max-h-[600px]">
                 <table className="w-full border-collapse min-w-max" data-testid="table-training-matrix">
-                  <thead>
-                    <tr className="border-b bg-muted/30">
-                      <th className="sticky left-0 z-10 bg-muted/70 px-3 py-2 text-left text-sm font-medium border-r min-w-[150px]">
+                  <thead className="sticky top-0 z-20">
+                    <tr className="border-b bg-card">
+                      <th className="sticky left-0 z-30 bg-card px-3 py-2 text-left text-sm font-medium border-r min-w-[150px]">
                         Employee
                       </th>
                       {filteredCategories.map(category => (
@@ -459,7 +459,7 @@ export default function TrainingMatrix() {
                           <th 
                             key={course.id} 
                             colSpan={3}
-                            className="px-1 py-2 text-center text-xs font-medium border-r border-b bg-muted/40"
+                            className="px-1 py-2 text-center text-xs font-medium border-r border-b bg-muted"
                           >
                             <div className="flex flex-col items-center">
                               <Badge variant="secondary" className="text-xs mb-1">
@@ -471,14 +471,14 @@ export default function TrainingMatrix() {
                         ))
                       ))}
                     </tr>
-                    <tr className="border-b bg-muted/20">
-                      <th className="sticky left-0 z-10 bg-muted/60 px-3 py-1 text-left text-xs font-normal text-muted-foreground border-r">
+                    <tr className="border-b bg-muted/80">
+                      <th className="sticky left-0 z-30 bg-muted px-3 py-1 text-left text-xs font-normal text-muted-foreground border-r">
                         Name
                       </th>
                       {allCourses.flatMap(course => [
-                        <th key={`${course.id}-td`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16">TD</th>,
-                        <th key={`${course.id}-ssow`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16">SSoW</th>,
-                        <th key={`${course.id}-ra`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground border-r w-16">RA</th>
+                        <th key={`${course.id}-td`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16 bg-muted/80">TD</th>,
+                        <th key={`${course.id}-ssow`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16 bg-muted/80">SSoW</th>,
+                        <th key={`${course.id}-ra`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground border-r w-16 bg-muted/80">RA</th>
                       ])}
                     </tr>
                   </thead>
