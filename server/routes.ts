@@ -34,6 +34,10 @@ import {
   insertTransportDriverSchema,
   insertTransportJourneySchema,
   insertTransportMaintenanceSchema,
+  insertTrainingCategorySchema,
+  insertTrainingCourseSchema,
+  insertHrEmployeeSchema,
+  insertEmployeeTrainingRecordSchema,
   vehicleAverageSpeeds,
   type VehicleType,
 } from "@shared/schema";
@@ -4042,6 +4046,216 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching transport stats:", error);
       res.status(500).json({ message: "Failed to fetch transport stats" });
+    }
+  });
+
+  // ============================================
+  // HR MODULE - TRAINING MATRIX ROUTES
+  // ============================================
+
+  // GET /api/hr/training-categories - Get all training categories with courses
+  app.get('/api/hr/training-categories', isAuthenticated, async (req, res) => {
+    try {
+      const categories = await storage.getTrainingCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching training categories:", error);
+      res.status(500).json({ message: "Failed to fetch training categories" });
+    }
+  });
+
+  // POST /api/hr/training-categories - Create a training category
+  app.post('/api/hr/training-categories', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertTrainingCategorySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid category data", errors: parsed.error.errors });
+      }
+      const category = await storage.createTrainingCategory(parsed.data);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating training category:", error);
+      res.status(500).json({ message: "Failed to create training category" });
+    }
+  });
+
+  // GET /api/hr/training-courses - Get all training courses
+  app.get('/api/hr/training-courses', isAuthenticated, async (req, res) => {
+    try {
+      const { categoryId } = req.query;
+      const courses = await storage.getTrainingCourses(categoryId as string | undefined);
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching training courses:", error);
+      res.status(500).json({ message: "Failed to fetch training courses" });
+    }
+  });
+
+  // POST /api/hr/training-courses - Create a training course
+  app.post('/api/hr/training-courses', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertTrainingCourseSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid course data", errors: parsed.error.errors });
+      }
+      const course = await storage.createTrainingCourse(parsed.data);
+      res.status(201).json(course);
+    } catch (error) {
+      console.error("Error creating training course:", error);
+      res.status(500).json({ message: "Failed to create training course" });
+    }
+  });
+
+  // GET /api/hr/employees - Get all HR employees
+  app.get('/api/hr/employees', isAuthenticated, async (req, res) => {
+    try {
+      const { active } = req.query;
+      const employees = await storage.getHrEmployees(active === 'true' ? true : active === 'false' ? false : undefined);
+      res.json(employees);
+    } catch (error) {
+      console.error("Error fetching HR employees:", error);
+      res.status(500).json({ message: "Failed to fetch employees" });
+    }
+  });
+
+  // POST /api/hr/employees - Create an HR employee
+  app.post('/api/hr/employees', isAuthenticated, async (req, res) => {
+    try {
+      const body = { 
+        ...req.body, 
+        startDate: req.body.startDate ? new Date(req.body.startDate) : null 
+      };
+      const parsed = insertHrEmployeeSchema.safeParse(body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid employee data", errors: parsed.error.errors });
+      }
+      const employee = await storage.createHrEmployee(parsed.data);
+      res.status(201).json(employee);
+    } catch (error) {
+      console.error("Error creating HR employee:", error);
+      res.status(500).json({ message: "Failed to create employee" });
+    }
+  });
+
+  // PATCH /api/hr/employees/:id - Update an HR employee
+  app.patch('/api/hr/employees/:id', isAuthenticated, async (req, res) => {
+    try {
+      const body = { ...req.body };
+      if (body.startDate !== undefined) {
+        body.startDate = body.startDate ? new Date(body.startDate) : null;
+      }
+      const employee = await storage.updateHrEmployee(req.params.id, body);
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+      res.json(employee);
+    } catch (error) {
+      console.error("Error updating HR employee:", error);
+      res.status(500).json({ message: "Failed to update employee" });
+    }
+  });
+
+  // GET /api/hr/training-matrix - Get the full training matrix (employees with all training records)
+  app.get('/api/hr/training-matrix', isAuthenticated, async (req, res) => {
+    try {
+      const matrix = await storage.getTrainingMatrix();
+      res.json(matrix);
+    } catch (error) {
+      console.error("Error fetching training matrix:", error);
+      res.status(500).json({ message: "Failed to fetch training matrix" });
+    }
+  });
+
+  // GET /api/hr/training-records - Get training records with optional filters
+  app.get('/api/hr/training-records', isAuthenticated, async (req, res) => {
+    try {
+      const { employeeId, courseId } = req.query;
+      const records = await storage.getTrainingRecords({
+        employeeId: employeeId as string | undefined,
+        courseId: courseId as string | undefined,
+      });
+      res.json(records);
+    } catch (error) {
+      console.error("Error fetching training records:", error);
+      res.status(500).json({ message: "Failed to fetch training records" });
+    }
+  });
+
+  // POST /api/hr/training-records - Create or update a training record
+  app.post('/api/hr/training-records', isAuthenticated, async (req: any, res) => {
+    try {
+      const body = {
+        ...req.body,
+        trainingDocDate: req.body.trainingDocDate ? new Date(req.body.trainingDocDate) : null,
+        ssowDate: req.body.ssowDate ? new Date(req.body.ssowDate) : null,
+        riskAssessmentDate: req.body.riskAssessmentDate ? new Date(req.body.riskAssessmentDate) : null,
+        updatedById: req.user?.id,
+      };
+      const parsed = insertEmployeeTrainingRecordSchema.safeParse(body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid training record data", errors: parsed.error.errors });
+      }
+      const record = await storage.upsertTrainingRecord(parsed.data);
+      res.status(201).json(record);
+    } catch (error) {
+      console.error("Error creating training record:", error);
+      res.status(500).json({ message: "Failed to create training record" });
+    }
+  });
+
+  // PATCH /api/hr/training-records/:id - Update a training record
+  app.patch('/api/hr/training-records/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const body = { ...req.body };
+      if (body.trainingDocDate !== undefined) {
+        body.trainingDocDate = body.trainingDocDate ? new Date(body.trainingDocDate) : null;
+      }
+      if (body.ssowDate !== undefined) {
+        body.ssowDate = body.ssowDate ? new Date(body.ssowDate) : null;
+      }
+      if (body.riskAssessmentDate !== undefined) {
+        body.riskAssessmentDate = body.riskAssessmentDate ? new Date(body.riskAssessmentDate) : null;
+      }
+      body.updatedById = req.user?.id;
+      
+      const record = await storage.updateTrainingRecord(req.params.id, body);
+      if (!record) {
+        return res.status(404).json({ message: "Training record not found" });
+      }
+      res.json(record);
+    } catch (error) {
+      console.error("Error updating training record:", error);
+      res.status(500).json({ message: "Failed to update training record" });
+    }
+  });
+
+  // PUT /api/hr/training-records/cell - Update a specific cell in the training matrix
+  app.put('/api/hr/training-records/cell', isAuthenticated, async (req: any, res) => {
+    try {
+      const { employeeId, courseId, field, status, date } = req.body;
+      
+      if (!employeeId || !courseId || !field) {
+        return res.status(400).json({ message: "employeeId, courseId, and field are required" });
+      }
+      
+      const validFields = ['trainingDoc', 'ssow', 'riskAssessment'];
+      if (!validFields.includes(field)) {
+        return res.status(400).json({ message: "Invalid field. Must be one of: trainingDoc, ssow, riskAssessment" });
+      }
+      
+      const record = await storage.updateTrainingCell({
+        employeeId,
+        courseId,
+        field,
+        status,
+        date: date ? new Date(date) : null,
+        updatedById: req.user?.id,
+      });
+      
+      res.json(record);
+    } catch (error) {
+      console.error("Error updating training cell:", error);
+      res.status(500).json({ message: "Failed to update training cell" });
     }
   });
 

@@ -123,6 +123,20 @@ import {
   type TransportMaintenance,
   type InsertTransportMaintenance,
   type TransportMaintenanceWithRelations,
+  trainingCategories,
+  trainingCourses,
+  hrEmployees,
+  employeeTrainingRecords,
+  type TrainingCategory,
+  type InsertTrainingCategory,
+  type TrainingCourse,
+  type InsertTrainingCourse,
+  type HrEmployee,
+  type InsertHrEmployee,
+  type EmployeeTrainingRecord,
+  type InsertEmployeeTrainingRecord,
+  type TrainingCategoryWithCourses,
+  type HrEmployeeWithTraining,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
@@ -2836,6 +2850,216 @@ export class DatabaseStorage implements IStorage {
       weekJourneys: weekJourneys.length,
       upcomingMaintenance: upcomingMaintenance.length,
       overdueMaintenance: overdueMaintenance.length,
+    };
+  }
+
+  // ============================================
+  // HR MODULE - TRAINING MATRIX
+  // ============================================
+
+  // Training Categories
+  async getTrainingCategories(): Promise<TrainingCategoryWithCourses[]> {
+    const categories = await db
+      .select()
+      .from(trainingCategories)
+      .orderBy(trainingCategories.displayOrder, trainingCategories.name);
+    
+    const result: TrainingCategoryWithCourses[] = [];
+    for (const category of categories) {
+      const courses = await db
+        .select()
+        .from(trainingCourses)
+        .where(eq(trainingCourses.categoryId, category.id))
+        .orderBy(trainingCourses.displayOrder, trainingCourses.name);
+      result.push({ ...category, courses });
+    }
+    return result;
+  }
+
+  async createTrainingCategory(data: InsertTrainingCategory): Promise<TrainingCategory> {
+    const [category] = await db.insert(trainingCategories).values(data).returning();
+    return category;
+  }
+
+  // Training Courses
+  async getTrainingCourses(categoryId?: string): Promise<TrainingCourse[]> {
+    if (categoryId) {
+      return db
+        .select()
+        .from(trainingCourses)
+        .where(eq(trainingCourses.categoryId, categoryId))
+        .orderBy(trainingCourses.displayOrder, trainingCourses.name);
+    }
+    return db
+      .select()
+      .from(trainingCourses)
+      .orderBy(trainingCourses.displayOrder, trainingCourses.name);
+  }
+
+  async createTrainingCourse(data: InsertTrainingCourse): Promise<TrainingCourse> {
+    const [course] = await db.insert(trainingCourses).values(data).returning();
+    return course;
+  }
+
+  // HR Employees
+  async getHrEmployees(activeOnly?: boolean): Promise<HrEmployee[]> {
+    if (activeOnly !== undefined) {
+      return db
+        .select()
+        .from(hrEmployees)
+        .where(eq(hrEmployees.isActive, activeOnly))
+        .orderBy(hrEmployees.fullName);
+    }
+    return db.select().from(hrEmployees).orderBy(hrEmployees.fullName);
+  }
+
+  async createHrEmployee(data: InsertHrEmployee): Promise<HrEmployee> {
+    const [employee] = await db.insert(hrEmployees).values(data).returning();
+    return employee;
+  }
+
+  async updateHrEmployee(id: string, data: Partial<InsertHrEmployee>): Promise<HrEmployee | null> {
+    const [employee] = await db
+      .update(hrEmployees)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(hrEmployees.id, id))
+      .returning();
+    return employee || null;
+  }
+
+  // Training Records
+  async getTrainingRecords(filters?: { employeeId?: string; courseId?: string }): Promise<EmployeeTrainingRecord[]> {
+    let query = db.select().from(employeeTrainingRecords);
+    
+    if (filters?.employeeId && filters?.courseId) {
+      query = query.where(and(
+        eq(employeeTrainingRecords.employeeId, filters.employeeId),
+        eq(employeeTrainingRecords.courseId, filters.courseId)
+      )) as any;
+    } else if (filters?.employeeId) {
+      query = query.where(eq(employeeTrainingRecords.employeeId, filters.employeeId)) as any;
+    } else if (filters?.courseId) {
+      query = query.where(eq(employeeTrainingRecords.courseId, filters.courseId)) as any;
+    }
+    
+    return query;
+  }
+
+  async upsertTrainingRecord(data: InsertEmployeeTrainingRecord): Promise<EmployeeTrainingRecord> {
+    // Check if record exists
+    const existing = await db
+      .select()
+      .from(employeeTrainingRecords)
+      .where(and(
+        eq(employeeTrainingRecords.employeeId, data.employeeId),
+        eq(employeeTrainingRecords.courseId, data.courseId)
+      ))
+      .limit(1);
+    
+    if (existing.length > 0) {
+      const [updated] = await db
+        .update(employeeTrainingRecords)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(employeeTrainingRecords.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    
+    const [record] = await db.insert(employeeTrainingRecords).values(data).returning();
+    return record;
+  }
+
+  async updateTrainingRecord(id: string, data: Partial<InsertEmployeeTrainingRecord>): Promise<EmployeeTrainingRecord | null> {
+    const [record] = await db
+      .update(employeeTrainingRecords)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(employeeTrainingRecords.id, id))
+      .returning();
+    return record || null;
+  }
+
+  // Update a specific cell in the training matrix
+  async updateTrainingCell(params: {
+    employeeId: string;
+    courseId: string;
+    field: 'trainingDoc' | 'ssow' | 'riskAssessment';
+    status: string;
+    date: Date | null;
+    updatedById?: string;
+  }): Promise<EmployeeTrainingRecord> {
+    const { employeeId, courseId, field, status, date, updatedById } = params;
+    
+    // Check if record exists
+    const existing = await db
+      .select()
+      .from(employeeTrainingRecords)
+      .where(and(
+        eq(employeeTrainingRecords.employeeId, employeeId),
+        eq(employeeTrainingRecords.courseId, courseId)
+      ))
+      .limit(1);
+    
+    // Build update data based on field
+    const updateData: Partial<InsertEmployeeTrainingRecord> = {
+      updatedById,
+    };
+    
+    if (field === 'trainingDoc') {
+      updateData.trainingDocStatus = status;
+      updateData.trainingDocDate = date;
+    } else if (field === 'ssow') {
+      updateData.ssowStatus = status;
+      updateData.ssowDate = date;
+    } else if (field === 'riskAssessment') {
+      updateData.riskAssessmentStatus = status;
+      updateData.riskAssessmentDate = date;
+    }
+    
+    if (existing.length > 0) {
+      const [updated] = await db
+        .update(employeeTrainingRecords)
+        .set({ ...updateData, updatedAt: new Date() })
+        .where(eq(employeeTrainingRecords.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    
+    // Create new record with default values for other fields
+    const [record] = await db.insert(employeeTrainingRecords).values({
+      employeeId,
+      courseId,
+      trainingDocStatus: field === 'trainingDoc' ? status : 'not_required',
+      trainingDocDate: field === 'trainingDoc' ? date : null,
+      ssowStatus: field === 'ssow' ? status : 'not_required',
+      ssowDate: field === 'ssow' ? date : null,
+      riskAssessmentStatus: field === 'riskAssessment' ? status : 'not_required',
+      riskAssessmentDate: field === 'riskAssessment' ? date : null,
+      updatedById,
+    }).returning();
+    
+    return record;
+  }
+
+  // Get the full training matrix (employees with all training records)
+  async getTrainingMatrix(): Promise<{
+    categories: TrainingCategoryWithCourses[];
+    employees: HrEmployeeWithTraining[];
+  }> {
+    const categories = await this.getTrainingCategories();
+    const employees = await db.select().from(hrEmployees).orderBy(hrEmployees.fullName);
+    
+    const employeesWithTraining: HrEmployeeWithTraining[] = [];
+    for (const employee of employees) {
+      const records = await db
+        .select()
+        .from(employeeTrainingRecords)
+        .where(eq(employeeTrainingRecords.employeeId, employee.id));
+      employeesWithTraining.push({ ...employee, trainingRecords: records });
+    }
+    
+    return {
+      categories,
+      employees: employeesWithTraining,
     };
   }
 }
