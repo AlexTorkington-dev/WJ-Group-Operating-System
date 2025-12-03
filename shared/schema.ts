@@ -1859,3 +1859,158 @@ export interface TransportVehicleWithRelations extends TransportVehicle {
   journeys?: TransportJourney[];
   maintenance?: TransportMaintenance[];
 }
+
+// ============================================
+// HR MODULE - TRAINING MATRIX
+// ============================================
+
+// Training categories (Machine Training, COSHH, Others)
+export const trainingCategories = pgTable("training_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull(),
+  displayOrder: integer("display_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTrainingCategorySchema = createInsertSchema(trainingCategories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTrainingCategory = z.infer<typeof insertTrainingCategorySchema>;
+export type TrainingCategory = typeof trainingCategories.$inferSelect;
+
+// Training courses (Click Press, Mitek Press, OSB, etc.)
+export const trainingCourses = pgTable("training_courses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  categoryId: varchar("category_id").notNull().references(() => trainingCategories.id, { onDelete: 'cascade' }),
+  name: varchar("name", { length: 100 }).notNull(),
+  hasTrainingDoc: boolean("has_training_doc").default(true),
+  hasSsow: boolean("has_ssow").default(true), // Safe System of Work
+  hasRiskAssessment: boolean("has_risk_assessment").default(true),
+  displayOrder: integer("display_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("training_courses_category_idx").on(table.categoryId),
+]);
+
+export const insertTrainingCourseSchema = createInsertSchema(trainingCourses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTrainingCourse = z.infer<typeof insertTrainingCourseSchema>;
+export type TrainingCourse = typeof trainingCourses.$inferSelect;
+
+// HR Employees (factory workers in training matrix)
+export const hrEmployees = pgTable("hr_employees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  fullName: varchar("full_name", { length: 255 }).notNull(),
+  employeeNumber: varchar("employee_number", { length: 50 }),
+  department: varchar("department", { length: 100 }),
+  jobTitle: varchar("job_title", { length: 100 }),
+  startDate: timestamp("start_date"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertHrEmployeeSchema = createInsertSchema(hrEmployees).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertHrEmployee = z.infer<typeof insertHrEmployeeSchema>;
+export type HrEmployee = typeof hrEmployees.$inferSelect;
+
+// Employee training records - tracks completion dates for each training item
+// Status values: 'completed' (has date), 'required' (R), 'not_required' (null)
+export const employeeTrainingRecords = pgTable("employee_training_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").notNull().references(() => hrEmployees.id, { onDelete: 'cascade' }),
+  courseId: varchar("course_id").notNull().references(() => trainingCourses.id, { onDelete: 'cascade' }),
+  
+  // Training Doc completion
+  trainingDocStatus: varchar("training_doc_status", { length: 20 }).default("not_required"), // completed, required, not_required
+  trainingDocDate: timestamp("training_doc_date"),
+  
+  // Safe System of Work completion
+  ssowStatus: varchar("ssow_status", { length: 20 }).default("not_required"),
+  ssowDate: timestamp("ssow_date"),
+  
+  // Risk Assessment completion
+  riskAssessmentStatus: varchar("risk_assessment_status", { length: 20 }).default("not_required"),
+  riskAssessmentDate: timestamp("risk_assessment_date"),
+  
+  notes: text("notes"),
+  updatedById: varchar("updated_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("employee_training_employee_idx").on(table.employeeId),
+  index("employee_training_course_idx").on(table.courseId),
+]);
+
+export const insertEmployeeTrainingRecordSchema = createInsertSchema(employeeTrainingRecords).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertEmployeeTrainingRecord = z.infer<typeof insertEmployeeTrainingRecordSchema>;
+export type EmployeeTrainingRecord = typeof employeeTrainingRecords.$inferSelect;
+
+// Relations for Training Matrix
+export const trainingCategoriesRelations = relations(trainingCategories, ({ many }) => ({
+  courses: many(trainingCourses),
+}));
+
+export const trainingCoursesRelations = relations(trainingCourses, ({ one, many }) => ({
+  category: one(trainingCategories, {
+    fields: [trainingCourses.categoryId],
+    references: [trainingCategories.id],
+  }),
+  records: many(employeeTrainingRecords),
+}));
+
+export const hrEmployeesRelations = relations(hrEmployees, ({ many }) => ({
+  trainingRecords: many(employeeTrainingRecords),
+}));
+
+export const employeeTrainingRecordsRelations = relations(employeeTrainingRecords, ({ one }) => ({
+  employee: one(hrEmployees, {
+    fields: [employeeTrainingRecords.employeeId],
+    references: [hrEmployees.id],
+  }),
+  course: one(trainingCourses, {
+    fields: [employeeTrainingRecords.courseId],
+    references: [trainingCourses.id],
+  }),
+  updatedBy: one(users, {
+    fields: [employeeTrainingRecords.updatedById],
+    references: [users.id],
+  }),
+}));
+
+// Extended types with relations
+export interface TrainingCategoryWithCourses extends TrainingCategory {
+  courses?: TrainingCourse[];
+}
+
+export interface TrainingCourseWithCategory extends TrainingCourse {
+  category?: TrainingCategory;
+}
+
+export interface HrEmployeeWithTraining extends HrEmployee {
+  trainingRecords?: EmployeeTrainingRecord[];
+}
+
+export interface EmployeeTrainingRecordWithRelations extends EmployeeTrainingRecord {
+  employee?: HrEmployee;
+  course?: TrainingCourse;
+}
