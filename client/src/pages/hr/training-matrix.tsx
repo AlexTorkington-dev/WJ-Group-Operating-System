@@ -475,13 +475,11 @@ export default function TrainingMatrix() {
                       <th className="sticky left-0 z-10 bg-muted/60 px-3 py-1 text-left text-xs font-normal text-muted-foreground border-r">
                         Name
                       </th>
-                      {allCourses.map(course => (
-                        <>
-                          <th key={`${course.id}-td`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16">TD</th>
-                          <th key={`${course.id}-ssow`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16">SSoW</th>
-                          <th key={`${course.id}-ra`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground border-r w-16">RA</th>
-                        </>
-                      ))}
+                      {allCourses.flatMap(course => [
+                        <th key={`${course.id}-td`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16">TD</th>,
+                        <th key={`${course.id}-ssow`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground w-16">SSoW</th>,
+                        <th key={`${course.id}-ra`} className="px-1 py-1 text-center text-[10px] font-normal text-muted-foreground border-r w-16">RA</th>
+                      ])}
                     </tr>
                   </thead>
                   <tbody>
@@ -506,31 +504,29 @@ export default function TrainingMatrix() {
                               <span className="truncate">{employee.fullName}</span>
                             </div>
                           </td>
-                          {allCourses.map(course => (
-                            <>
-                              <td key={`${employee.id}-${course.id}-td`} className="px-1 py-1 w-16">
-                                <StatusCell 
-                                  data={getCellData(employee, course.id, 'trainingDoc')}
-                                  onClick={() => handleCellClick(employee, course, 'trainingDoc', 'Training Doc')}
-                                  testId={`cell-${employee.id}-${course.id}-td`}
-                                />
-                              </td>
-                              <td key={`${employee.id}-${course.id}-ssow`} className="px-1 py-1 w-16">
-                                <StatusCell 
-                                  data={getCellData(employee, course.id, 'ssow')}
-                                  onClick={() => handleCellClick(employee, course, 'ssow', 'SSoW')}
-                                  testId={`cell-${employee.id}-${course.id}-ssow`}
-                                />
-                              </td>
-                              <td key={`${employee.id}-${course.id}-ra`} className="px-1 py-1 border-r w-16">
-                                <StatusCell 
-                                  data={getCellData(employee, course.id, 'riskAssessment')}
-                                  onClick={() => handleCellClick(employee, course, 'riskAssessment', 'Risk Assessment')}
-                                  testId={`cell-${employee.id}-${course.id}-ra`}
-                                />
-                              </td>
-                            </>
-                          ))}
+                          {allCourses.flatMap(course => [
+                            <td key={`${employee.id}-${course.id}-td`} className="px-1 py-1 w-16">
+                              <StatusCell 
+                                data={getCellData(employee, course.id, 'trainingDoc')}
+                                onClick={() => handleCellClick(employee, course, 'trainingDoc', 'Training Doc')}
+                                testId={`cell-${employee.id}-${course.id}-td`}
+                              />
+                            </td>,
+                            <td key={`${employee.id}-${course.id}-ssow`} className="px-1 py-1 w-16">
+                              <StatusCell 
+                                data={getCellData(employee, course.id, 'ssow')}
+                                onClick={() => handleCellClick(employee, course, 'ssow', 'SSoW')}
+                                testId={`cell-${employee.id}-${course.id}-ssow`}
+                              />
+                            </td>,
+                            <td key={`${employee.id}-${course.id}-ra`} className="px-1 py-1 border-r w-16">
+                              <StatusCell 
+                                data={getCellData(employee, course.id, 'riskAssessment')}
+                                onClick={() => handleCellClick(employee, course, 'riskAssessment', 'Risk Assessment')}
+                                testId={`cell-${employee.id}-${course.id}-ra`}
+                              />
+                            </td>
+                          ])}
                         </tr>
                       ))
                     )}
