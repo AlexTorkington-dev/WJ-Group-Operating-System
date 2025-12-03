@@ -146,7 +146,7 @@ export const SECTIONS: Record<Section, SectionConfig> = {
     menuItems: [
       { title: "Dashboard", url: "/hr", icon: Home },
       { title: "Employees", url: "/hr/employees", icon: Users },
-      { title: "Training", url: "/hr/training", icon: GraduationCap },
+      { title: "Training Matrix", url: "/hr/training-matrix", icon: GraduationCap },
       { title: "Documents", url: "/hr/documents", icon: FileText },
     ],
   },

@@ -45,6 +45,7 @@ import TransportJourneys from "@/pages/transport/journeys";
 import TransportMaintenance from "@/pages/transport/maintenance";
 import TransportSchedule from "@/pages/transport/schedule";
 import HRDashboard from "@/pages/hr/index";
+import HRTrainingMatrix from "@/pages/hr/training-matrix";
 import HealthSafetyDashboard from "@/pages/hs/index";
 import ProjectsDashboard from "@/pages/projects/index";
 
@@ -122,6 +123,7 @@ function Router() {
               <Route path="/transport/schedule" component={TransportSchedule} />
               <Route path="/transport/maintenance" component={TransportMaintenance} />
               <Route path="/hr" component={HRDashboard} />
+              <Route path="/hr/training-matrix" component={HRTrainingMatrix} />
               <Route path="/hs" component={HealthSafetyDashboard} />
               <Route path="/projects" component={ProjectsDashboard} />
 
