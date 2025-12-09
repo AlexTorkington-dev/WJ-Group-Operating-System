@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, Cell } from "recharts";
 import { format, parseISO, getYear, getMonth } from "date-fns";
 import { Phone, TrendingUp, TrendingDown, CheckCircle, XCircle } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -218,6 +218,57 @@ export default function OpportunitiesAnalytics() {
   const totalQuoted = opportunitiesData.reduce((sum, d) => sum + d.quotedCount, 0);
   const totalClosedWon = opportunitiesData.reduce((sum, d) => sum + d.closedWonCount, 0);
   const totalClosedLost = opportunitiesData.reduce((sum, d) => sum + d.closedLostCount, 0);
+
+  // Conversion rates calculation
+  const conversionRatesData = useMemo(() => {
+    const safePercentage = (numerator: number, denominator: number) => 
+      denominator > 0 ? Math.round((numerator / denominator) * 1000) / 10 : 0;
+
+    return [
+      { 
+        name: "Open → Won", 
+        rate: safePercentage(totalClosedWon, totalOpened),
+        color: "hsl(var(--chart-2))",
+        description: `${totalClosedWon} of ${totalOpened} opened`
+      },
+      { 
+        name: "Open → Lost", 
+        rate: safePercentage(totalClosedLost, totalOpened),
+        color: "hsl(var(--destructive))",
+        description: `${totalClosedLost} of ${totalOpened} opened`
+      },
+      { 
+        name: "Qualified → Quoted", 
+        rate: safePercentage(totalQuoted, totalOpened),
+        color: "hsl(var(--chart-3))",
+        description: `${totalQuoted} of ${totalOpened} qualified`
+      },
+      { 
+        name: "Quoted → Won", 
+        rate: safePercentage(totalClosedWon, totalQuoted),
+        color: "hsl(var(--chart-1))",
+        description: `${totalClosedWon} of ${totalQuoted} quoted`
+      },
+      { 
+        name: "Quoted → Lost", 
+        rate: safePercentage(totalClosedLost, totalQuoted),
+        color: "hsl(var(--chart-4))",
+        description: `${totalClosedLost} of ${totalQuoted} quoted`
+      },
+      { 
+        name: "Qualified → Won", 
+        rate: safePercentage(totalClosedWon, totalOpened),
+        color: "hsl(var(--chart-5))",
+        description: `${totalClosedWon} of ${totalOpened} qualified`
+      },
+      { 
+        name: "Qualified → Lost", 
+        rate: safePercentage(totalClosedLost, totalOpened),
+        color: "hsl(var(--muted-foreground))",
+        description: `${totalClosedLost} of ${totalOpened} qualified`
+      },
+    ];
+  }, [totalOpened, totalQuoted, totalClosedWon, totalClosedLost]);
 
   const activity = activityRevenueData?.activity;
   const revenue = activityRevenueData?.revenue;
@@ -491,6 +542,90 @@ export default function OpportunitiesAnalytics() {
               </CardContent>
             </Card>
           </div>
+        </div>
+
+        {/* Conversion Rates Section */}
+        <div className="space-y-4">
+          <h2 className="text-2xl font-semibold" data-testid="heading-conversion-rates">Conversion Rates</h2>
+          <Card data-testid="card-conversion-rates">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5" />
+                Pipeline Conversion Analysis
+              </CardTitle>
+              <CardDescription>
+                Percentage conversion rates between opportunity stages based on filtered data
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={400}>
+                <BarChart 
+                  data={conversionRatesData} 
+                  layout="vertical"
+                  margin={{ top: 5, right: 30, left: 120, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" horizontal={true} vertical={false} />
+                  <XAxis 
+                    type="number" 
+                    domain={[0, 100]}
+                    tickFormatter={(value) => `${value}%`}
+                    className="text-xs"
+                  />
+                  <YAxis 
+                    type="category" 
+                    dataKey="name" 
+                    className="text-xs"
+                    width={110}
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '6px'
+                    }}
+                    formatter={(value: number, name: string, props: any) => [
+                      `${value}%`,
+                      props.payload.description
+                    ]}
+                    labelFormatter={(label) => label}
+                  />
+                  <Bar dataKey="rate" radius={[0, 4, 4, 0]}>
+                    {conversionRatesData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+              
+              {/* Summary stats */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t">
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-green-600 dark:text-green-400" data-testid="text-open-won-rate">
+                    {conversionRatesData[0].rate}%
+                  </p>
+                  <p className="text-xs text-muted-foreground">Open → Won</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-primary" data-testid="text-quoted-won-rate">
+                    {conversionRatesData[3].rate}%
+                  </p>
+                  <p className="text-xs text-muted-foreground">Quoted → Won</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold" data-testid="text-qualified-quoted-rate">
+                    {conversionRatesData[2].rate}%
+                  </p>
+                  <p className="text-xs text-muted-foreground">Qualified → Quoted</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-destructive" data-testid="text-open-lost-rate">
+                    {conversionRatesData[1].rate}%
+                  </p>
+                  <p className="text-xs text-muted-foreground">Open → Lost</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Activity-Revenue Analytics Section */}
