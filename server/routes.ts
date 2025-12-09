@@ -911,6 +911,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Deal stage history route
+  app.get('/api/deals/:id/stage-history', isAuthenticated, async (req, res) => {
+    try {
+      const history = await storage.getDealStageHistory(req.params.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching deal stage history:", error);
+      res.status(500).json({ message: "Failed to fetch stage history" });
+    }
+  });
+
   // Activity routes
   app.get('/api/activities', isAuthenticated, async (req, res) => {
     try {

@@ -37,7 +37,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertDealSchema } from "@shared/schema";
-import type { Deal, Company, Contact, User, InsertDeal, Activity, DealDocument, QuoteWithRelations } from "@shared/schema";
+import type { Deal, Company, Contact, User, InsertDeal, Activity, DealDocument, QuoteWithRelations, DealStageHistory } from "@shared/schema";
 import { format } from "date-fns";
 import { 
   ArrowLeft, 
@@ -53,7 +53,10 @@ import {
   Upload,
   Trash2,
   Plus,
-  Download
+  Download,
+  History,
+  CircleCheck,
+  Circle
 } from "lucide-react";
 import { WJ_DIVISIONS } from "@shared/constants";
 import { DivisionBadge } from "@/components/division-badge";
@@ -141,6 +144,19 @@ export default function DealDetail() {
       const response = await fetch(`/api/deals/${id}/quotes`);
       if (!response.ok) {
         throw new Error("Failed to fetch quotes");
+      }
+      return response.json();
+    },
+    enabled: !!id,
+  });
+
+  // Fetch stage history for this deal
+  const { data: stageHistory } = useQuery<Array<DealStageHistory & { changedBy?: User | null }>>({
+    queryKey: ["/api/deals", id, "stage-history"],
+    queryFn: async () => {
+      const response = await fetch(`/api/deals/${id}/stage-history`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch stage history");
       }
       return response.json();
     },
@@ -455,6 +471,75 @@ export default function DealDetail() {
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Stage Journey */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-5 w-5" />
+                Stage Journey
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!stageHistory || stageHistory.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  No stage history recorded
+                </p>
+              ) : (
+                <div className="relative" data-testid="stage-journey-timeline">
+                  {/* Timeline line */}
+                  <div className="absolute left-3 top-3 bottom-3 w-0.5 bg-border" />
+                  
+                  <div className="space-y-4">
+                    {stageHistory.map((history, index) => {
+                      const stageInfo = DEAL_STAGES.find((s) => s.value === history.stage);
+                      const isCurrentStage = deal?.stage === history.stage;
+                      const isLast = index === stageHistory.length - 1;
+                      
+                      return (
+                        <div
+                          key={history.id}
+                          className="relative flex gap-4 pl-8"
+                          data-testid={`stage-history-${history.id}`}
+                        >
+                          {/* Timeline node */}
+                          <div className="absolute left-0 top-0.5">
+                            {isCurrentStage ? (
+                              <CircleCheck className="h-6 w-6 text-primary" />
+                            ) : (
+                              <Circle className={`h-6 w-6 ${isLast ? "text-muted-foreground" : "text-muted-foreground/50"}`} />
+                            )}
+                          </div>
+                          
+                          <div className="flex-1 pb-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Badge 
+                                variant={isCurrentStage ? "default" : "secondary"}
+                                className={isCurrentStage ? "" : "opacity-70"}
+                              >
+                                {stageInfo?.label || history.stage}
+                              </Badge>
+                              {isCurrentStage && (
+                                <span className="text-xs text-primary font-medium">Current</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {format(new Date(history.changedAt), "PPp")}
+                              {history.changedBy && (
+                                <span className="ml-1">
+                                  by {history.changedBy.firstName} {history.changedBy.lastName}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </CardContent>

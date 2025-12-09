@@ -41,6 +41,7 @@ import {
   type InsertDeal,
   type InsertDealDocument,
   type DealDocument,
+  type DealStageHistory,
   type InsertDealStageHistory,
   type Activity,
   type InsertActivity,
@@ -139,7 +140,7 @@ import {
   type HrEmployeeWithTraining,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
+import { eq, desc, asc, and, gte, lte, sql } from "drizzle-orm";
 import { sub } from "date-fns";
 
 export interface IStorage {
@@ -198,6 +199,9 @@ export interface IStorage {
   getDealDocument(id: string): Promise<DealDocument | undefined>;
   createDealDocument(document: InsertDealDocument): Promise<DealDocument>;
   deleteDealDocument(id: string): Promise<void>;
+
+  // Deal Stage History operations
+  getDealStageHistory(dealId: string): Promise<Array<DealStageHistory & { changedBy?: User | null }>>;
 
   // Activity operations
   getAllActivities(): Promise<Activity[]>;
@@ -756,6 +760,31 @@ export class DatabaseStorage implements IStorage {
     if (result.length === 0) {
       throw new Error("Document not found");
     }
+  }
+
+  async getDealStageHistory(dealId: string): Promise<Array<DealStageHistory & { changedBy?: User | null }>> {
+    const history = await db
+      .select({
+        id: dealStageHistory.id,
+        dealId: dealStageHistory.dealId,
+        stage: dealStageHistory.stage,
+        changedAt: dealStageHistory.changedAt,
+        changedById: dealStageHistory.changedById,
+        changedBy: users,
+      })
+      .from(dealStageHistory)
+      .leftJoin(users, eq(dealStageHistory.changedById, users.id))
+      .where(eq(dealStageHistory.dealId, dealId))
+      .orderBy(asc(dealStageHistory.changedAt));
+    
+    return history.map(h => ({
+      id: h.id,
+      dealId: h.dealId,
+      stage: h.stage,
+      changedAt: h.changedAt,
+      changedById: h.changedById,
+      changedBy: h.changedBy,
+    }));
   }
 
   // Activity operations
