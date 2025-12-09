@@ -107,7 +107,7 @@ export default function Quotes() {
             Create and manage quotes for all divisions
           </p>
         </div>
-        <Button onClick={() => setLocation("/quotes/new")} data-testid="button-create-quote">
+        <Button onClick={() => setLocation("/crm/quotes/new")} data-testid="button-create-quote">
           <Plus className="mr-2 h-4 w-4" />
           New Quote
         </Button>
@@ -171,7 +171,7 @@ export default function Quotes() {
                 : "Get started by creating your first quote"}
             </p>
             {!searchQuery && divisionFilter === "all" && statusFilter === "all" && (
-              <Button onClick={() => setLocation("/quotes/new")} data-testid="button-create-first-quote">
+              <Button onClick={() => setLocation("/crm/quotes/new")} data-testid="button-create-first-quote">
                 <Plus className="mr-2 h-4 w-4" />
                 Create Quote
               </Button>
@@ -200,7 +200,7 @@ export default function Quotes() {
                   <TableRow
                     key={quote.id}
                     className="cursor-pointer hover-elevate"
-                    onClick={() => setLocation(`/quotes/${quote.id}`)}
+                    onClick={() => setLocation(`/crm/quotes/${quote.id}`)}
                     data-testid={`row-quote-${quote.id}`}
                   >
                     <TableCell className="font-mono font-medium" data-testid={`text-quote-number-${quote.id}`}>
@@ -251,7 +251,7 @@ export default function Quotes() {
                           <DropdownMenuItem
                             onClick={(e) => {
                               e.stopPropagation();
-                              setLocation(`/quotes/${quote.id}`);
+                              setLocation(`/crm/quotes/${quote.id}`);
                             }}
                             data-testid={`menu-view-quote-${quote.id}`}
                           >
@@ -261,7 +261,7 @@ export default function Quotes() {
                           <DropdownMenuItem
                             onClick={(e) => {
                               e.stopPropagation();
-                              setLocation(`/quotes/${quote.id}/edit`);
+                              setLocation(`/crm/quotes/${quote.id}/edit`);
                             }}
                             data-testid={`menu-edit-quote-${quote.id}`}
                           >

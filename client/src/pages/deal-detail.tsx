@@ -327,7 +327,7 @@ export default function DealDetail() {
     return (
       <div className="flex flex-col items-center justify-center p-12">
         <p className="text-lg text-muted-foreground mb-4">Deal not found</p>
-        <Button onClick={() => setLocation("/deals")} data-testid="button-back-to-deals">
+        <Button onClick={() => setLocation("/crm/deals")} data-testid="button-back-to-deals">
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Deals
         </Button>
@@ -345,7 +345,7 @@ export default function DealDetail() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setLocation("/deals")}
+            onClick={() => setLocation("/crm/deals")}
             data-testid="button-back"
           >
             <ArrowLeft className="h-4 w-4" />

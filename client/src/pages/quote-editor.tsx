@@ -292,7 +292,7 @@ export default function QuoteEditor() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => setLocation("/quotes")} data-testid="button-back">
+          <Button variant="ghost" size="icon" onClick={() => setLocation("/crm/quotes")} data-testid="button-back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>

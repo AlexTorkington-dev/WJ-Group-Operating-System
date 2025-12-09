@@ -263,7 +263,7 @@ export default function CompanyDetail() {
         title: "Success",
         description: "Company deleted successfully",
       });
-      setLocation("/companies");
+      setLocation("/crm/companies");
     },
     onError: (error: Error) => {
       toast({
@@ -338,7 +338,7 @@ export default function CompanyDetail() {
     return (
       <div className="flex flex-col items-center justify-center h-full">
         <p className="text-muted-foreground">Company not found</p>
-        <Button className="mt-4" onClick={() => setLocation("/companies")}>
+        <Button className="mt-4" onClick={() => setLocation("/crm/companies")}>
           Back to Companies
         </Button>
       </div>
@@ -359,7 +359,7 @@ export default function CompanyDetail() {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setLocation("/companies")}
+          onClick={() => setLocation("/crm/companies")}
           data-testid="button-back"
         >
           <ArrowLeft className="h-5 w-5" />
