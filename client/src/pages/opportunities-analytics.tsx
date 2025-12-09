@@ -214,61 +214,60 @@ export default function OpportunitiesAnalytics() {
   const opportunitiesClosedWonData = formatOpportunityData(opportunitiesData, "closedWon");
   const opportunitiesClosedLostData = formatOpportunityData(opportunitiesData, "closedLost");
 
+  // Calculate totals
   const totalOpened = opportunitiesData.reduce((sum, d) => sum + d.openedCount, 0);
   const totalQuoted = opportunitiesData.reduce((sum, d) => sum + d.quotedCount, 0);
   const totalClosedWon = opportunitiesData.reduce((sum, d) => sum + d.closedWonCount, 0);
   const totalClosedLost = opportunitiesData.reduce((sum, d) => sum + d.closedLostCount, 0);
 
   // Conversion rates calculation
-  const conversionRatesData = useMemo(() => {
-    const safePercentage = (numerator: number, denominator: number) => 
-      denominator > 0 ? Math.round((numerator / denominator) * 1000) / 10 : 0;
+  const safePercentage = (numerator: number, denominator: number) => 
+    denominator > 0 ? Math.round((numerator / denominator) * 1000) / 10 : 0;
 
-    return [
-      { 
-        name: "Open → Won", 
-        rate: safePercentage(totalClosedWon, totalOpened),
-        color: "hsl(var(--chart-2))",
-        description: `${totalClosedWon} of ${totalOpened} opened`
-      },
-      { 
-        name: "Open → Lost", 
-        rate: safePercentage(totalClosedLost, totalOpened),
-        color: "hsl(var(--destructive))",
-        description: `${totalClosedLost} of ${totalOpened} opened`
-      },
-      { 
-        name: "Qualified → Quoted", 
-        rate: safePercentage(totalQuoted, totalOpened),
-        color: "hsl(var(--chart-3))",
-        description: `${totalQuoted} of ${totalOpened} qualified`
-      },
-      { 
-        name: "Quoted → Won", 
-        rate: safePercentage(totalClosedWon, totalQuoted),
-        color: "hsl(var(--chart-1))",
-        description: `${totalClosedWon} of ${totalQuoted} quoted`
-      },
-      { 
-        name: "Quoted → Lost", 
-        rate: safePercentage(totalClosedLost, totalQuoted),
-        color: "hsl(var(--chart-4))",
-        description: `${totalClosedLost} of ${totalQuoted} quoted`
-      },
-      { 
-        name: "Qualified → Won", 
-        rate: safePercentage(totalClosedWon, totalOpened),
-        color: "hsl(var(--chart-5))",
-        description: `${totalClosedWon} of ${totalOpened} qualified`
-      },
-      { 
-        name: "Qualified → Lost", 
-        rate: safePercentage(totalClosedLost, totalOpened),
-        color: "hsl(var(--muted-foreground))",
-        description: `${totalClosedLost} of ${totalOpened} qualified`
-      },
-    ];
-  }, [totalOpened, totalQuoted, totalClosedWon, totalClosedLost]);
+  const conversionRatesData = [
+    { 
+      name: "Open → Won", 
+      rate: safePercentage(totalClosedWon, totalOpened),
+      color: "hsl(var(--chart-2))",
+      description: `${totalClosedWon} of ${totalOpened} opened`
+    },
+    { 
+      name: "Open → Lost", 
+      rate: safePercentage(totalClosedLost, totalOpened),
+      color: "hsl(var(--destructive))",
+      description: `${totalClosedLost} of ${totalOpened} opened`
+    },
+    { 
+      name: "Qualified → Quoted", 
+      rate: safePercentage(totalQuoted, totalOpened),
+      color: "hsl(var(--chart-3))",
+      description: `${totalQuoted} of ${totalOpened} qualified`
+    },
+    { 
+      name: "Quoted → Won", 
+      rate: safePercentage(totalClosedWon, totalQuoted),
+      color: "hsl(var(--chart-1))",
+      description: `${totalClosedWon} of ${totalQuoted} quoted`
+    },
+    { 
+      name: "Quoted → Lost", 
+      rate: safePercentage(totalClosedLost, totalQuoted),
+      color: "hsl(var(--chart-4))",
+      description: `${totalClosedLost} of ${totalQuoted} quoted`
+    },
+    { 
+      name: "Qualified → Won", 
+      rate: safePercentage(totalClosedWon, totalOpened),
+      color: "hsl(var(--chart-5))",
+      description: `${totalClosedWon} of ${totalOpened} qualified`
+    },
+    { 
+      name: "Qualified → Lost", 
+      rate: safePercentage(totalClosedLost, totalOpened),
+      color: "hsl(var(--muted-foreground))",
+      description: `${totalClosedLost} of ${totalOpened} qualified`
+    },
+  ];
 
   const activity = activityRevenueData?.activity;
   const revenue = activityRevenueData?.revenue;
