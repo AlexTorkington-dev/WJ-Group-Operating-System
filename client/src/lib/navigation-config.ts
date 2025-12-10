@@ -183,8 +183,11 @@ export const SECTIONS: Record<Section, SectionConfig> = {
     icon: Calculator,
     color: "hsl(25 95% 53%)",
     menuItems: [
-      { title: "Overview", url: "/costing", icon: Home },
+      { title: "Dashboard", url: "/costing", icon: Home },
+      { title: "Margin Alerts", url: "/costing/alerts", icon: AlertTriangle },
       { title: "Products", url: "/costing/products", icon: Package },
+      { title: "Customer Pricing", url: "/costing/customer-pricing", icon: Users },
+      { title: "Cost Updates", url: "/costing/cost-updates", icon: Upload },
     ],
   },
 };
