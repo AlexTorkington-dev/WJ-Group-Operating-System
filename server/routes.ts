@@ -38,6 +38,9 @@ import {
   insertTrainingCourseSchema,
   insertHrEmployeeSchema,
   insertEmployeeTrainingRecordSchema,
+  insertCostingProductSchema,
+  insertCostingCostHistorySchema,
+  insertCostingCustomerPricingSchema,
   vehicleAverageSpeeds,
   type VehicleType,
 } from "@shared/schema";
@@ -4267,6 +4270,333 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating training cell:", error);
       res.status(500).json({ message: "Failed to update training cell" });
+    }
+  });
+
+  // ============================================
+  // COSTING PORTAL ROUTES
+  // ============================================
+
+  // GET /api/costing/dashboard - Get dashboard stats
+  app.get('/api/costing/dashboard', isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getCostingDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching costing dashboard:", error);
+      res.status(500).json({ message: "Failed to fetch costing dashboard" });
+    }
+  });
+
+  // GET /api/costing/products - Get all products
+  app.get('/api/costing/products', isAuthenticated, async (req, res) => {
+    try {
+      const { category, activeOnly } = req.query;
+      const products = await storage.getAllCostingProducts({
+        category: category as string | undefined,
+        activeOnly: activeOnly === 'false' ? false : true,
+      });
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching costing products:", error);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
+  // GET /api/costing/products/:id - Get a product
+  app.get('/api/costing/products/:id', isAuthenticated, async (req, res) => {
+    try {
+      const product = await storage.getCostingProduct(req.params.id);
+      if (!product) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("Error fetching costing product:", error);
+      res.status(500).json({ message: "Failed to fetch product" });
+    }
+  });
+
+  // POST /api/costing/products - Create a product
+  app.post('/api/costing/products', isAuthenticated, async (req, res) => {
+    try {
+      const parsed = insertCostingProductSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid product data", errors: parsed.error.errors });
+      }
+      const product = await storage.createCostingProduct(parsed.data);
+      res.status(201).json(product);
+    } catch (error) {
+      console.error("Error creating costing product:", error);
+      res.status(500).json({ message: "Failed to create product" });
+    }
+  });
+
+  // PATCH /api/costing/products/:id - Update a product
+  app.patch('/api/costing/products/:id', isAuthenticated, async (req, res) => {
+    try {
+      const product = await storage.updateCostingProduct(req.params.id, req.body);
+      res.json(product);
+    } catch (error) {
+      console.error("Error updating costing product:", error);
+      res.status(500).json({ message: "Failed to update product" });
+    }
+  });
+
+  // DELETE /api/costing/products/:id - Delete a product
+  app.delete('/api/costing/products/:id', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      await storage.deleteCostingProduct(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting costing product:", error);
+      res.status(500).json({ message: "Failed to delete product" });
+    }
+  });
+
+  // GET /api/costing/products/:id/cost-history - Get cost history for a product
+  app.get('/api/costing/products/:id/cost-history', isAuthenticated, async (req, res) => {
+    try {
+      const history = await storage.getCostingCostHistory(req.params.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching cost history:", error);
+      res.status(500).json({ message: "Failed to fetch cost history" });
+    }
+  });
+
+  // POST /api/costing/cost-history - Create a cost history entry
+  app.post('/api/costing/cost-history', isAuthenticated, async (req: any, res) => {
+    try {
+      const body = {
+        ...req.body,
+        dateEffective: req.body.dateEffective ? new Date(req.body.dateEffective) : new Date(),
+        uploadedById: req.user?.id,
+      };
+      const parsed = insertCostingCostHistorySchema.safeParse(body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid cost history data", errors: parsed.error.errors });
+      }
+      const history = await storage.createCostingCostHistory(parsed.data);
+      res.status(201).json(history);
+    } catch (error) {
+      console.error("Error creating cost history:", error);
+      res.status(500).json({ message: "Failed to create cost history" });
+    }
+  });
+
+  // GET /api/costing/cost-history/recent - Get recent cost updates
+  app.get('/api/costing/cost-history/recent', isAuthenticated, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const history = await storage.getRecentCostUpdates(limit);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching recent cost updates:", error);
+      res.status(500).json({ message: "Failed to fetch recent cost updates" });
+    }
+  });
+
+  // GET /api/costing/customer-pricing - Get all customer pricing
+  app.get('/api/costing/customer-pricing', isAuthenticated, async (req, res) => {
+    try {
+      const { companyId, productId, status, activeOnly } = req.query;
+      const pricing = await storage.getAllCustomerPricing({
+        companyId: companyId as string | undefined,
+        productId: productId as string | undefined,
+        status: status as string | undefined,
+        activeOnly: activeOnly === 'false' ? false : true,
+      });
+      res.json(pricing);
+    } catch (error) {
+      console.error("Error fetching customer pricing:", error);
+      res.status(500).json({ message: "Failed to fetch customer pricing" });
+    }
+  });
+
+  // GET /api/costing/customer-pricing/:id - Get a customer pricing
+  app.get('/api/costing/customer-pricing/:id', isAuthenticated, async (req, res) => {
+    try {
+      const pricing = await storage.getCustomerPricing(req.params.id);
+      if (!pricing) {
+        return res.status(404).json({ message: "Customer pricing not found" });
+      }
+      res.json(pricing);
+    } catch (error) {
+      console.error("Error fetching customer pricing:", error);
+      res.status(500).json({ message: "Failed to fetch customer pricing" });
+    }
+  });
+
+  // POST /api/costing/customer-pricing - Create a customer pricing
+  app.post('/api/costing/customer-pricing', isAuthenticated, async (req: any, res) => {
+    try {
+      const body = {
+        ...req.body,
+        quotedDate: req.body.quotedDate ? new Date(req.body.quotedDate) : new Date(),
+        lastRecalcAt: new Date(),
+        createdById: req.user?.id,
+      };
+      const parsed = insertCostingCustomerPricingSchema.safeParse(body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid customer pricing data", errors: parsed.error.errors });
+      }
+      const pricing = await storage.createCustomerPricing(parsed.data);
+      
+      // Immediately recalculate margin
+      const updated = await storage.recalculateCustomerPricingMargin(pricing.id);
+      res.status(201).json(updated);
+    } catch (error) {
+      console.error("Error creating customer pricing:", error);
+      res.status(500).json({ message: "Failed to create customer pricing" });
+    }
+  });
+
+  // PATCH /api/costing/customer-pricing/:id - Update a customer pricing
+  app.patch('/api/costing/customer-pricing/:id', isAuthenticated, async (req, res) => {
+    try {
+      const body = { ...req.body };
+      if (body.quotedDate !== undefined) {
+        body.quotedDate = body.quotedDate ? new Date(body.quotedDate) : null;
+      }
+      const pricing = await storage.updateCustomerPricing(req.params.id, body);
+      
+      // Recalculate margin after update
+      const updated = await storage.recalculateCustomerPricingMargin(pricing.id);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating customer pricing:", error);
+      res.status(500).json({ message: "Failed to update customer pricing" });
+    }
+  });
+
+  // DELETE /api/costing/customer-pricing/:id - Delete a customer pricing
+  app.delete('/api/costing/customer-pricing/:id', isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteCustomerPricing(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting customer pricing:", error);
+      res.status(500).json({ message: "Failed to delete customer pricing" });
+    }
+  });
+
+  // GET /api/costing/alerts - Get all pricing alerts
+  app.get('/api/costing/alerts', isAuthenticated, async (req, res) => {
+    try {
+      const alerts = await storage.getPricingAlerts();
+      res.json(alerts);
+    } catch (error) {
+      console.error("Error fetching pricing alerts:", error);
+      res.status(500).json({ message: "Failed to fetch pricing alerts" });
+    }
+  });
+
+  // POST /api/costing/recalculate-all - Recalculate all margins
+  app.post('/api/costing/recalculate-all', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const result = await storage.recalculateAllMargins();
+      res.json(result);
+    } catch (error) {
+      console.error("Error recalculating margins:", error);
+      res.status(500).json({ message: "Failed to recalculate margins" });
+    }
+  });
+
+  // POST /api/costing/customer-pricing/:id/recalculate - Recalculate a specific margin
+  app.post('/api/costing/customer-pricing/:id/recalculate', isAuthenticated, async (req, res) => {
+    try {
+      const pricing = await storage.recalculateCustomerPricingMargin(req.params.id);
+      res.json(pricing);
+    } catch (error) {
+      console.error("Error recalculating margin:", error);
+      res.status(500).json({ message: "Failed to recalculate margin" });
+    }
+  });
+
+  // POST /api/costing/upload-costs - Bulk upload costs from CSV
+  app.post('/api/costing/upload-costs', isAuthenticated, isAdmin, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parse(csvContent, {
+        columns: true,
+        skip_empty_lines: true,
+        trim: true,
+      });
+
+      let created = 0;
+      let updated = 0;
+      let errors: string[] = [];
+
+      for (const record of records) {
+        try {
+          const sku = record.sku || record.SKU || record.Sku;
+          if (!sku) {
+            errors.push(`Missing SKU in row: ${JSON.stringify(record)}`);
+            continue;
+          }
+
+          // Check if product exists
+          let product = await storage.getCostingProductBySku(sku);
+          
+          if (!product) {
+            // Create new product
+            product = await storage.createCostingProduct({
+              sku,
+              name: record.name || record.Name || sku,
+              category: record.category || record.Category || 'General',
+              unit: record.unit || record.Unit || 'each',
+              currentCostPence: Math.round(parseFloat(record.cost || record.Cost || 0) * 100),
+              baseCostComponentsPence: {},
+              isActive: true,
+            });
+            created++;
+          } else {
+            updated++;
+          }
+
+          // Create cost history entry
+          const costPence = Math.round(parseFloat(record.cost || record.Cost || 0) * 100);
+          const costStackPence: Record<string, number> = {};
+          
+          // Parse cost components if provided
+          if (record.material_cost) costStackPence.material = Math.round(parseFloat(record.material_cost) * 100);
+          if (record.labour_cost) costStackPence.labour = Math.round(parseFloat(record.labour_cost) * 100);
+          if (record.transport_cost) costStackPence.transport = Math.round(parseFloat(record.transport_cost) * 100);
+          if (record.overhead_cost) costStackPence.overhead = Math.round(parseFloat(record.overhead_cost) * 100);
+
+          await storage.createCostingCostHistory({
+            productId: product.id,
+            dateEffective: record.date ? new Date(record.date) : new Date(),
+            totalCostPence: costPence,
+            costStackPence,
+            uploadedById: req.user?.id,
+            uploadSource: 'csv_upload',
+            notes: record.notes || null,
+          });
+        } catch (err: any) {
+          errors.push(`Error processing row: ${err.message}`);
+        }
+      }
+
+      // Recalculate all margins after bulk upload
+      await storage.recalculateAllMargins();
+
+      res.json({ 
+        message: "Upload complete", 
+        created, 
+        updated,
+        totalRows: records.length,
+        errors: errors.slice(0, 10), // Return first 10 errors
+        hasMoreErrors: errors.length > 10,
+      });
+    } catch (error) {
+      console.error("Error uploading costs:", error);
+      res.status(500).json({ message: "Failed to upload costs" });
     }
   });
 
