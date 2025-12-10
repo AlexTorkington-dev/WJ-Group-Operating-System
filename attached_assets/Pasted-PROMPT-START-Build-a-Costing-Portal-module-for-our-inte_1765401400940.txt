@@ -1,0 +1,51 @@
+PROMPT START
+
+Build a Costing Portal module for our internal Operating System. This module must sit alongside our existing Truss and I-Beam costing modules. You do NOT need to rebuild the truss or I-beam costing functions. Instead, create a system that handles all other products, customer-specific pricing, margin drift calculation, and repricing recommendations.
+
+Use FastAPI (Python) for backend and React + Tailwind for frontend. Use SQLite by default. Create a clean modular file structure.
+
+Create the following database tables:
+	1.	ProductMaster: product_id (UUID), name, category, unit_of_measure, base_cost_components (JSON), created_at.
+	2.	CostInputHistory: cost_update_id (UUID), product_id (FK), date_effective, cost_stack (JSON), uploaded_by, created_at.
+	3.	Customer: customer_id (UUID), name, target_margin_default, created_at.
+	4.	CustomerProductPricing: cpp_id (UUID), customer_id (FK), product_id (FK), quoted_price, quoted_margin_at_quote, date_quoted, cost_stack_at_quote (JSON), active (boolean), status (“ok”, “soft_alert”, “hard_alert”), last_recalc timestamp.
+
+Build margin calculation logic with these rules:
+	•	Recalc margin = (quoted_price - current_cost) / quoted_price.
+	•	Target margin is 35%.
+	•	If margin < 35% but > 30% = soft_alert.
+	•	If margin ≤ 30% = hard_alert.
+	•	required_price = current_cost / (1 - target_margin).
+
+Create API endpoints under /api/costing:
+
+POST /product -> add product
+POST /cost/update -> upload new cost stack
+POST /customer -> add customer
+POST /customer/pricing -> create customer-specific product pricing
+GET /customer/{id}/pricing -> return their full price list with live margin recomputed
+GET /pricing/alerts -> return all products where margin < 35%
+POST /pricing/recalculate-all -> run a full system margin refresh
+
+For margin recalculation:
+	1.	Pull latest cost from CostInputHistory
+	2.	Compare against cost at quote
+	3.	Compute new margin
+	4.	Assign status (ok / soft_alert / hard_alert)
+	5.	If hard_alert, calculate recommended new selling price to restore 35% margin
+
+Create these React pages/components:
+
+Dashboard: show products needing repricing, customers with biggest margin erosion, average margin by customer, recent cost changes.
+
+CustomerView: list all products priced for a customer with current margin, original margin, status colour, recommended new price, export to CSV/PDF.
+
+ProductLookup: search any SKU, show original vs current cost, margin drift, repricing engine output.
+
+CostUpload: admin page to update cost stacks for products and trigger a margin refresh.
+
+Use Tailwind for styling and WJ colours (navy, blue, grey). Status colours: green = ok, yellow = soft_alert, red = hard_alert.
+
+Integrate with existing truss and I-beam modules by calling their APIs when needed. Ensure the new costing portal is extendable for future modules (DeckWright anti-slip, FireWright FR treatment, cladding, components, etc).
+
+Generate the full backend and frontend structure, migration scripts, sample data, and Swagger documentation.

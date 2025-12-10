@@ -2014,3 +2014,206 @@ export interface EmployeeTrainingRecordWithRelations extends EmployeeTrainingRec
   employee?: HrEmployee;
   course?: TrainingCourse;
 }
+
+// ============================================
+// COSTING PORTAL - MARGIN DRIFT & REPRICING
+// ============================================
+
+// Product categories for the costing portal
+export const costingProductCategories = [
+  "deckwright",
+  "firewright", 
+  "timber_treatment",
+  "components",
+  "cladding",
+  "other"
+] as const;
+export type CostingProductCategory = typeof costingProductCategories[number];
+
+// Units of measure
+export const unitsOfMeasure = [
+  "each",
+  "m2",
+  "m3",
+  "linear_m",
+  "kg",
+  "litre",
+  "pack",
+  "pallet"
+] as const;
+export type UnitOfMeasure = typeof unitsOfMeasure[number];
+
+// Pricing alert status
+export const pricingAlertStatus = ["ok", "soft_alert", "hard_alert"] as const;
+export type PricingAlertStatus = typeof pricingAlertStatus[number];
+
+// Product Master - all products for costing (excluding truss/i-beam which have their own systems)
+export const costingProducts = pgTable("costing_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sku: varchar("sku", { length: 50 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  category: varchar("category", { length: 50 }).notNull().default("other"),
+  unitOfMeasure: varchar("unit_of_measure", { length: 20 }).notNull().default("each"),
+  
+  // Current cost breakdown stored as JSON
+  // Example: { "material": 1000, "labour": 500, "overhead": 200, "total": 1700 }
+  baseCostComponentsPence: jsonb("base_cost_components_pence").default({}),
+  currentCostPence: integer("current_cost_pence").notNull().default(0),
+  
+  // Default target margin (can be overridden per customer)
+  targetMarginPercent: real("target_margin_percent").notNull().default(35),
+  
+  // Supplier info
+  supplier: varchar("supplier", { length: 255 }),
+  supplierRef: varchar("supplier_ref", { length: 100 }),
+  
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("costing_products_sku_idx").on(table.sku),
+  index("costing_products_category_idx").on(table.category),
+  index("costing_products_active_idx").on(table.isActive),
+]);
+
+export const insertCostingProductSchema = createInsertSchema(costingProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCostingProduct = z.infer<typeof insertCostingProductSchema>;
+export type CostingProduct = typeof costingProducts.$inferSelect;
+
+// Cost Input History - tracks cost changes over time for auditing and margin recalculation
+export const costingCostHistory = pgTable("costing_cost_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  productId: varchar("product_id").notNull().references(() => costingProducts.id, { onDelete: 'cascade' }),
+  
+  dateEffective: timestamp("date_effective").notNull().defaultNow(),
+  
+  // Cost stack at this point in time
+  // Example: { "material": 1200, "labour": 500, "overhead": 200, "total": 1900 }
+  costStackPence: jsonb("cost_stack_pence").notNull(),
+  totalCostPence: integer("total_cost_pence").notNull(),
+  
+  // Change details
+  previousCostPence: integer("previous_cost_pence"),
+  changePercent: real("change_percent"),
+  changeReason: text("change_reason"),
+  
+  uploadedById: varchar("uploaded_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("costing_cost_history_product_idx").on(table.productId),
+  index("costing_cost_history_date_idx").on(table.dateEffective),
+]);
+
+export const insertCostingCostHistorySchema = createInsertSchema(costingCostHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertCostingCostHistory = z.infer<typeof insertCostingCostHistorySchema>;
+export type CostingCostHistory = typeof costingCostHistory.$inferSelect;
+
+// Customer Product Pricing - customer-specific pricing with margin drift tracking
+export const costingCustomerPricing = pgTable("costing_customer_pricing", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  productId: varchar("product_id").notNull().references(() => costingProducts.id, { onDelete: 'cascade' }),
+  
+  // Pricing
+  quotedPricePence: integer("quoted_price_pence").notNull(),
+  quotedMarginPercent: real("quoted_margin_percent").notNull(), // Margin when price was set
+  
+  // Cost at time of quote (for comparison)
+  costAtQuotePence: integer("cost_at_quote_pence").notNull(),
+  costStackAtQuote: jsonb("cost_stack_at_quote").default({}),
+  dateQuoted: timestamp("date_quoted").notNull().defaultNow(),
+  
+  // Customer-specific target margin (overrides product default)
+  targetMarginPercent: real("target_margin_percent").notNull().default(35),
+  
+  // Current calculated values (updated on recalculation)
+  currentMarginPercent: real("current_margin_percent"),
+  currentCostPence: integer("current_cost_pence"),
+  recommendedPricePence: integer("recommended_price_pence"), // Price needed to restore target margin
+  marginDriftPercent: real("margin_drift_percent"), // How much margin has changed
+  
+  // Status for alerts
+  status: varchar("status", { length: 20 }).notNull().default("ok"), // ok, soft_alert, hard_alert
+  
+  isActive: boolean("is_active").default(true),
+  lastRecalcAt: timestamp("last_recalc_at"),
+  
+  // Notes
+  notes: text("notes"),
+  
+  createdById: varchar("created_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("costing_customer_pricing_company_idx").on(table.companyId),
+  index("costing_customer_pricing_product_idx").on(table.productId),
+  index("costing_customer_pricing_status_idx").on(table.status),
+  index("costing_customer_pricing_active_idx").on(table.isActive),
+]);
+
+export const insertCostingCustomerPricingSchema = createInsertSchema(costingCustomerPricing).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCostingCustomerPricing = z.infer<typeof insertCostingCustomerPricingSchema>;
+export type CostingCustomerPricing = typeof costingCustomerPricing.$inferSelect;
+
+// Relations for Costing Portal
+export const costingProductsRelations = relations(costingProducts, ({ many }) => ({
+  costHistory: many(costingCostHistory),
+  customerPricing: many(costingCustomerPricing),
+}));
+
+export const costingCostHistoryRelations = relations(costingCostHistory, ({ one }) => ({
+  product: one(costingProducts, {
+    fields: [costingCostHistory.productId],
+    references: [costingProducts.id],
+  }),
+  uploadedBy: one(users, {
+    fields: [costingCostHistory.uploadedById],
+    references: [users.id],
+  }),
+}));
+
+export const costingCustomerPricingRelations = relations(costingCustomerPricing, ({ one }) => ({
+  company: one(companies, {
+    fields: [costingCustomerPricing.companyId],
+    references: [companies.id],
+  }),
+  product: one(costingProducts, {
+    fields: [costingCustomerPricing.productId],
+    references: [costingProducts.id],
+  }),
+  createdBy: one(users, {
+    fields: [costingCustomerPricing.createdById],
+    references: [users.id],
+  }),
+}));
+
+// Extended types with relations
+export interface CostingProductWithHistory extends CostingProduct {
+  costHistory?: CostingCostHistory[];
+}
+
+export interface CostingCostHistoryWithRelations extends CostingCostHistory {
+  product?: CostingProduct;
+  uploadedBy?: User | null;
+}
+
+export interface CostingCustomerPricingWithRelations extends CostingCustomerPricing {
+  company?: Company;
+  product?: CostingProduct;
+  createdBy?: User | null;
+}
