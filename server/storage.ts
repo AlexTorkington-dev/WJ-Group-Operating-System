@@ -138,6 +138,17 @@ import {
   type InsertEmployeeTrainingRecord,
   type TrainingCategoryWithCourses,
   type HrEmployeeWithTraining,
+  costingProducts,
+  costingCostHistory,
+  costingCustomerPricing,
+  type CostingProduct,
+  type InsertCostingProduct,
+  type CostingCostHistory,
+  type InsertCostingCostHistory,
+  type CostingCostHistoryWithRelations,
+  type CostingCustomerPricing,
+  type InsertCostingCustomerPricing,
+  type CostingCustomerPricingWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, asc, and, gte, lte, sql } from "drizzle-orm";
@@ -418,6 +429,43 @@ export interface IStorage {
   getIBeamCostingDrawing(id: string): Promise<IBeamCostingDrawing | undefined>;
   createIBeamCostingDrawing(drawing: InsertIBeamCostingDrawing): Promise<IBeamCostingDrawing>;
   deleteIBeamCostingDrawing(id: string): Promise<void>;
+
+  // Costing Portal - Products operations
+  getAllCostingProducts(params?: { category?: string; activeOnly?: boolean }): Promise<CostingProduct[]>;
+  getCostingProduct(id: string): Promise<CostingProduct | undefined>;
+  getCostingProductBySku(sku: string): Promise<CostingProduct | undefined>;
+  createCostingProduct(product: InsertCostingProduct): Promise<CostingProduct>;
+  updateCostingProduct(id: string, product: Partial<InsertCostingProduct>): Promise<CostingProduct>;
+  deleteCostingProduct(id: string): Promise<void>;
+
+  // Costing Portal - Cost History operations
+  getCostingCostHistory(productId: string): Promise<CostingCostHistoryWithRelations[]>;
+  getLatestCostForProduct(productId: string): Promise<CostingCostHistory | undefined>;
+  createCostingCostHistory(history: InsertCostingCostHistory): Promise<CostingCostHistory>;
+  getRecentCostUpdates(limit?: number): Promise<CostingCostHistoryWithRelations[]>;
+
+  // Costing Portal - Customer Pricing operations
+  getAllCustomerPricing(params?: { companyId?: string; productId?: string; status?: string; activeOnly?: boolean }): Promise<CostingCustomerPricingWithRelations[]>;
+  getCustomerPricing(id: string): Promise<CostingCustomerPricingWithRelations | undefined>;
+  createCustomerPricing(pricing: InsertCostingCustomerPricing): Promise<CostingCustomerPricing>;
+  updateCustomerPricing(id: string, pricing: Partial<InsertCostingCustomerPricing>): Promise<CostingCustomerPricing>;
+  deleteCustomerPricing(id: string): Promise<void>;
+  
+  // Costing Portal - Margin Alerts
+  getPricingAlerts(): Promise<CostingCustomerPricingWithRelations[]>;
+  recalculateAllMargins(): Promise<{ updated: number; alerts: number }>;
+  recalculateCustomerPricingMargin(pricingId: string): Promise<CostingCustomerPricing>;
+
+  // Costing Portal - Dashboard Stats
+  getCostingDashboardStats(): Promise<{
+    totalProducts: number;
+    activeCustomerPricing: number;
+    alertsCount: { soft: number; hard: number };
+    avgMarginPercent: number;
+    recentCostChanges: number;
+    marginByCategory: Array<{ category: string; avgMargin: number; count: number }>;
+    customersWithAlerts: Array<{ companyId: string; companyName: string; alertCount: number }>;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3089,6 +3137,392 @@ export class DatabaseStorage implements IStorage {
     return {
       categories,
       employees: employeesWithTraining,
+    };
+  }
+
+  // ============================================
+  // COSTING PORTAL OPERATIONS
+  // ============================================
+
+  // Costing Portal - Products operations
+  async getAllCostingProducts(params?: { category?: string; activeOnly?: boolean }): Promise<CostingProduct[]> {
+    const conditions = [];
+    if (params?.category) {
+      conditions.push(eq(costingProducts.category, params.category));
+    }
+    if (params?.activeOnly !== false) {
+      conditions.push(eq(costingProducts.isActive, true));
+    }
+    
+    if (conditions.length > 0) {
+      return await db.select().from(costingProducts).where(and(...conditions)).orderBy(costingProducts.name);
+    }
+    return await db.select().from(costingProducts).orderBy(costingProducts.name);
+  }
+
+  async getCostingProduct(id: string): Promise<CostingProduct | undefined> {
+    const [product] = await db.select().from(costingProducts).where(eq(costingProducts.id, id));
+    return product;
+  }
+
+  async getCostingProductBySku(sku: string): Promise<CostingProduct | undefined> {
+    const [product] = await db.select().from(costingProducts).where(eq(costingProducts.sku, sku));
+    return product;
+  }
+
+  async createCostingProduct(product: InsertCostingProduct): Promise<CostingProduct> {
+    const [created] = await db.insert(costingProducts).values(product).returning();
+    return created;
+  }
+
+  async updateCostingProduct(id: string, product: Partial<InsertCostingProduct>): Promise<CostingProduct> {
+    const [updated] = await db
+      .update(costingProducts)
+      .set({ ...product, updatedAt: new Date() })
+      .where(eq(costingProducts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCostingProduct(id: string): Promise<void> {
+    await db.delete(costingProducts).where(eq(costingProducts.id, id));
+  }
+
+  // Costing Portal - Cost History operations
+  async getCostingCostHistory(productId: string): Promise<CostingCostHistoryWithRelations[]> {
+    const history = await db
+      .select()
+      .from(costingCostHistory)
+      .where(eq(costingCostHistory.productId, productId))
+      .orderBy(desc(costingCostHistory.dateEffective));
+    
+    const result: CostingCostHistoryWithRelations[] = [];
+    for (const h of history) {
+      const product = await this.getCostingProduct(h.productId);
+      const uploadedBy = h.uploadedById ? await this.getUser(h.uploadedById) : null;
+      result.push({ ...h, product, uploadedBy });
+    }
+    return result;
+  }
+
+  async getLatestCostForProduct(productId: string): Promise<CostingCostHistory | undefined> {
+    const [latest] = await db
+      .select()
+      .from(costingCostHistory)
+      .where(eq(costingCostHistory.productId, productId))
+      .orderBy(desc(costingCostHistory.dateEffective))
+      .limit(1);
+    return latest;
+  }
+
+  async createCostingCostHistory(history: InsertCostingCostHistory): Promise<CostingCostHistory> {
+    const [created] = await db.insert(costingCostHistory).values(history).returning();
+    
+    // Also update the product's current cost
+    await db
+      .update(costingProducts)
+      .set({ 
+        currentCostPence: history.totalCostPence,
+        baseCostComponentsPence: history.costStackPence,
+        updatedAt: new Date() 
+      })
+      .where(eq(costingProducts.id, history.productId));
+    
+    return created;
+  }
+
+  async getRecentCostUpdates(limit: number = 10): Promise<CostingCostHistoryWithRelations[]> {
+    const history = await db
+      .select()
+      .from(costingCostHistory)
+      .orderBy(desc(costingCostHistory.createdAt))
+      .limit(limit);
+    
+    const result: CostingCostHistoryWithRelations[] = [];
+    for (const h of history) {
+      const product = await this.getCostingProduct(h.productId);
+      const uploadedBy = h.uploadedById ? await this.getUser(h.uploadedById) : null;
+      result.push({ ...h, product, uploadedBy });
+    }
+    return result;
+  }
+
+  // Costing Portal - Customer Pricing operations
+  async getAllCustomerPricing(params?: { companyId?: string; productId?: string; status?: string; activeOnly?: boolean }): Promise<CostingCustomerPricingWithRelations[]> {
+    const conditions = [];
+    if (params?.companyId) {
+      conditions.push(eq(costingCustomerPricing.companyId, params.companyId));
+    }
+    if (params?.productId) {
+      conditions.push(eq(costingCustomerPricing.productId, params.productId));
+    }
+    if (params?.status) {
+      conditions.push(eq(costingCustomerPricing.status, params.status));
+    }
+    if (params?.activeOnly !== false) {
+      conditions.push(eq(costingCustomerPricing.isActive, true));
+    }
+
+    let pricing;
+    if (conditions.length > 0) {
+      pricing = await db.select().from(costingCustomerPricing).where(and(...conditions)).orderBy(desc(costingCustomerPricing.createdAt));
+    } else {
+      pricing = await db.select().from(costingCustomerPricing).orderBy(desc(costingCustomerPricing.createdAt));
+    }
+
+    const result: CostingCustomerPricingWithRelations[] = [];
+    for (const p of pricing) {
+      const company = await this.getCompany(p.companyId);
+      const product = await this.getCostingProduct(p.productId);
+      const createdBy = p.createdById ? await this.getUser(p.createdById) : null;
+      result.push({ ...p, company, product, createdBy });
+    }
+    return result;
+  }
+
+  async getCustomerPricing(id: string): Promise<CostingCustomerPricingWithRelations | undefined> {
+    const [pricing] = await db.select().from(costingCustomerPricing).where(eq(costingCustomerPricing.id, id));
+    if (!pricing) return undefined;
+    
+    const company = await this.getCompany(pricing.companyId);
+    const product = await this.getCostingProduct(pricing.productId);
+    const createdBy = pricing.createdById ? await this.getUser(pricing.createdById) : null;
+    return { ...pricing, company, product, createdBy };
+  }
+
+  async createCustomerPricing(pricing: InsertCostingCustomerPricing): Promise<CostingCustomerPricing> {
+    const [created] = await db.insert(costingCustomerPricing).values(pricing).returning();
+    return created;
+  }
+
+  async updateCustomerPricing(id: string, pricing: Partial<InsertCostingCustomerPricing>): Promise<CostingCustomerPricing> {
+    const [updated] = await db
+      .update(costingCustomerPricing)
+      .set({ ...pricing, updatedAt: new Date() })
+      .where(eq(costingCustomerPricing.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCustomerPricing(id: string): Promise<void> {
+    await db.delete(costingCustomerPricing).where(eq(costingCustomerPricing.id, id));
+  }
+
+  // Costing Portal - Margin Alerts
+  async getPricingAlerts(): Promise<CostingCustomerPricingWithRelations[]> {
+    const alerts = await db
+      .select()
+      .from(costingCustomerPricing)
+      .where(and(
+        eq(costingCustomerPricing.isActive, true),
+        sql`${costingCustomerPricing.status} != 'ok'`
+      ))
+      .orderBy(costingCustomerPricing.status, desc(costingCustomerPricing.marginDriftPercent));
+    
+    const result: CostingCustomerPricingWithRelations[] = [];
+    for (const p of alerts) {
+      const company = await this.getCompany(p.companyId);
+      const product = await this.getCostingProduct(p.productId);
+      const createdBy = p.createdById ? await this.getUser(p.createdById) : null;
+      result.push({ ...p, company, product, createdBy });
+    }
+    return result;
+  }
+
+  async recalculateAllMargins(): Promise<{ updated: number; alerts: number }> {
+    const allPricing = await db
+      .select()
+      .from(costingCustomerPricing)
+      .where(eq(costingCustomerPricing.isActive, true));
+    
+    let updated = 0;
+    let alerts = 0;
+    
+    for (const pricing of allPricing) {
+      const product = await this.getCostingProduct(pricing.productId);
+      if (!product) continue;
+      
+      const currentCost = product.currentCostPence;
+      const quotedPrice = pricing.quotedPricePence;
+      
+      // Calculate current margin: (price - cost) / price * 100
+      const currentMargin = quotedPrice > 0 ? ((quotedPrice - currentCost) / quotedPrice) * 100 : 0;
+      
+      // Calculate margin drift
+      const marginDrift = currentMargin - pricing.quotedMarginPercent;
+      
+      // Determine status
+      let status: string = "ok";
+      const targetMargin = pricing.targetMarginPercent;
+      if (currentMargin <= 30) {
+        status = "hard_alert";
+        alerts++;
+      } else if (currentMargin < targetMargin) {
+        status = "soft_alert";
+        alerts++;
+      }
+      
+      // Calculate recommended price to restore target margin
+      // required_price = current_cost / (1 - target_margin)
+      const recommendedPrice = Math.round(currentCost / (1 - targetMargin / 100));
+      
+      await db
+        .update(costingCustomerPricing)
+        .set({
+          currentMarginPercent: currentMargin,
+          currentCostPence: currentCost,
+          marginDriftPercent: marginDrift,
+          recommendedPricePence: recommendedPrice,
+          status,
+          lastRecalcAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(costingCustomerPricing.id, pricing.id));
+      
+      updated++;
+    }
+    
+    return { updated, alerts };
+  }
+
+  async recalculateCustomerPricingMargin(pricingId: string): Promise<CostingCustomerPricing> {
+    const pricing = await this.getCustomerPricing(pricingId);
+    if (!pricing) throw new Error("Pricing not found");
+    
+    const product = await this.getCostingProduct(pricing.productId);
+    if (!product) throw new Error("Product not found");
+    
+    const currentCost = product.currentCostPence;
+    const quotedPrice = pricing.quotedPricePence;
+    
+    // Calculate current margin
+    const currentMargin = quotedPrice > 0 ? ((quotedPrice - currentCost) / quotedPrice) * 100 : 0;
+    
+    // Calculate margin drift
+    const marginDrift = currentMargin - pricing.quotedMarginPercent;
+    
+    // Determine status
+    let status: string = "ok";
+    const targetMargin = pricing.targetMarginPercent;
+    if (currentMargin <= 30) {
+      status = "hard_alert";
+    } else if (currentMargin < targetMargin) {
+      status = "soft_alert";
+    }
+    
+    // Calculate recommended price
+    const recommendedPrice = Math.round(currentCost / (1 - targetMargin / 100));
+    
+    const [updated] = await db
+      .update(costingCustomerPricing)
+      .set({
+        currentMarginPercent: currentMargin,
+        currentCostPence: currentCost,
+        marginDriftPercent: marginDrift,
+        recommendedPricePence: recommendedPrice,
+        status,
+        lastRecalcAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(costingCustomerPricing.id, pricingId))
+      .returning();
+    
+    return updated;
+  }
+
+  // Costing Portal - Dashboard Stats
+  async getCostingDashboardStats(): Promise<{
+    totalProducts: number;
+    activeCustomerPricing: number;
+    alertsCount: { soft: number; hard: number };
+    avgMarginPercent: number;
+    recentCostChanges: number;
+    marginByCategory: Array<{ category: string; avgMargin: number; count: number }>;
+    customersWithAlerts: Array<{ companyId: string; companyName: string; alertCount: number }>;
+  }> {
+    // Total products
+    const productsResult = await db.select({ count: sql<number>`count(*)` }).from(costingProducts).where(eq(costingProducts.isActive, true));
+    const totalProducts = Number(productsResult[0]?.count || 0);
+    
+    // Active customer pricing
+    const pricingResult = await db.select({ count: sql<number>`count(*)` }).from(costingCustomerPricing).where(eq(costingCustomerPricing.isActive, true));
+    const activeCustomerPricing = Number(pricingResult[0]?.count || 0);
+    
+    // Alert counts
+    const softAlerts = await db.select({ count: sql<number>`count(*)` }).from(costingCustomerPricing).where(and(eq(costingCustomerPricing.isActive, true), eq(costingCustomerPricing.status, "soft_alert")));
+    const hardAlerts = await db.select({ count: sql<number>`count(*)` }).from(costingCustomerPricing).where(and(eq(costingCustomerPricing.isActive, true), eq(costingCustomerPricing.status, "hard_alert")));
+    
+    // Average margin
+    const avgMarginResult = await db.select({ avg: sql<number>`avg(${costingCustomerPricing.currentMarginPercent})` }).from(costingCustomerPricing).where(eq(costingCustomerPricing.isActive, true));
+    const avgMarginPercent = Number(avgMarginResult[0]?.avg || 0);
+    
+    // Recent cost changes (last 30 days)
+    const thirtyDaysAgo = sub(new Date(), { days: 30 });
+    const recentChanges = await db.select({ count: sql<number>`count(*)` }).from(costingCostHistory).where(gte(costingCostHistory.createdAt, thirtyDaysAgo));
+    const recentCostChanges = Number(recentChanges[0]?.count || 0);
+    
+    // Margin by category (join products with pricing)
+    const marginByCategory: Array<{ category: string; avgMargin: number; count: number }> = [];
+    const categories = await db.selectDistinct({ category: costingProducts.category }).from(costingProducts);
+    for (const cat of categories) {
+      if (!cat.category) continue;
+      const productsInCat = await db.select({ id: costingProducts.id }).from(costingProducts).where(eq(costingProducts.category, cat.category));
+      const productIds = productsInCat.map(p => p.id);
+      if (productIds.length === 0) continue;
+      
+      let totalMargin = 0;
+      let count = 0;
+      for (const pid of productIds) {
+        const pricings = await db.select().from(costingCustomerPricing).where(and(eq(costingCustomerPricing.productId, pid), eq(costingCustomerPricing.isActive, true)));
+        for (const p of pricings) {
+          if (p.currentMarginPercent !== null) {
+            totalMargin += p.currentMarginPercent;
+            count++;
+          }
+        }
+      }
+      if (count > 0) {
+        marginByCategory.push({ category: cat.category, avgMargin: totalMargin / count, count });
+      }
+    }
+    
+    // Customers with alerts
+    const customersWithAlerts: Array<{ companyId: string; companyName: string; alertCount: number }> = [];
+    const alertsByCompany = await db
+      .select({ 
+        companyId: costingCustomerPricing.companyId, 
+        count: sql<number>`count(*)` 
+      })
+      .from(costingCustomerPricing)
+      .where(and(
+        eq(costingCustomerPricing.isActive, true),
+        sql`${costingCustomerPricing.status} != 'ok'`
+      ))
+      .groupBy(costingCustomerPricing.companyId);
+    
+    for (const alert of alertsByCompany) {
+      const company = await this.getCompany(alert.companyId);
+      if (company) {
+        customersWithAlerts.push({
+          companyId: alert.companyId,
+          companyName: company.name,
+          alertCount: Number(alert.count),
+        });
+      }
+    }
+    customersWithAlerts.sort((a, b) => b.alertCount - a.alertCount);
+    
+    return {
+      totalProducts,
+      activeCustomerPricing,
+      alertsCount: { 
+        soft: Number(softAlerts[0]?.count || 0), 
+        hard: Number(hardAlerts[0]?.count || 0) 
+      },
+      avgMarginPercent,
+      recentCostChanges,
+      marginByCategory,
+      customersWithAlerts: customersWithAlerts.slice(0, 10), // Top 10
     };
   }
 }
