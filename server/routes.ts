@@ -4526,7 +4526,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         columns: true,
         skip_empty_lines: true,
         trim: true,
-      });
+      }) as Record<string, string>[];
 
       let created = 0;
       let updated = 0;
@@ -4549,8 +4549,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               sku,
               name: record.name || record.Name || sku,
               category: record.category || record.Category || 'General',
-              unit: record.unit || record.Unit || 'each',
-              currentCostPence: Math.round(parseFloat(record.cost || record.Cost || 0) * 100),
+              unitOfMeasure: record.unit || record.Unit || 'each',
+              currentCostPence: Math.round(parseFloat(record.cost || record.Cost || '0') * 100),
               baseCostComponentsPence: {},
               isActive: true,
             });
@@ -4560,7 +4560,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Create cost history entry
-          const costPence = Math.round(parseFloat(record.cost || record.Cost || 0) * 100);
+          const costPence = Math.round(parseFloat(record.cost || record.Cost || '0') * 100);
           const costStackPence: Record<string, number> = {};
           
           // Parse cost components if provided
@@ -4575,8 +4575,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             totalCostPence: costPence,
             costStackPence,
             uploadedById: req.user?.id,
-            uploadSource: 'csv_upload',
-            notes: record.notes || null,
+            changeReason: record.notes || 'CSV upload',
           });
         } catch (err: any) {
           errors.push(`Error processing row: ${err.message}`);
