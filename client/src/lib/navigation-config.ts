@@ -105,6 +105,7 @@ export const SECTIONS: Record<Section, SectionConfig> = {
       { title: "Import Data", url: "/crm/import-spending", icon: Upload },
     ],
     adminItems: [
+      { title: "User Management", url: "/crm/admin/users", icon: UserCircle, adminOnly: true },
       { title: "Fix Activity Links", url: "/crm/admin/fix-activities", icon: Wrench, adminOnly: true },
       { title: "Password Reset", url: "/crm/admin/password-reset", icon: Key, adminOnly: true },
     ],

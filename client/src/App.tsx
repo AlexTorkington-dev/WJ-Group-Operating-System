@@ -31,6 +31,7 @@ import OpportunitiesAnalytics from "@/pages/opportunities-analytics";
 import ImportSpending from "@/pages/import-spending";
 import AdminFixActivities from "@/pages/admin-fix-activities";
 import PasswordResetManager from "@/pages/admin/password-reset-manager";
+import UserAdmin from "@/pages/admin/users";
 import MigratePage from "@/pages/migrate";
 import Quotes from "@/pages/quotes";
 import QuoteEditor from "@/pages/quote-editor";
@@ -114,6 +115,7 @@ function Router() {
               <Route path="/crm/import-spending" component={ImportSpending} />
               <Route path="/crm/admin/fix-activities" component={AdminFixActivities} />
               <Route path="/crm/admin/password-reset" component={PasswordResetManager} />
+              <Route path="/crm/admin/users" component={UserAdmin} />
 
               <Route path="/maintenance" component={MaintenanceDashboard} />
               <Route path="/transport" component={TransportDashboard} />
