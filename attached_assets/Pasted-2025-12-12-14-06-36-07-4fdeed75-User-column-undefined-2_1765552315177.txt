@@ -1,0 +1,152 @@
+2025-12-12 14:06:36.07
+4fdeed75
+User
+column: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+length: 114,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+routine: 'parserOpenTable'
+2025-12-12 14:06:36.07
+4fdeed75
+User
+hint: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+detail: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+internalQuery: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+constraint: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+internalPosition: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+position: '130',
+2025-12-12 14:06:36.07
+4fdeed75
+User
+severity: 'ERROR',
+2025-12-12 14:06:36.07
+4fdeed75
+User
+at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+2025-12-12 14:06:36.07
+4fdeed75
+User
+table: undefined,
+2025-12-12 14:06:36.07
+4fdeed75
+User
+file: 'parse_relation.c',
+2025-12-12 14:06:36.07
+4fdeed75
+User
+at async DatabaseStorage.getDealDocuments (file:///home/runner/workspace/dist/index.js:2816:12)
+2025-12-12 14:06:44.80
+4fdeed75
+User
+where: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+2025-12-12 14:06:44.80
+4fdeed75
+User
+length: 113,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+}
+2025-12-12 14:06:44.80
+4fdeed75
+User
+severity: 'ERROR',
+2025-12-12 14:06:44.80
+4fdeed75
+User
+dataType: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+file: 'parse_relation.c',
+2025-12-12 14:06:44.80
+4fdeed75
+User
+line: '1449',
+2025-12-12 14:06:44.80
+4fdeed75
+User
+internalPosition: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+internalQuery: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+position: '13',
+2025-12-12 14:06:44.80
+4fdeed75
+User
+routine: 'parserOpenTable'
+2025-12-12 14:06:44.80
+4fdeed75
+User
+Error uploading document: error: relation "deal_documents" does not exist
+2025-12-12 14:06:44.80
+4fdeed75
+User
+code: '42P01',
+2025-12-12 14:06:44.80
+4fdeed75
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-12-12 14:06:44.80
+4fdeed75
+User
+column: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+table: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+at async file:///home/runner/workspace/dist/index.js:5603:24 {
+2025-12-12 14:06:44.80
+4fdeed75
+User
+detail: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+hint: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+at async DatabaseStorage.createDealDocument (file:///home/runner/workspace/dist/index.js:2823:24)
+2025-12-12 14:06:44.80
+4fdeed75
+User
+at async NeonPreparedQuery.execute (file:///home/runner/workspace/node_modules/drizzle-orm/neon-serverless/session.js:76:20)
+2025-12-12 14:06:44.80
+4fdeed75
+User
+constraint: undefined,
+2025-12-12 14:06:44.80
+4fdeed75
+User
+schema: undefined,
