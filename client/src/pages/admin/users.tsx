@@ -46,12 +46,22 @@ interface CreateUserResponse {
   message: string;
 }
 
+interface CurrentUser {
+  id: string;
+  email: string;
+  role: string;
+}
+
 export default function UserAdmin() {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [lastResetUrl, setLastResetUrl] = useState<string | null>(null);
+
+  const { data: currentUser } = useQuery<CurrentUser>({
+    queryKey: ["/api/auth/user"],
+  });
 
   const { data: users, isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -434,7 +444,9 @@ export default function UserAdmin() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {filteredUsers.map((user) => (
+            {filteredUsers.map((user) => {
+              const isCurrentUser = currentUser?.id === user.id;
+              return (
               <Card key={user.id} className="hover-elevate" data-testid={`user-card-${user.id}`}>
                 <CardContent className="py-4">
                   <div className="flex flex-wrap items-center justify-between gap-4">
@@ -447,6 +459,11 @@ export default function UserAdmin() {
                           <Badge variant="default" className="bg-blue-600">
                             <ShieldCheck className="w-3 h-3 mr-1" />
                             Admin
+                          </Badge>
+                        )}
+                        {isCurrentUser && (
+                          <Badge variant="outline" className="text-xs">
+                            You
                           </Badge>
                         )}
                       </div>
@@ -476,8 +493,13 @@ export default function UserAdmin() {
                       <Select
                         value={user.role}
                         onValueChange={(role) => updateRoleMutation.mutate({ id: user.id, role })}
+                        disabled={isCurrentUser}
                       >
-                        <SelectTrigger className="w-28" data-testid={`select-role-${user.id}`}>
+                        <SelectTrigger 
+                          className="w-28" 
+                          data-testid={`select-role-${user.id}`}
+                          title={isCurrentUser ? "You cannot change your own role" : undefined}
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -503,7 +525,8 @@ export default function UserAdmin() {
                             size="icon"
                             variant="ghost"
                             className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                            title="Delete user"
+                            title={isCurrentUser ? "You cannot delete your own account" : "Delete user"}
+                            disabled={isCurrentUser}
                             data-testid={`button-delete-${user.id}`}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -532,7 +555,8 @@ export default function UserAdmin() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </PageSection>
