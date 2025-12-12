@@ -206,6 +206,9 @@ function Router() {
                 {() => <Redirect to="/crm/admin/password-reset" />}
               </Route>
 
+              {/* Allow reset-password to work even when logged in */}
+              <Route path="/reset-password" component={ResetPassword} />
+
               <Route component={NotFound} />
             </Switch>
           </main>
