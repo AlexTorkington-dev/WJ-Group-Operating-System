@@ -24,11 +24,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2, User } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import type { Activity, Company, Contact, Deal, InsertActivity } from "@shared/schema";
+import type { Activity, Company, Contact, Deal, InsertActivity, User as UserType } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertActivitySchema } from "@shared/schema";
@@ -50,7 +50,8 @@ const ACTIVITY_TYPES = [
 
 export default function Activities() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<string>("call");
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -71,6 +72,10 @@ export default function Activities() {
 
   const { data: deals } = useQuery<Deal[]>({
     queryKey: ["/api/deals"],
+  });
+
+  const { data: users } = useQuery<UserType[]>({
+    queryKey: ["/api/users"],
   });
 
   const form = useForm<InsertActivity>({
@@ -236,13 +241,22 @@ export default function Activities() {
     createMutation.mutate(submitData);
   };
 
-  const filteredActivities = selectedType
-    ? activities?.filter((activity) => activity.type === selectedType)
-    : activities;
+  const filteredActivities = activities?.filter((activity) => {
+    const matchesType = activity.type === selectedType;
+    const matchesUser = !selectedUserId || activity.userId === selectedUserId;
+    return matchesType && matchesUser;
+  });
 
   const sortedActivities = filteredActivities?.sort((a, b) => 
     new Date(b.activityDate).getTime() - new Date(a.activityDate).getTime()
   );
+
+  const getUserName = (userId: string | null) => {
+    if (!userId) return "Unknown";
+    const foundUser = users?.find(u => u.id === userId);
+    if (!foundUser) return "Unknown";
+    return `${foundUser.firstName || ''} ${foundUser.lastName || ''}`.trim() || foundUser.email;
+  };
 
   return (
     <div className="space-y-6">
@@ -259,26 +273,40 @@ export default function Activities() {
         </Button>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        <Button
-          variant={selectedType === null ? "default" : "outline"}
-          size="sm"
-          onClick={() => setSelectedType(null)}
-          data-testid="filter-all"
-        >
-          All
-        </Button>
-        {ACTIVITY_TYPES.map((type) => (
-          <Button
-            key={type.value}
-            variant={selectedType === type.value ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedType(type.value)}
-            data-testid={`filter-${type.value}`}
+      <div className="flex flex-wrap items-center gap-4 pb-2">
+        <div className="flex gap-2">
+          {ACTIVITY_TYPES.map((type) => (
+            <Button
+              key={type.value}
+              variant={selectedType === type.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => setSelectedType(type.value)}
+              data-testid={`filter-${type.value}`}
+            >
+              <type.icon className="h-4 w-4 mr-1" />
+              {type.label}s
+            </Button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <User className="h-4 w-4 text-muted-foreground" />
+          <Select
+            value={selectedUserId || "all"}
+            onValueChange={(value) => setSelectedUserId(value === "all" ? null : value)}
           >
-            {type.label}
-          </Button>
-        ))}
+            <SelectTrigger className="w-[180px]" data-testid="filter-user">
+              <SelectValue placeholder="All users" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Users</SelectItem>
+              {users?.map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {isLoading ? (
@@ -302,7 +330,8 @@ export default function Activities() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <CalendarIcon className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-sm text-muted-foreground" data-testid="text-no-activities">
-              No activities logged yet. Log your first activity to get started.
+              No {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()}s found
+              {selectedUserId && ` for ${getUserName(selectedUserId)}`}. Log your first {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()} to get started.
             </p>
           </CardContent>
         </Card>
@@ -355,6 +384,12 @@ export default function Activities() {
                         {activity.contactId && (
                           <Badge variant="secondary" data-testid={`badge-contact-${activity.contactId}`}>
                             Contact: {getContactName(activity.contactId)}
+                          </Badge>
+                        )}
+                        {activity.userId && (
+                          <Badge variant="outline" data-testid={`badge-user-${activity.userId}`}>
+                            <User className="h-3 w-3 mr-1" />
+                            {getUserName(activity.userId)}
                           </Badge>
                         )}
                       </div>
