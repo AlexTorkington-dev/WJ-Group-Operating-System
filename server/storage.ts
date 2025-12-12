@@ -265,6 +265,8 @@ export interface IStorage {
     openQualityIssues: number;
     dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
     dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
+    dealsWonThisMonth: { count: number; value: number };
+    dealsLostThisMonth: { count: number; value: number };
   }>;
 
   // Analytics
@@ -1164,6 +1166,8 @@ export class DatabaseStorage implements IStorage {
     openQualityIssues: number;
     dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
     dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
+    dealsWonThisMonth: { count: number; value: number };
+    dealsLostThisMonth: { count: number; value: number };
   }> {
     const [contactsCount] = await db.select({ count: sql<number>`count(*)` }).from(contacts);
     const [companiesCount] = await db.select({ count: sql<number>`count(*)` }).from(companies);
@@ -1211,6 +1215,31 @@ export class DatabaseStorage implements IStorage {
       .where(sql`${deals.stage} NOT IN ('closed_won', 'closed_lost')`)
       .groupBy(deals.ownerId, users.firstName, users.lastName);
 
+    // Get deals won this month - use dealStageHistory to track when deals actually closed
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    // Find deals that transitioned to closed_won this month
+    const [wonThisMonth] = await db
+      .select({
+        count: sql<number>`count(DISTINCT ${deals.id})`,
+        value: sql<number>`coalesce(sum(DISTINCT ${deals.value}), 0)`,
+      })
+      .from(deals)
+      .innerJoin(dealStageHistory, eq(deals.id, dealStageHistory.dealId))
+      .where(sql`${dealStageHistory.stage} = 'closed_won' AND ${dealStageHistory.changedAt} >= ${startOfMonth}`);
+
+    // Find deals that transitioned to closed_lost this month
+    const [lostThisMonth] = await db
+      .select({
+        count: sql<number>`count(DISTINCT ${deals.id})`,
+        value: sql<number>`coalesce(sum(DISTINCT ${deals.value}), 0)`,
+      })
+      .from(deals)
+      .innerJoin(dealStageHistory, eq(deals.id, dealStageHistory.dealId))
+      .where(sql`${dealStageHistory.stage} = 'closed_lost' AND ${dealStageHistory.changedAt} >= ${startOfMonth}`);
+
     return {
       totalContacts: Number(contactsCount?.count || 0),
       totalCompanies: Number(companiesCount?.count || 0),
@@ -1229,6 +1258,14 @@ export class DatabaseStorage implements IStorage {
         count: Number(stat.count || 0),
         value: Number(stat.value || 0),
       })),
+      dealsWonThisMonth: {
+        count: Number(wonThisMonth?.count || 0),
+        value: Number(wonThisMonth?.value || 0),
+      },
+      dealsLostThisMonth: {
+        count: Number(lostThisMonth?.count || 0),
+        value: Number(lostThisMonth?.value || 0),
+      },
     };
   }
 

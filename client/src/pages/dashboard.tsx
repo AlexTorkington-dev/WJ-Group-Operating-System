@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Phone, PoundSterling, TrendingUp, CheckCircle, Briefcase, AlertTriangle, Users, Building2 } from "lucide-react";
+import { Phone, PoundSterling, TrendingUp, CheckCircle, Briefcase, AlertTriangle, Users, Building2, ThumbsUp, ThumbsDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Activity, Deal, QualityIssue } from "@shared/schema";
 import { format } from "date-fns";
@@ -16,6 +16,8 @@ interface DashboardStats {
   openQualityIssues: number;
   dealsByDivision: Array<{ division: string | null; count: number; value: number }>;
   dealsByOwner: Array<{ ownerId: string | null; ownerName: string | null; count: number; value: number }>;
+  dealsWonThisMonth: { count: number; value: number };
+  dealsLostThisMonth: { count: number; value: number };
 }
 
 interface ActivityRevenueData {
@@ -186,10 +188,56 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* Monthly Won/Lost Deals */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="border-green-200 dark:border-green-900">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Deals Won This Month</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-green-600 dark:text-green-400" data-testid="stat-won-count">
+                    {statsLoading ? <Skeleton className="h-8 w-12 inline-block" /> : stats?.dealsWonThisMonth?.count || 0}
+                  </span>
+                  <span className="text-sm text-muted-foreground">deals</span>
+                </div>
+                <div className="text-lg font-semibold text-green-600 dark:text-green-400" data-testid="stat-won-value">
+                  {statsLoading ? <Skeleton className="h-6 w-24" /> : `£${(stats?.dealsWonThisMonth?.value || 0).toLocaleString()}`}
+                </div>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                <ThumbsUp className="h-6 w-6 text-green-600 dark:text-green-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-red-200 dark:border-red-900">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">Deals Lost This Month</p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-bold text-red-600 dark:text-red-400" data-testid="stat-lost-count">
+                    {statsLoading ? <Skeleton className="h-8 w-12 inline-block" /> : stats?.dealsLostThisMonth?.count || 0}
+                  </span>
+                  <span className="text-sm text-muted-foreground">deals</span>
+                </div>
+                <div className="text-lg font-semibold text-red-600 dark:text-red-400" data-testid="stat-lost-value">
+                  {statsLoading ? <Skeleton className="h-6 w-24" /> : `£${(stats?.dealsLostThisMonth?.value || 0).toLocaleString()}`}
+                </div>
+              </div>
+              <div className="h-12 w-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <ThumbsDown className="h-6 w-6 text-red-600 dark:text-red-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-            <CardTitle className="text-base font-semibold">Deals by Division</CardTitle>
+            <CardTitle className="text-base font-semibold">Open Deals by Division</CardTitle>
           </CardHeader>
           <CardContent>
             {statsLoading ? (
