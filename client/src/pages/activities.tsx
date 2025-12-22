@@ -24,7 +24,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2, User } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2, User, Pencil } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -50,6 +50,8 @@ const ACTIVITY_TYPES = [
 
 export default function Activities() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
   const [selectedType, setSelectedType] = useState<string>("call");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const { toast } = useToast();
@@ -241,6 +243,76 @@ export default function Activities() {
     createMutation.mutate(submitData);
   };
 
+  // Edit form
+  const editForm = useForm<InsertActivity>({
+    resolver: zodResolver(insertActivitySchema),
+    defaultValues: {
+      type: "meeting",
+      title: "",
+      description: "",
+      activityDate: new Date(),
+      companyId: undefined,
+      contactId: null,
+      dealId: null,
+      userId: null,
+    },
+  });
+
+  // Update edit form when selected activity changes
+  useEffect(() => {
+    if (selectedActivity) {
+      editForm.reset({
+        type: selectedActivity.type,
+        title: selectedActivity.title,
+        description: selectedActivity.description || "",
+        activityDate: selectedActivity.activityDate ? new Date(selectedActivity.activityDate) : new Date(),
+        companyId: selectedActivity.companyId || undefined,
+        contactId: selectedActivity.contactId || null,
+        dealId: selectedActivity.dealId || null,
+        userId: selectedActivity.userId || null,
+      });
+    }
+  }, [selectedActivity, editForm]);
+
+  const editMutation = useMutation({
+    mutationFn: async (data: InsertActivity) => {
+      if (!selectedActivity) throw new Error("No activity selected");
+      const response = await apiRequest("PUT", `/api/activities/${selectedActivity.id}`, data);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/activities/recent"] });
+      setIsEditDialogOpen(false);
+      setSelectedActivity(null);
+      editForm.reset();
+      toast({
+        title: "Success",
+        description: "Activity updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleEditActivity = (activity: Activity) => {
+    setSelectedActivity(activity);
+    setIsEditDialogOpen(true);
+  };
+
+  const onEditSubmit = (data: InsertActivity) => {
+    const submitData = {
+      ...data,
+      activityDate: data.activityDate instanceof Date ? data.activityDate : new Date(data.activityDate),
+    };
+    editMutation.mutate(submitData);
+  };
+
   const filteredActivities = activities?.filter((activity) => {
     const matchesType = activity.type === selectedType;
     const matchesUser = !selectedUserId || activity.userId === selectedUserId;
@@ -364,6 +436,14 @@ export default function Activities() {
                             )}
                           </div>
                         </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEditActivity(activity)}
+                          data-testid={`button-edit-activity-${activity.id}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
                       </div>
 
                       {activity.description && (
@@ -577,6 +657,192 @@ export default function Activities() {
                 </Button>
                 <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit">
                   {createMutation.isPending ? "Logging..." : "Log Activity"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Activity Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={(open) => {
+        setIsEditDialogOpen(open);
+        if (!open) setSelectedActivity(null);
+      }}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Edit Activity</DialogTitle>
+            <DialogDescription>
+              Update activity details
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...editForm}>
+            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4">
+              <FormField
+                control={editForm.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Activity Type *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="edit-select-type">
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {ACTIVITY_TYPES.map((type) => (
+                          <SelectItem key={type.value} value={type.value}>
+                            {type.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Title *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Quarterly business review" {...field} data-testid="edit-input-title" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="activityDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date & Time *</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="datetime-local"
+                        {...field}
+                        value={field.value instanceof Date 
+                          ? field.value.toISOString().slice(0, 16) 
+                          : new Date(field.value).toISOString().slice(0, 16)}
+                        onChange={(e) => field.onChange(new Date(e.target.value))}
+                        data-testid="edit-input-date"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="companyId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={companyOptions}
+                        value={field.value || ""}
+                        onValueChange={field.onChange}
+                        placeholder="Select a company"
+                        searchPlaceholder="Search companies..."
+                        emptyText="No company found."
+                        data-testid="edit-select-company"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="contactId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contact</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={contactOptions}
+                        value={field.value || ""}
+                        onValueChange={field.onChange}
+                        placeholder="Select a contact"
+                        searchPlaceholder="Search contacts..."
+                        emptyText="No contact found."
+                        nullable
+                        data-testid="edit-select-contact"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="dealId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Related Deal</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <FormControl>
+                        <SelectTrigger data-testid="edit-select-deal">
+                          <SelectValue placeholder="Select a deal" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {deals?.map((deal) => (
+                          <SelectItem key={deal.id} value={deal.id}>
+                            {deal.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={editForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Notes</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Discussion points, outcomes, next steps..."
+                        className="resize-none min-h-24"
+                        {...field}
+                        value={field.value || ""}
+                        data-testid="edit-input-description"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setIsEditDialogOpen(false);
+                    setSelectedActivity(null);
+                  }}
+                  data-testid="edit-button-cancel"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={editMutation.isPending} data-testid="edit-button-submit">
+                  {editMutation.isPending ? "Saving..." : "Save Changes"}
                 </Button>
               </DialogFooter>
             </form>
