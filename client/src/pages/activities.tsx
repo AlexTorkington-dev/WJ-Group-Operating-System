@@ -24,7 +24,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2, User, Pencil } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Phone, Video, MapPin, Building2, User, Pencil, Search, X } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -54,6 +54,7 @@ export default function Activities() {
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null);
   const [selectedType, setSelectedType] = useState<string>("call");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const { toast } = useToast();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
@@ -316,7 +317,12 @@ export default function Activities() {
   const filteredActivities = activities?.filter((activity) => {
     const matchesType = activity.type === selectedType;
     const matchesUser = !selectedUserId || activity.userId === selectedUserId;
-    return matchesType && matchesUser;
+    const matchesSearch = !searchQuery || 
+      activity.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (activity.description && activity.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (activity.companyId && getCompanyName(activity.companyId)?.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (activity.contactId && getContactName(activity.contactId)?.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesType && matchesUser && matchesSearch;
   });
 
   const sortedActivities = filteredActivities?.sort((a, b) => 
@@ -346,6 +352,27 @@ export default function Activities() {
       </div>
 
       <div className="flex flex-wrap items-center gap-4 pb-2">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search activities..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10 pr-10"
+            data-testid="input-search-activities"
+          />
+          {searchQuery && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+              onClick={() => setSearchQuery("")}
+              data-testid="button-clear-search"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
         <div className="flex gap-2">
           {ACTIVITY_TYPES.map((type) => (
             <Button
@@ -402,9 +429,26 @@ export default function Activities() {
           <CardContent className="flex flex-col items-center justify-center py-12">
             <CalendarIcon className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-sm text-muted-foreground" data-testid="text-no-activities">
-              No {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()}s found
-              {selectedUserId && ` for ${getUserName(selectedUserId)}`}. Log your first {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()} to get started.
+              {searchQuery ? (
+                <>No {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()}s matching "{searchQuery}"</>
+              ) : (
+                <>
+                  No {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()}s found
+                  {selectedUserId && ` for ${getUserName(selectedUserId)}`}. Log your first {ACTIVITY_TYPES.find(t => t.value === selectedType)?.label.toLowerCase()} to get started.
+                </>
+              )}
             </p>
+            {searchQuery && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={() => setSearchQuery("")}
+                data-testid="button-clear-search-empty"
+              >
+                Clear search
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
