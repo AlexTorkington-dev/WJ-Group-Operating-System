@@ -4,7 +4,7 @@ import { Shield, GraduationCap, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 
-const COMPLYKISS_URL = "https://comply-sure.replit.app/";
+const COMPLYSURE_URL = "https://comply-sure.replit.app/";
 
 export default function PeopleSafetyDashboard() {
   return (
@@ -24,7 +24,7 @@ export default function PeopleSafetyDashboard() {
                 </Button>
               </Link>
               <a 
-                href={COMPLYKISS_URL} 
+                href={COMPLYSURE_URL} 
                 target="_blank" 
                 rel="noopener noreferrer"
               >
@@ -38,11 +38,11 @@ export default function PeopleSafetyDashboard() {
         />
       </div>
 
-      <Tabs defaultValue="complykiss" className="flex-1 flex flex-col mt-4">
+      <Tabs defaultValue="complysure" className="flex-1 flex flex-col mt-4">
         <TabsList className="w-fit" data-testid="people-safety-tabs">
-          <TabsTrigger value="complykiss" data-testid="tab-complykiss">
+          <TabsTrigger value="complysure" data-testid="tab-complysure">
             <Shield className="h-4 w-4 mr-2" />
-            ComplyKISS Platform
+            ComplySure Platform
           </TabsTrigger>
           <TabsTrigger value="training" data-testid="tab-training">
             <GraduationCap className="h-4 w-4 mr-2" />
@@ -50,15 +50,15 @@ export default function PeopleSafetyDashboard() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="complykiss" className="flex-1 mt-4" data-testid="tab-content-complykiss">
+        <TabsContent value="complysure" className="flex-1 mt-4" data-testid="tab-content-complysure">
           <div className="w-full h-full min-h-[600px] rounded-lg border bg-card overflow-hidden">
             <iframe
-              src={COMPLYKISS_URL}
-              title="ComplyKISS - HR & Health & Safety Platform"
+              src={COMPLYSURE_URL}
+              title="ComplySure - HR & Health & Safety Platform"
               className="w-full h-full min-h-[600px]"
               style={{ border: 'none' }}
               allow="clipboard-read; clipboard-write"
-              data-testid="iframe-complykiss"
+              data-testid="iframe-complysure"
             />
           </div>
         </TabsContent>
