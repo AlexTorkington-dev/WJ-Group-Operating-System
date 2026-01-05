@@ -45,9 +45,8 @@ import TransportDrivers from "@/pages/transport/drivers";
 import TransportJourneys from "@/pages/transport/journeys";
 import TransportMaintenance from "@/pages/transport/maintenance";
 import TransportSchedule from "@/pages/transport/schedule";
-import HRDashboard from "@/pages/hr/index";
-import HRTrainingMatrix from "@/pages/hr/training-matrix";
-import HealthSafetyDashboard from "@/pages/hs/index";
+import PeopleSafetyDashboard from "@/pages/people/index";
+import PeopleTrainingMatrix from "@/pages/people/training-matrix";
 import ProjectsDashboard from "@/pages/projects/index";
 
 import CostingOverview from "@/pages/costing/overview";
@@ -124,9 +123,12 @@ function Router() {
               <Route path="/transport/journeys" component={TransportJourneys} />
               <Route path="/transport/schedule" component={TransportSchedule} />
               <Route path="/transport/maintenance" component={TransportMaintenance} />
-              <Route path="/hr" component={HRDashboard} />
-              <Route path="/hr/training-matrix" component={HRTrainingMatrix} />
-              <Route path="/hs" component={HealthSafetyDashboard} />
+              <Route path="/people" component={PeopleSafetyDashboard} />
+              <Route path="/people/training-matrix" component={PeopleTrainingMatrix} />
+              {/* Redirects for old HR and H&S routes */}
+              <Route path="/hr">{() => <Redirect to="/people" />}</Route>
+              <Route path="/hr/training-matrix">{() => <Redirect to="/people/training-matrix" />}</Route>
+              <Route path="/hs">{() => <Redirect to="/people" />}</Route>
               <Route path="/projects" component={ProjectsDashboard} />
 
               <Route path="/costing" component={CostingOverview} />
