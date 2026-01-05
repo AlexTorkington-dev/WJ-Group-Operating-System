@@ -43,7 +43,7 @@ import firewrightLogo from "@assets/image_1764628238547.png";
 import timberTreatmentsLogo from "@assets/image_1764628231635.png";
 import componentsLogo from "@assets/image_1764628207348.png";
 
-export type Section = "home" | "crm" | "maintenance" | "transport" | "hr" | "hs" | "projects" | "costing";
+export type Section = "home" | "crm" | "maintenance" | "transport" | "people" | "projects" | "costing";
 export type CostingDivision = "deckwright" | "firewright" | "timber-treatments" | "components";
 
 export interface MenuItem {
@@ -138,30 +138,15 @@ export const SECTIONS: Record<Section, SectionConfig> = {
       { title: "Maintenance", url: "/transport/maintenance", icon: Wrench },
     ],
   },
-  hr: {
-    id: "hr",
-    title: "Human Resources",
-    description: "Employee Management & HR",
-    icon: UserCircle,
+  people: {
+    id: "people",
+    title: "People & Safety",
+    description: "HR, Training & Health & Safety",
+    icon: Shield,
     color: "hsl(280 70% 50%)",
     menuItems: [
-      { title: "Dashboard", url: "/hr", icon: Home },
-      { title: "Employees", url: "/hr/employees", icon: Users },
-      { title: "Training Matrix", url: "/hr/training-matrix", icon: GraduationCap },
-      { title: "Documents", url: "/hr/documents", icon: FileText },
-    ],
-  },
-  hs: {
-    id: "hs",
-    title: "Health & Safety",
-    description: "Safety Compliance & Reporting",
-    icon: Shield,
-    color: "hsl(0 70% 50%)",
-    menuItems: [
-      { title: "Dashboard", url: "/hs", icon: Home },
-      { title: "Incidents", url: "/hs/incidents", icon: AlertTriangle },
-      { title: "Risk Assessments", url: "/hs/risk-assessments", icon: ClipboardList },
-      { title: "Compliance", url: "/hs/compliance", icon: CheckSquare },
+      { title: "Dashboard", url: "/people", icon: Home },
+      { title: "Training Matrix", url: "/people/training-matrix", icon: GraduationCap },
     ],
   },
   projects: {
@@ -259,8 +244,7 @@ export function getSectionFromPath(pathname: string): Section | null {
   if (pathname.startsWith("/crm")) return "crm";
   if (pathname.startsWith("/maintenance")) return "maintenance";
   if (pathname.startsWith("/transport")) return "transport";
-  if (pathname.startsWith("/hr")) return "hr";
-  if (pathname.startsWith("/hs")) return "hs";
+  if (pathname.startsWith("/people")) return "people";
   if (pathname.startsWith("/projects")) return "projects";
   if (pathname.startsWith("/costing")) return "costing";
   return null;
