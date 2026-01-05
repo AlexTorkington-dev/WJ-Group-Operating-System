@@ -224,34 +224,15 @@ export function CommandPalette() {
 
         <CommandSeparator />
 
-        <CommandGroup heading="HR Pages" data-testid="group-hr-pages">
-          {SECTIONS.hr.menuItems.map((item) => {
+        <CommandGroup heading="People & Safety" data-testid="group-people-pages">
+          {SECTIONS.people.menuItems.map((item) => {
             const Icon = item.icon;
             return (
               <CommandItem
                 key={item.url}
-                value={`hr-${item.title}`}
-                onSelect={() => handleSelect(item.url, `HR - ${item.title}`)}
-                data-testid={`item-hr-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
-              >
-                <Icon className="mr-2 h-4 w-4" />
-                <span>{item.title}</span>
-              </CommandItem>
-            );
-          })}
-        </CommandGroup>
-
-        <CommandSeparator />
-
-        <CommandGroup heading="Health & Safety Pages" data-testid="group-hs-pages">
-          {SECTIONS.hs.menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <CommandItem
-                key={item.url}
-                value={`hs-${item.title}`}
-                onSelect={() => handleSelect(item.url, `H&S - ${item.title}`)}
-                data-testid={`item-hs-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                value={`people-${item.title}`}
+                onSelect={() => handleSelect(item.url, `People & Safety - ${item.title}`)}
+                data-testid={`item-people-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 <Icon className="mr-2 h-4 w-4" />
                 <span>{item.title}</span>

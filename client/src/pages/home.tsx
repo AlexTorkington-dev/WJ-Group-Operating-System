@@ -34,20 +34,12 @@ export default function Home() {
       borderColor: "border-cyan-500/20",
     },
     {
-      ...SECTIONS.hr,
-      url: "/hr",
+      ...SECTIONS.people,
+      url: "/people",
       gradient: "from-purple-500/10 via-purple-500/5 to-transparent",
       iconBg: "bg-purple-500/10",
       iconColor: "text-purple-600 dark:text-purple-400",
       borderColor: "border-purple-500/20",
-    },
-    {
-      ...SECTIONS.hs,
-      url: "/hs",
-      gradient: "from-red-500/10 via-red-500/5 to-transparent",
-      iconBg: "bg-red-500/10",
-      iconColor: "text-red-600 dark:text-red-400",
-      borderColor: "border-red-500/20",
     },
     {
       ...SECTIONS.projects,
