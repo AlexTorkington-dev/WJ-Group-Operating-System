@@ -359,6 +359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role || 'admin',
+        orgName: 'WJ Group',  // Organisation name for ComplySure
       };
 
       // Sign token with 1 hour expiration
