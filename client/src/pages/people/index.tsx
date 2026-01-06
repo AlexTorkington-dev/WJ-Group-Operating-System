@@ -1,18 +1,20 @@
 import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Shield, GraduationCap, ExternalLink, Loader2 } from "lucide-react";
+import { Shield, GraduationCap, ExternalLink, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const COMPLYSURE_BASE_URL = "https://comply-sure.replit.app/";
 
 export default function PeopleSafetyDashboard() {
   // Fetch JWT token for ComplySure authentication
-  const { data: tokenData, isLoading: tokenLoading } = useQuery<{ token: string }>({
+  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch } = useQuery<{ token: string }>({
     queryKey: ['/api/auth/complysure-token'],
     refetchInterval: 55 * 60 * 1000, // Refresh token every 55 minutes (before 1hr expiry)
     staleTime: 50 * 60 * 1000, // Consider stale after 50 minutes
+    retry: 2,
   });
 
   // Build iframe URL with token
@@ -73,6 +75,25 @@ export default function PeopleSafetyDashboard() {
             {tokenLoading ? (
               <div className="w-full h-full min-h-[600px] flex items-center justify-center">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : tokenError ? (
+              <div className="w-full h-full min-h-[600px] flex items-center justify-center p-8">
+                <Alert variant="destructive" className="max-w-md">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertTitle>Authentication Error</AlertTitle>
+                  <AlertDescription className="mt-2">
+                    <p className="mb-3">Failed to authenticate with ComplySure. Please try again.</p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => refetch()}
+                      data-testid="button-retry-token"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </AlertDescription>
+                </Alert>
               </div>
             ) : (
               <iframe
