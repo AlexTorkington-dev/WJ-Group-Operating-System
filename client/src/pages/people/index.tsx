@@ -6,25 +6,28 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-const COMPLYSURE_BASE_URL = "https://comply-sure.replit.app/";
+const COMPLYSURE_BASE_URL = "https://comply-sure.replit.app";
+
+interface ComplySureTokenResponse {
+  sessionToken: string;
+  iframeUrl: string;
+}
 
 export default function PeopleSafetyDashboard() {
-  // Fetch JWT token for ComplySure authentication
-  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch } = useQuery<{ token: string }>({
+  // Fetch session token for ComplySure authentication via SSO
+  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch } = useQuery<ComplySureTokenResponse>({
     queryKey: ['/api/auth/complysure-token'],
     refetchInterval: 55 * 60 * 1000, // Refresh token every 55 minutes (before 1hr expiry)
     staleTime: 50 * 60 * 1000, // Consider stale after 50 minutes
     retry: 2,
   });
 
-  // Build iframe URL with token
-  const iframeUrl = tokenData?.token 
-    ? `${COMPLYSURE_BASE_URL}?token=${encodeURIComponent(tokenData.token)}`
-    : COMPLYSURE_BASE_URL;
+  // Use iframe URL from SSO response, or fallback to base URL
+  const iframeUrl = tokenData?.iframeUrl || COMPLYSURE_BASE_URL;
 
-  // Build fullscreen URL with token
-  const fullscreenUrl = tokenData?.token
-    ? `${COMPLYSURE_BASE_URL}?token=${encodeURIComponent(tokenData.token)}`
+  // Build fullscreen URL with session token
+  const fullscreenUrl = tokenData?.sessionToken
+    ? `${COMPLYSURE_BASE_URL}/business-profile?sessionToken=${encodeURIComponent(tokenData.sessionToken)}`
     : COMPLYSURE_BASE_URL;
 
   return (

@@ -1,0 +1,108 @@
+Step 1: Install JWT Library (if not already installed)
+For Node.js:
+
+npm install jsonwebtoken
+For Python:
+
+pip install PyJWT
+Step 2: Create a Function to Get ComplySure Access
+Node.js Example:
+
+const jwt = require('jsonwebtoken');
+const SSO_SECRET = 'your-sso-secret-here';  // Same secret as in ComplySure
+const COMPLYSURE_URL = 'https://your-complysure-app.replit.app';
+async function getComplySureAccess(user) {
+  // Step A: Create a signed token with user info
+  const ssoToken = jwt.sign({
+    sub: user.id,                    // Your system's user ID
+    email: user.email,               // User's email
+    firstName: user.firstName,       // Optional
+    lastName: user.lastName,         // Optional
+    role: user.role || 'admin'       // admin, sales, or viewer
+  }, SSO_SECRET, { expiresIn: '1h' });
+  // Step B: Call ComplySure to exchange for session token
+  const response = await fetch(`${COMPLYSURE_URL}/api/sso/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: ssoToken })
+  });
+  const data = await response.json();
+  
+  if (!data.success) {
+    throw new Error('SSO login failed: ' + data.error);
+  }
+  // Step C: Return the URL to load in iframe
+  return {
+    sessionToken: data.sessionToken,
+    iframeUrl: `${COMPLYSURE_URL}/business-profile?sessionToken=${data.sessionToken}`
+  };
+}
+Python Example:
+
+import jwt
+import requests
+from datetime import datetime, timedelta
+SSO_SECRET = 'your-sso-secret-here'
+COMPLYSURE_URL = 'https://your-complysure-app.replit.app'
+def get_complysure_access(user):
+    # Step A: Create a signed token
+    payload = {
+        'sub': user['id'],
+        'email': user['email'],
+        'firstName': user.get('firstName', ''),
+        'lastName': user.get('lastName', ''),
+        'role': user.get('role', 'admin'),
+        'exp': datetime.utcnow() + timedelta(hours=1)
+    }
+    sso_token = jwt.encode(payload, SSO_SECRET, algorithm='HS256')
+    
+    # Step B: Call ComplySure
+    response = requests.post(
+        f'{COMPLYSURE_URL}/api/sso/login',
+        json={'token': sso_token}
+    )
+    data = response.json()
+    
+    if not data.get('success'):
+        raise Exception(f"SSO login failed: {data.get('error')}")
+    
+    # Step C: Return iframe URL
+    session_token = data['sessionToken']
+    return {
+        'sessionToken': session_token,
+        'iframeUrl': f'{COMPLYSURE_URL}/business-profile?sessionToken={session_token}'
+    }
+Step 3: Use It When Loading the Iframe
+When a user in your operating system needs to access ComplySure:
+
+// Example: When user clicks "Open Business Profile"
+async function openComplySure() {
+  try {
+    // Get the current logged-in user from your system
+    const currentUser = {
+      id: '12345',
+      email: 'john@company.com',
+      firstName: 'John',
+      lastName: 'Smith',
+      role: 'admin'
+    };
+    
+    // Get ComplySure access
+    const access = await getComplySureAccess(currentUser);
+    
+    // Set the iframe source
+    document.getElementById('complysure-iframe').src = access.iframeUrl;
+    
+  } catch (error) {
+    console.error('Failed to connect to ComplySure:', error);
+    alert('Could not connect to ComplySure. Please try again.');
+  }
+}
+Step 4: Your HTML (iframe placeholder)
+<iframe 
+  id="complysure-iframe" 
+  width="100%" 
+  height="800px"
+  style="border: none;">
+</iframe>
+<button onclick="openComplySure()">Open Business Profile</button>
