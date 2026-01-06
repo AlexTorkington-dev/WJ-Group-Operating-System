@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Users,
 } from "lucide-react";
 import {
   Sidebar,
@@ -397,6 +398,14 @@ export function AppSidebar() {
               <p className="text-xs text-muted-foreground">{user?.email}</p>
             </div>
             <DropdownMenuSeparator />
+            {user?.role === "admin" && (
+              <Link href="/crm/admin/users">
+                <DropdownMenuItem data-testid="menu-item-user-management">
+                  <Users className="mr-2 h-4 w-4" />
+                  User Management
+                </DropdownMenuItem>
+              </Link>
+            )}
             <DropdownMenuItem data-testid="menu-item-settings">
               <Settings className="mr-2 h-4 w-4" />
               Settings
