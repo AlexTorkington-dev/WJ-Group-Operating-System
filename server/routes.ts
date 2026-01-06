@@ -5,6 +5,7 @@ import { setupLocalAuth, isAuthenticated, isAdmin } from "./localAuth";
 import { authService } from "./authService";
 import passport from "passport";
 import rateLimit from "express-rate-limit";
+import jwt from "jsonwebtoken";
 import { 
   insertCompanySchema,
   insertContactSchema,
@@ -333,6 +334,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Generate JWT token for ComplySure iframe authentication
+  app.get('/api/auth/complysure-token', isAuthenticated, async (req: any, res) => {
+    try {
+      const secret = process.env.COMPLYSURE_JWT_SECRET;
+      if (!secret) {
+        console.error('COMPLYSURE_JWT_SECRET not configured');
+        return res.status(500).json({ message: 'ComplySure integration not configured' });
+      }
+
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      // Create JWT payload with user info
+      const payload = {
+        sub: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        iss: 'wj-group-os',
+        aud: 'complysure',
+      };
+
+      // Sign token with 1 hour expiration
+      const token = jwt.sign(payload, secret, { expiresIn: '1h' });
+
+      res.json({ token });
+    } catch (error) {
+      console.error('Error generating ComplySure token:', error);
+      res.status(500).json({ message: 'Failed to generate token' });
     }
   });
 

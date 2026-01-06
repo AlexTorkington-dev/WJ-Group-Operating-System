@@ -1,12 +1,30 @@
 import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Shield, GraduationCap, ExternalLink } from "lucide-react";
+import { Shield, GraduationCap, ExternalLink, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
 
-const COMPLYSURE_URL = "https://comply-sure.replit.app/";
+const COMPLYSURE_BASE_URL = "https://comply-sure.replit.app/";
 
 export default function PeopleSafetyDashboard() {
+  // Fetch JWT token for ComplySure authentication
+  const { data: tokenData, isLoading: tokenLoading } = useQuery<{ token: string }>({
+    queryKey: ['/api/auth/complysure-token'],
+    refetchInterval: 55 * 60 * 1000, // Refresh token every 55 minutes (before 1hr expiry)
+    staleTime: 50 * 60 * 1000, // Consider stale after 50 minutes
+  });
+
+  // Build iframe URL with token
+  const iframeUrl = tokenData?.token 
+    ? `${COMPLYSURE_BASE_URL}?token=${encodeURIComponent(tokenData.token)}`
+    : COMPLYSURE_BASE_URL;
+
+  // Build fullscreen URL with token
+  const fullscreenUrl = tokenData?.token
+    ? `${COMPLYSURE_BASE_URL}?token=${encodeURIComponent(tokenData.token)}`
+    : COMPLYSURE_BASE_URL;
+
   return (
     <div className="flex flex-col h-full" data-testid="people-safety-dashboard">
       <div className="flex-shrink-0">
@@ -24,7 +42,7 @@ export default function PeopleSafetyDashboard() {
                 </Button>
               </Link>
               <a 
-                href={COMPLYSURE_URL} 
+                href={fullscreenUrl} 
                 target="_blank" 
                 rel="noopener noreferrer"
               >
@@ -52,14 +70,20 @@ export default function PeopleSafetyDashboard() {
 
         <TabsContent value="complysure" className="flex-1 mt-4" data-testid="tab-content-complysure">
           <div className="w-full h-full min-h-[600px] rounded-lg border bg-card overflow-hidden">
-            <iframe
-              src={COMPLYSURE_URL}
-              title="ComplySure - HR & Health & Safety Platform"
-              className="w-full h-full min-h-[600px]"
-              style={{ border: 'none' }}
-              allow="clipboard-read; clipboard-write"
-              data-testid="iframe-complysure"
-            />
+            {tokenLoading ? (
+              <div className="w-full h-full min-h-[600px] flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <iframe
+                src={iframeUrl}
+                title="ComplySure - HR & Health & Safety Platform"
+                className="w-full h-full min-h-[600px]"
+                style={{ border: 'none' }}
+                allow="clipboard-read; clipboard-write"
+                data-testid="iframe-complysure"
+              />
+            )}
           </div>
         </TabsContent>
 
