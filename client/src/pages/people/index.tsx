@@ -82,11 +82,11 @@ export default function PeopleSafetyDashboard() {
     if (iframeLoaded && tokenData?.token && iframeRef.current && !tokenSent) {
       const sendToken = () => {
         if (iframeRef.current?.contentWindow) {
-          console.log('Sending SSO token via postMessage to ComplySure...', { type: 'COMPLYSURE_SSO' });
+          console.log('Sending SSO token via postMessage to ComplySure...', { type: 'sso-token' });
           iframeRef.current.contentWindow.postMessage({
-            type: 'COMPLYSURE_SSO',
+            type: 'sso-token',
             token: tokenData.token
-          }, COMPLYSURE_URL);
+          }, '*');
         }
       };
 
