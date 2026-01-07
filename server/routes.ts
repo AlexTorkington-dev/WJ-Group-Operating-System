@@ -349,6 +349,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Debug: Log secret info (not the actual secret)
       console.log('ComplySure secret check - length:', secret.length, 'starts with:', secret.substring(0, 8));
 
+      // Check if secret is hex encoded (64 hex chars = 32 bytes)
+      // If so, decode to raw bytes for proper HS256 signing
+      let signingSecret: string | Buffer = secret;
+      if (secret.length === 64 && /^[a-fA-F0-9]+$/.test(secret)) {
+        signingSecret = Buffer.from(secret, 'hex');
+        console.log('Using hex-decoded secret (32 bytes)');
+      } else {
+        console.log('Using secret as-is');
+      }
+
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       if (!user) {
@@ -367,7 +377,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       // Sign token with 1 hour expiration using HS256
-      const token = jwt.sign(payload, secret, { 
+      const token = jwt.sign(payload, signingSecret, { 
         expiresIn: '1h',
         algorithm: 'HS256'
       });
