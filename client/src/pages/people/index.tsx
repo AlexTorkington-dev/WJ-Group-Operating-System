@@ -17,6 +17,33 @@ export default function PeopleSafetyDashboard() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [tokenSent, setTokenSent] = useState(false);
+  const [ssoStatus, setSsoStatus] = useState<string>('pending');
+
+  // Listen for messages from ComplySure iframe
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      // Only accept messages from ComplySure
+      if (event.origin !== COMPLYSURE_URL.replace(/\/$/, '')) {
+        return;
+      }
+      console.log('Received message from ComplySure:', event.data);
+      
+      // Handle various response types
+      if (event.data?.type === 'READY' || event.data?.type === 'ready') {
+        console.log('ComplySure signaled READY, sending token...');
+        setSsoStatus('ready');
+      } else if (event.data?.type === 'AUTH_SUCCESS' || event.data?.type === 'auth-success') {
+        console.log('ComplySure SSO authentication successful!');
+        setSsoStatus('authenticated');
+      } else if (event.data?.type === 'AUTH_FAILED' || event.data?.type === 'auth-failed') {
+        console.error('ComplySure SSO authentication failed:', event.data?.message || event.data?.payload);
+        setSsoStatus('failed');
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
 
   // Fetch JWT token for ComplySure SSO authentication
   const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching } = useQuery<ComplySureTokenResponse>({
@@ -55,9 +82,9 @@ export default function PeopleSafetyDashboard() {
     if (iframeLoaded && tokenData?.token && iframeRef.current && !tokenSent) {
       const sendToken = () => {
         if (iframeRef.current?.contentWindow) {
-          console.log('Sending SSO token via postMessage to ComplySure...');
+          console.log('Sending SSO token via postMessage to ComplySure...', { type: 'COMPLYSURE_SSO' });
           iframeRef.current.contentWindow.postMessage({
-            type: 'sso-token',
+            type: 'COMPLYSURE_SSO',
             token: tokenData.token
           }, COMPLYSURE_URL);
         }
