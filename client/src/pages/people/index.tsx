@@ -15,17 +15,31 @@ interface ComplySureTokenResponse {
 
 export default function PeopleSafetyDashboard() {
   // Fetch session token for ComplySure authentication via SSO
-  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch } = useQuery<ComplySureTokenResponse>({
+  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching } = useQuery<ComplySureTokenResponse>({
     queryKey: ['/api/auth/complysure-token'],
-    refetchInterval: 55 * 60 * 1000, // Refresh token every 55 minutes (before 1hr expiry)
-    staleTime: 0, // Always refetch when page is visited
+    queryFn: async () => {
+      console.log('Fetching ComplySure token from API...');
+      const response = await fetch('/api/auth/complysure-token', {
+        credentials: 'include',
+      });
+      console.log('ComplySure API response status:', response.status);
+      if (!response.ok) {
+        const text = await response.text();
+        console.error('ComplySure API error:', text);
+        throw new Error(`${response.status}: ${text}`);
+      }
+      const data = await response.json();
+      console.log('ComplySure API response data:', data);
+      return data;
+    },
+    refetchInterval: 55 * 60 * 1000,
+    staleTime: 0,
+    gcTime: 0,
     retry: 1,
-    refetchOnMount: 'always', // Force refetch when component mounts
+    refetchOnMount: 'always',
   });
 
-  console.log('ComplySure token data:', tokenData);
-  console.log('ComplySure token loading:', tokenLoading);
-  console.log('ComplySure token error:', tokenError);
+  console.log('ComplySure token state:', { data: tokenData, loading: tokenLoading, fetching: isFetching, error: tokenError });
 
   // Use iframe URL from SSO response, or fallback to base URL
   const iframeUrl = tokenData?.iframeUrl || COMPLYSURE_BASE_URL;
