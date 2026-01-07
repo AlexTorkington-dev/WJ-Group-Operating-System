@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useEffect, useRef, useState } from "react";
 
-const COMPLYSURE_URL = "https://comply-sure.replit.app";
+const COMPLYSURE_URL = "https://complysure-uk-hr.replit.app";
 
 interface ComplySureTokenResponse {
   token: string;
@@ -57,7 +57,7 @@ export default function PeopleSafetyDashboard() {
         if (iframeRef.current?.contentWindow) {
           console.log('Sending SSO token via postMessage to ComplySure...');
           iframeRef.current.contentWindow.postMessage({
-            type: 'sso-token',
+            type: 'COMPLYSURE_SSO',
             token: tokenData.token
           }, COMPLYSURE_URL);
         }
