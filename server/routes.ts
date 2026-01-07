@@ -346,6 +346,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ message: 'ComplySure integration not configured' });
       }
 
+      // Debug: Log secret info (not the actual secret)
+      console.log('ComplySure secret check - length:', secret.length, 'starts with:', secret.substring(0, 8));
+
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       if (!user) {
