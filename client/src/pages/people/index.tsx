@@ -5,7 +5,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const COMPLYSURE_URL = "https://comply-sure.replit.app";
 
@@ -15,6 +15,8 @@ interface ComplySureTokenResponse {
 
 export default function PeopleSafetyDashboard() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [tokenSent, setTokenSent] = useState(false);
 
   // Fetch JWT token for ComplySure SSO authentication
   const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching } = useQuery<ComplySureTokenResponse>({
@@ -31,34 +33,61 @@ export default function PeopleSafetyDashboard() {
         throw new Error(`${response.status}: ${text}`);
       }
       const data = await response.json();
-      console.log('ComplySure SSO token received');
+      console.log('ComplySure SSO token received:', data.token ? 'yes' : 'no');
       return data;
     },
-    refetchInterval: 55 * 60 * 1000, // Refresh token before expiry
+    refetchInterval: 55 * 60 * 1000,
     staleTime: 0,
     gcTime: 0,
     retry: 2,
     refetchOnMount: 'always',
   });
 
-  // Force refetch when component mounts to ensure fresh token
+  // Force refetch when component mounts
   useEffect(() => {
     console.log('PeopleSafetyDashboard mounted, triggering refetch...');
     refetch();
   }, [refetch]);
 
-  // Send SSO token to ComplySure iframe via postMessage when iframe loads
-  const handleIframeLoad = useCallback(() => {
-    if (iframeRef.current && tokenData?.token) {
-      console.log('Iframe loaded, sending SSO token via postMessage...');
-      iframeRef.current.contentWindow?.postMessage({
-        type: 'sso-token',
-        token: tokenData.token
-      }, COMPLYSURE_URL);
-    }
-  }, [tokenData?.token]);
+  // Send SSO token to ComplySure iframe via postMessage
+  // Send multiple times with delays to ensure the iframe is ready
+  useEffect(() => {
+    if (iframeLoaded && tokenData?.token && iframeRef.current && !tokenSent) {
+      const sendToken = () => {
+        if (iframeRef.current?.contentWindow) {
+          console.log('Sending SSO token via postMessage to ComplySure...');
+          iframeRef.current.contentWindow.postMessage({
+            type: 'sso-token',
+            token: tokenData.token
+          }, COMPLYSURE_URL);
+        }
+      };
 
-  // Determine if we're currently loading (initial load or refetching)
+      // Send immediately
+      sendToken();
+      
+      // Send again after delays to ensure iframe is ready
+      const timers = [
+        setTimeout(sendToken, 500),
+        setTimeout(sendToken, 1000),
+        setTimeout(sendToken, 2000),
+        setTimeout(() => {
+          sendToken();
+          setTokenSent(true);
+        }, 3000),
+      ];
+
+      return () => timers.forEach(t => clearTimeout(t));
+    }
+  }, [iframeLoaded, tokenData?.token, tokenSent]);
+
+  // Handle iframe load event
+  const handleIframeLoad = () => {
+    console.log('ComplySure iframe loaded');
+    setIframeLoaded(true);
+  };
+
+  // Determine if we're currently loading
   const isCurrentlyLoading = tokenLoading || isFetching;
 
   return (
