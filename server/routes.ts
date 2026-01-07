@@ -367,6 +367,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Step B: Exchange SSO token for session token from ComplySure
       const COMPLYSURE_URL = 'https://comply-sure.replit.app';
+      console.log('Calling ComplySure SSO login for user:', user.email);
+      
       const response = await fetch(`${COMPLYSURE_URL}/api/sso/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -374,6 +376,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const data = await response.json();
+      console.log('ComplySure SSO response status:', response.status);
+      console.log('ComplySure SSO response data:', JSON.stringify(data));
 
       if (!data.success) {
         console.error('ComplySure SSO login failed:', data.error);
