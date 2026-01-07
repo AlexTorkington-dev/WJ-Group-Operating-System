@@ -337,7 +337,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Generate JWT token for ComplySure iframe authentication (SSO flow)
+  // Generate JWT token for ComplySure iframe authentication (SSO flow via postMessage)
   app.get('/api/auth/complysure-token', isAuthenticated, async (req: any, res) => {
     try {
       const secret = process.env.COMPLYSURE_JWT_SECRET;
@@ -352,43 +352,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: 'User not found' });
       }
 
-      // Step A: Create JWT payload with user info
+      // Create JWT payload per ComplySure SSO specification
+      const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email;
       const payload = {
-        sub: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role || 'admin',
-        orgName: 'WJ Group',  // Organisation name for ComplySure
+        iss: 'complysure-parent',           // Required issuer - must match exactly
+        sub: user.id.toString(),            // User's unique ID
+        email: user.email,                  // Required
+        name: fullName,                     // Full name
+        org_name: 'WJ Group',               // Organisation name
+        roles: [user.role || 'admin'],      // Role as array: admin, manager, or viewer
       };
 
-      // Sign token with 1 hour expiration
-      const ssoToken = jwt.sign(payload, secret, { expiresIn: '1h' });
-
-      // Step B: Exchange SSO token for session token from ComplySure
-      const COMPLYSURE_URL = 'https://comply-sure.replit.app';
-      console.log('Calling ComplySure SSO login for user:', user.email);
-      
-      const response = await fetch(`${COMPLYSURE_URL}/api/sso/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: ssoToken }),
+      // Sign token with 1 hour expiration using HS256
+      const token = jwt.sign(payload, secret, { 
+        expiresIn: '1h',
+        algorithm: 'HS256'
       });
 
-      const data = await response.json();
-      console.log('ComplySure SSO response status:', response.status);
-      console.log('ComplySure SSO response data:', JSON.stringify(data));
+      console.log('Generated ComplySure SSO token for user:', user.email);
 
-      if (!data.success) {
-        console.error('ComplySure SSO login failed:', data.error);
-        return res.status(401).json({ message: 'SSO login failed: ' + (data.error || 'Unknown error') });
-      }
-
-      // Step C: Return the session token and iframe URL
-      res.json({ 
-        sessionToken: data.sessionToken,
-        iframeUrl: `${COMPLYSURE_URL}/business-profile?sessionToken=${data.sessionToken}`
-      });
+      // Return token for frontend to send via postMessage
+      res.json({ token });
     } catch (error) {
       console.error('Error generating ComplySure token:', error);
       res.status(500).json({ message: 'Failed to generate token' });

@@ -5,21 +5,22 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useEffect } from "react";
+import { useEffect, useRef, useCallback } from "react";
 
-const COMPLYSURE_BASE_URL = "https://comply-sure.replit.app";
+const COMPLYSURE_URL = "https://comply-sure.replit.app";
 
 interface ComplySureTokenResponse {
-  sessionToken: string;
-  iframeUrl: string;
+  token: string;
 }
 
 export default function PeopleSafetyDashboard() {
-  // Fetch session token for ComplySure authentication via SSO
-  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching, isSuccess } = useQuery<ComplySureTokenResponse>({
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // Fetch JWT token for ComplySure SSO authentication
+  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching } = useQuery<ComplySureTokenResponse>({
     queryKey: ['/api/auth/complysure-token'],
     queryFn: async () => {
-      console.log('Fetching ComplySure token from API...');
+      console.log('Fetching ComplySure SSO token from API...');
       const response = await fetch('/api/auth/complysure-token', {
         credentials: 'include',
       });
@@ -30,10 +31,10 @@ export default function PeopleSafetyDashboard() {
         throw new Error(`${response.status}: ${text}`);
       }
       const data = await response.json();
-      console.log('ComplySure API response data:', data);
+      console.log('ComplySure SSO token received');
       return data;
     },
-    refetchInterval: 55 * 60 * 1000,
+    refetchInterval: 55 * 60 * 1000, // Refresh token before expiry
     staleTime: 0,
     gcTime: 0,
     retry: 2,
@@ -46,18 +47,19 @@ export default function PeopleSafetyDashboard() {
     refetch();
   }, [refetch]);
 
-  console.log('ComplySure token state:', { data: tokenData, loading: tokenLoading, fetching: isFetching, isSuccess, error: tokenError });
+  // Send SSO token to ComplySure iframe via postMessage when iframe loads
+  const handleIframeLoad = useCallback(() => {
+    if (iframeRef.current && tokenData?.token) {
+      console.log('Iframe loaded, sending SSO token via postMessage...');
+      iframeRef.current.contentWindow?.postMessage({
+        type: 'sso-token',
+        token: tokenData.token
+      }, COMPLYSURE_URL);
+    }
+  }, [tokenData?.token]);
 
   // Determine if we're currently loading (initial load or refetching)
   const isCurrentlyLoading = tokenLoading || isFetching;
-
-  // Use iframe URL from SSO response, or fallback to base URL
-  const iframeUrl = tokenData?.iframeUrl || COMPLYSURE_BASE_URL;
-
-  // Build fullscreen URL with session token
-  const fullscreenUrl = tokenData?.sessionToken
-    ? `${COMPLYSURE_BASE_URL}/business-profile?sessionToken=${encodeURIComponent(tokenData.sessionToken)}`
-    : COMPLYSURE_BASE_URL;
 
   return (
     <div className="flex flex-col h-full" data-testid="people-safety-dashboard">
@@ -76,7 +78,7 @@ export default function PeopleSafetyDashboard() {
                 </Button>
               </Link>
               <a 
-                href={fullscreenUrl} 
+                href={COMPLYSURE_URL} 
                 target="_blank" 
                 rel="noopener noreferrer"
               >
@@ -128,7 +130,7 @@ export default function PeopleSafetyDashboard() {
                   </AlertDescription>
                 </Alert>
               </div>
-            ) : !tokenData?.sessionToken ? (
+            ) : !tokenData?.token ? (
               <div className="w-full h-full min-h-[600px] flex items-center justify-center p-8">
                 <Alert className="max-w-md">
                   <AlertCircle className="h-4 w-4" />
@@ -149,11 +151,13 @@ export default function PeopleSafetyDashboard() {
               </div>
             ) : (
               <iframe
-                src={iframeUrl}
+                ref={iframeRef}
+                src={COMPLYSURE_URL}
                 title="ComplySure - HR & Health & Safety Platform"
                 className="w-full h-full min-h-[600px]"
                 style={{ border: 'none' }}
                 allow="clipboard-read; clipboard-write"
+                onLoad={handleIframeLoad}
                 data-testid="iframe-complysure"
               />
             )}
