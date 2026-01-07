@@ -86,7 +86,7 @@ export default function PeopleSafetyDashboard() {
           iframeRef.current.contentWindow.postMessage({
             type: 'sso-token',
             token: tokenData.token
-          }, '*');
+          }, COMPLYSURE_URL);
         }
       };
 
