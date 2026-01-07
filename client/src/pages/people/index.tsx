@@ -18,9 +18,14 @@ export default function PeopleSafetyDashboard() {
   const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch } = useQuery<ComplySureTokenResponse>({
     queryKey: ['/api/auth/complysure-token'],
     refetchInterval: 55 * 60 * 1000, // Refresh token every 55 minutes (before 1hr expiry)
-    staleTime: 50 * 60 * 1000, // Consider stale after 50 minutes
-    retry: 2,
+    staleTime: 0, // Always refetch when page is visited
+    retry: 1,
+    refetchOnMount: 'always', // Force refetch when component mounts
   });
+
+  console.log('ComplySure token data:', tokenData);
+  console.log('ComplySure token loading:', tokenLoading);
+  console.log('ComplySure token error:', tokenError);
 
   // Use iframe URL from SSO response, or fallback to base URL
   const iframeUrl = tokenData?.iframeUrl || COMPLYSURE_BASE_URL;
