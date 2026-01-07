@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { useEffect } from "react";
 
 const COMPLYSURE_BASE_URL = "https://comply-sure.replit.app";
 
@@ -15,7 +16,7 @@ interface ComplySureTokenResponse {
 
 export default function PeopleSafetyDashboard() {
   // Fetch session token for ComplySure authentication via SSO
-  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching } = useQuery<ComplySureTokenResponse>({
+  const { data: tokenData, isLoading: tokenLoading, error: tokenError, refetch, isFetching, isSuccess } = useQuery<ComplySureTokenResponse>({
     queryKey: ['/api/auth/complysure-token'],
     queryFn: async () => {
       console.log('Fetching ComplySure token from API...');
@@ -35,11 +36,20 @@ export default function PeopleSafetyDashboard() {
     refetchInterval: 55 * 60 * 1000,
     staleTime: 0,
     gcTime: 0,
-    retry: 1,
+    retry: 2,
     refetchOnMount: 'always',
   });
 
-  console.log('ComplySure token state:', { data: tokenData, loading: tokenLoading, fetching: isFetching, error: tokenError });
+  // Force refetch when component mounts to ensure fresh token
+  useEffect(() => {
+    console.log('PeopleSafetyDashboard mounted, triggering refetch...');
+    refetch();
+  }, [refetch]);
+
+  console.log('ComplySure token state:', { data: tokenData, loading: tokenLoading, fetching: isFetching, isSuccess, error: tokenError });
+
+  // Determine if we're currently loading (initial load or refetching)
+  const isCurrentlyLoading = tokenLoading || isFetching;
 
   // Use iframe URL from SSO response, or fallback to base URL
   const iframeUrl = tokenData?.iframeUrl || COMPLYSURE_BASE_URL;
@@ -94,9 +104,10 @@ export default function PeopleSafetyDashboard() {
 
         <TabsContent value="complysure" className="flex-1 mt-4" data-testid="tab-content-complysure">
           <div className="w-full h-full min-h-[600px] rounded-lg border bg-card overflow-hidden">
-            {tokenLoading ? (
-              <div className="w-full h-full min-h-[600px] flex items-center justify-center">
+            {isCurrentlyLoading ? (
+              <div className="w-full h-full min-h-[600px] flex flex-col items-center justify-center gap-3">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">Authenticating with ComplySure...</p>
               </div>
             ) : tokenError ? (
               <div className="w-full h-full min-h-[600px] flex items-center justify-center p-8">
@@ -104,12 +115,31 @@ export default function PeopleSafetyDashboard() {
                   <AlertCircle className="h-4 w-4" />
                   <AlertTitle>Authentication Error</AlertTitle>
                   <AlertDescription className="mt-2">
-                    <p className="mb-3">Failed to authenticate with ComplySure. Please try again.</p>
+                    <p className="mb-3">Failed to authenticate with ComplySure: {tokenError instanceof Error ? tokenError.message : 'Unknown error'}</p>
                     <Button 
                       variant="outline" 
                       size="sm" 
                       onClick={() => refetch()}
                       data-testid="button-retry-token"
+                    >
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              </div>
+            ) : !tokenData?.sessionToken ? (
+              <div className="w-full h-full min-h-[600px] flex items-center justify-center p-8">
+                <Alert className="max-w-md">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertTitle>Session Not Ready</AlertTitle>
+                  <AlertDescription className="mt-2">
+                    <p className="mb-3">Unable to establish session with ComplySure. Please try again.</p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => refetch()}
+                      data-testid="button-retry-token-2"
                     >
                       <RefreshCw className="h-4 w-4 mr-2" />
                       Retry
