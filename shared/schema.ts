@@ -891,7 +891,8 @@ export const componentTimberProducts = pgTable("component_timber_products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   stockReference: varchar("stock_reference", { length: 50 }).notNull().unique(),
   description: varchar("description", { length: 255 }).notNull(),
-  costPricePence: integer("cost_price_pence").notNull().default(0), // Cost per unit in pence
+  costPricePence: integer("cost_price_pence").notNull().default(0), // Cost per metre in pence (legacy)
+  pricePerCubicMetrePence: integer("price_per_cubic_metre_pence").default(0), // Price per m³ in pence (e.g. £550/m³ = 55000)
   category: varchar("category", { length: 50 }).default("timber"), // timber, other
   nominalWidth: integer("nominal_width"), // mm
   nominalHeight: integer("nominal_height"), // mm

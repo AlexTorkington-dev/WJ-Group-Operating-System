@@ -1,0 +1,110 @@
+✅ 1️⃣ Canonical timber volume + cost helper (USE THIS)
+
+Create this once (e.g. server/utils/timberCost.ts or similar):
+
+/**
+ * Calculate timber volume in m³ from mm inputs
+ */
+export function calculateTimberVolumeM3(
+  widthMm: number,
+  depthMm: number,
+  lengthMm: number
+): number {
+  return (
+    (widthMm / 1000) *
+    (depthMm / 1000) *
+    (lengthMm / 1000)
+  );
+}
+
+/**
+ * Calculate timber cost (£) from mm inputs and £/m³ rate
+ */
+export function calculateTimberCost(
+  widthMm: number,
+  depthMm: number,
+  lengthMm: number,
+  pricePerM3: number
+): number {
+  const volumeM3 = calculateTimberVolumeM3(widthMm, depthMm, lengthMm);
+  return volumeM3 * pricePerM3;
+}
+
+
+This becomes the only place timber volume is ever calculated.
+
+✅ 2️⃣ Use it in your costing logic (THIS IS THE FIX)
+
+Wherever you currently calculate timber cost (likely in a service such as
+server/services/costing.ts or similar), replace any existing maths with this.
+
+❌ REMOVE anything like:
+width * depth * length * price
+width * depth * length / 1000
+(width * depth * length) * pricePerM3
+
+✅ REPLACE WITH:
+import { calculateTimberCost } from '../utils/timberCost';
+
+const timberCost = calculateTimberCost(
+  member.widthMm,     // e.g. 25
+  member.depthMm,     // e.g. 46
+  member.lengthMm,    // e.g. 2210
+  timber.pricePerM3   // e.g. 550
+);
+
+
+That’s it.
+No other multipliers. No stock length. No unit guessing.
+
+✅ 3️⃣ Example (your exact case, proven)
+
+Input:
+
+widthMm = 25
+depthMm = 46
+lengthMm = 2210
+pricePerM3 = 550
+
+
+Result:
+
+volume = 0.025 × 0.046 × 2.21 = 0.0025415 m³
+cost   = 0.0025415 × 550 ≈ £1.40
+
+
+If your UI now shows ~£1–£2, the fix is correct.
+
+🚨 4️⃣ Add a defensive guard (strongly recommended)
+
+This stops future mistakes if someone passes metres accidentally.
+
+if (widthMm > 1000 || depthMm > 1000) {
+  throw new Error('Timber dimensions must be provided in millimetres');
+}
+
+
+Add this inside calculateTimberVolumeM3.
+
+⚠️ 5️⃣ One more check you MUST make (important)
+
+Make sure you are NOT doing this anywhere else:
+
+timberCost * quantity * stockLength
+
+
+Rules:
+
+Member length → volume calculation
+
+Stock length → yield / waste logic later
+
+Never multiply both together
+
+If you want, next we can:
+
+Lock member counts
+
+Add waste % correctly
+
+Validate full truss parity vs Excel

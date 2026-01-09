@@ -28,6 +28,7 @@ import {
   NailPlateInput,
   MachineOpInput,
 } from '@shared/costing';
+import { calculateTimberVolumeM3, calculateTimberCost } from '../utils/timberCost';
 
 /**
  * Get the next available timber length for wastage calculation
