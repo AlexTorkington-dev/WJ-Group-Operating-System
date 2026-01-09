@@ -52,6 +52,8 @@ import { companies, contacts, deals, activities } from "@shared/schema";
 import { sql, ilike } from "drizzle-orm";
 import multer from "multer";
 import PDFDocument from "pdfkit";
+import { calculateTrussCosting, prepareSavePayload } from "./services/costing";
+import type { TrussCostingInput, CostingReferenceData } from "@shared/costing";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -2812,6 +2814,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching truss costing:', error);
       res.status(500).json({ message: 'Failed to fetch truss costing' });
+    }
+  });
+
+  // POST /api/components/costings/calculate - calculate costing without saving
+  // Uses the canonical 5-layer cost model from CostingEngine
+  app.post('/api/components/costings/calculate', isAuthenticated, async (req, res) => {
+    try {
+      const input = req.body as TrussCostingInput;
+      
+      // Fetch reference data needed for calculations
+      const [timberProducts, nailPlatesData, machines, timberLengths] = await Promise.all([
+        storage.getActiveTimberProducts(),
+        storage.getActiveNailPlates(),
+        storage.getActiveMachines(),
+        storage.getTimberLengths(),
+      ]);
+      
+      const referenceData: CostingReferenceData = {
+        timberProducts: timberProducts.map(p => ({
+          id: p.id,
+          name: p.description || '',
+          actualWidth: p.actualWidth || 0,
+          actualHeight: p.actualHeight || 0,
+          costPricePence: p.costPricePence,
+        })),
+        nailPlates: nailPlatesData.map(p => ({
+          id: p.id,
+          plateSize: p.plateSize || '',
+          costPricePence: p.costPricePence,
+        })),
+        machines: machines.map(m => ({
+          id: m.id,
+          name: m.name,
+          operationTimeSeconds: m.operationTimeSeconds,
+        })),
+        timberLengths: timberLengths.map(l => ({
+          id: l.id,
+          lengthMm: l.lengthMm,
+        })),
+      };
+      
+      // Run calculation through the costing engine
+      const result = calculateTrussCosting(input, referenceData);
+      
+      res.json(result);
+    } catch (error) {
+      console.error('Error calculating truss costing:', error);
+      res.status(500).json({ message: 'Failed to calculate truss costing' });
     }
   });
 
