@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { 
   ComponentTimberProduct, 
@@ -114,6 +115,7 @@ function getNextTimberLength(lengthMm: number, timberLengths: ComponentTimberLen
 export default function ComponentsCalculator() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { user, isAuthenticated } = useAuth();
   const [nogginsExpanded, setNogginsExpanded] = useState(true);
   const [nogginCount, setNogginCount] = useState(3);
   
@@ -123,28 +125,35 @@ export default function ComponentsCalculator() {
   const [isExtracting, setIsExtracting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Data queries wait for authentication to avoid 401 errors on initial load
   const { data: timberProducts = [], isLoading: loadingTimber } = useQuery<ComponentTimberProduct[]>({
     queryKey: ["/api/components/timber-products"],
+    enabled: isAuthenticated,
   });
 
   const { data: nailPlates = [], isLoading: loadingPlates } = useQuery<ComponentNailPlate[]>({
     queryKey: ["/api/components/nail-plates"],
+    enabled: isAuthenticated,
   });
 
   const { data: machines = [], isLoading: loadingMachines } = useQuery<ComponentMachine[]>({
     queryKey: ["/api/components/machines"],
+    enabled: isAuthenticated,
   });
 
   const { data: timberLengths = [], isLoading: loadingLengths } = useQuery<ComponentTimberLength[]>({
     queryKey: ["/api/components/timber-lengths"],
+    enabled: isAuthenticated,
   });
 
   const { data: companies = [] } = useQuery<Company[]>({
     queryKey: ["/api/companies"],
+    enabled: isAuthenticated,
   });
 
   const { data: contacts = [] } = useQuery<Contact[]>({
     queryKey: ["/api/contacts"],
+    enabled: isAuthenticated,
   });
 
   const defaultTimberItems = [
