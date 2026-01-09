@@ -357,7 +357,8 @@ export interface CostingReferenceData {
     name: string;
     actualWidth: number;
     actualHeight: number;
-    costPricePence: number;  // Per metre
+    costPricePence: number;  // Per metre (legacy)
+    pricePerCubicMetrePence: number;  // Per m³ in pence (e.g. £360/m³ = 36000)
   }>;
   nailPlates: Array<{
     id: string;

@@ -7,14 +7,17 @@
 
 /**
  * Calculate timber volume in m³ from mm inputs
+ * 
+ * Note: Validates that dimensions are positive but allows large sections
+ * (some timber can exceed 100mm in width/depth)
  */
 export function calculateTimberVolumeM3(
   widthMm: number,
   depthMm: number,
   lengthMm: number
 ): number {
-  if (widthMm > 1000 || depthMm > 1000) {
-    throw new Error('Timber dimensions must be provided in millimetres');
+  if (widthMm <= 0 || depthMm <= 0 || lengthMm <= 0) {
+    return 0; // Return 0 for invalid dimensions instead of throwing
   }
   
   return (

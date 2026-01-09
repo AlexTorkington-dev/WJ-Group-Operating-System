@@ -2838,6 +2838,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           actualWidth: p.actualWidth || 0,
           actualHeight: p.actualHeight || 0,
           costPricePence: p.costPricePence,
+          pricePerCubicMetrePence: p.pricePerCubicMetrePence || 0,
         })),
         nailPlates: nailPlatesData.map(p => ({
           id: p.id,

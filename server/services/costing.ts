@@ -47,7 +47,17 @@ export function getNextTimberLength(lengthMm: number, timberLengths: CostingRefe
 
 /**
  * Calculate timber BOM lines
- * Formula: pricePerMetre * (costedLengthMm / 1000) * quantity * batchQuantity
+ * 
+ * Uses VOLUME-BASED pricing when pricePerCubicMetrePence is available:
+ *   volume (m³) × pricePerCubicMetrePence × quantity × batchQuantity
+ *   Volume = (widthMm/1000) × (heightMm/1000) × (lengthMm/1000)
+ * 
+ * Falls back to LEGACY per-metre pricing when pricePerCubicMetrePence is missing:
+ *   pricePerMetre × (lengthMm / 1000) × quantity × batchQuantity
+ * 
+ * Example (volume): 25mm × 46mm × 2210mm at £360/m³ (36000 pence/m³)
+ * Volume = 0.025 × 0.046 × 2.21 = 0.0025415 m³
+ * Cost = 0.0025415 × 36000 = 91.5 pence ≈ £0.92
  */
 export function calculateTimberBom(
   timberItems: TimberItemInput[],
@@ -59,11 +69,28 @@ export function calculateTimberBom(
   const lines: TimberBomLine[] = timberItems.map((item) => {
     const product = referenceData.timberProducts.find((p) => p.id === item.timberProductId);
     const costedLengthMm = getNextTimberLength(item.lengthMm, referenceData.timberLengths);
-    const costedLengthM = costedLengthMm / 1000;
-    const pricePerMetre = product ? product.costPricePence : 0;
     
-    // Unit cost = price per metre * costed length in metres
-    const unitCostPence = Math.round(pricePerMetre * costedLengthM);
+    // Get dimensions and pricing from product
+    const widthMm = product?.actualWidth || 0;
+    const heightMm = product?.actualHeight || 0;
+    const pricePerM3Pence = product?.pricePerCubicMetrePence || 0;
+    const legacyPricePerMetre = product?.costPricePence || 0;
+    
+    let unitCostPence: number;
+    let displayRate: number;
+    
+    // Use volume-based pricing if pricePerCubicMetrePence is available
+    if (pricePerM3Pence > 0 && widthMm > 0 && heightMm > 0) {
+      // Calculate volume in m³ using the DRAWN length (not stock length)
+      const volumeM3 = calculateTimberVolumeM3(widthMm, heightMm, item.lengthMm);
+      unitCostPence = Math.round(volumeM3 * pricePerM3Pence);
+      displayRate = unitCostPence; // Show per-piece cost in rate field
+    } else {
+      // Fallback to legacy per-metre pricing
+      const costedLengthM = costedLengthMm / 1000;
+      unitCostPence = Math.round(legacyPricePerMetre * costedLengthM);
+      displayRate = unitCostPence; // Show per-piece cost in rate field
+    }
     
     // Line cost = unit cost * quantity * batch quantity
     const lineCostPence = unitCostPence * (item.quantity || 1) * batchQuantity;
@@ -84,7 +111,7 @@ export function calculateTimberBom(
       costedLengthMm,
       quantity: item.quantity || 1, // Original quantity per truss (NOT multiplied by batch)
       unit: 'each' as const,
-      ratePence: pricePerMetre,
+      ratePence: displayRate, // Per-piece cost for UI display
       unitCostPence,
       extendedCostPence: lineCostPence, // This IS multiplied by batch (unitCost * qty * batch)
     };
