@@ -81,11 +81,11 @@ export function calculateTimberBom(
       description: product?.name || `${item.itemType} ${item.itemNumber}`,
       lengthMm: item.lengthMm,
       costedLengthMm,
-      quantity: (item.quantity || 1) * batchQuantity,
+      quantity: item.quantity || 1, // Original quantity per truss (NOT multiplied by batch)
       unit: 'each' as const,
       ratePence: pricePerMetre,
       unitCostPence,
-      extendedCostPence: lineCostPence,
+      extendedCostPence: lineCostPence, // This IS multiplied by batch (unitCost * qty * batch)
     };
   });
   
@@ -128,11 +128,11 @@ export function calculateNailPlateBom(
         plateSize: plateProduct?.plateSize || null,
         stockCode: null,
         description: `Nail Plate ${plate.plateNumber}`,
-        quantity: (plate.quantity || 0) * batchQuantity,
+        quantity: plate.quantity || 0, // Original quantity per truss (NOT multiplied by batch)
         unit: 'each' as const,
         ratePence: pricePerPlate,
         unitCostPence,
-        extendedCostPence: lineCostPence,
+        extendedCostPence: lineCostPence, // This IS multiplied by batch (unitCost * qty * batch)
       };
     });
   
