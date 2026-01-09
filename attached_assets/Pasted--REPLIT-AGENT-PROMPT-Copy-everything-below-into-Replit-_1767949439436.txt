@@ -1,0 +1,233 @@
+✅ REPLIT AGENT PROMPT
+
+(Copy everything below into Replit Agent)
+
+ROLE & OBJECTIVE
+
+You are working inside the WJ Operating System.
+Your task is to formalise and refactor the existing Roof Truss costing logic into a canonical system cost model, without breaking or redesigning current behaviour.
+
+⚠️ Critical instruction
+DO NOT invent new costing logic.
+DO NOT simplify assumptions.
+DO NOT remove existing calculations.
+You must abstract and structure what already exists so it is reusable, auditable, and extensible.
+
+1. CONTEXT (VERY IMPORTANT)
+
+The business currently uses a Roof Truss Excel costing model as the gold standard.
+
+Parts of this logic already exist inside the WJ OS costing portal.
+
+The goal is to:
+
+Preserve existing outputs
+
+Make costing deterministic and structured
+
+Enable future product comparison, pricing, and margin control
+
+The Roof Truss model will become the template for all future product types.
+
+2. TARGET ARCHITECTURE (DO NOT DEVIATE)
+
+A Roof Truss cost is composed of five layers:
+
+Product Definition
+→ Bill of Materials (BOM)
+→ Routing / Operations
+→ Cost Aggregation (true unit cost)
+→ Commercial Overlay (price & margin)
+
+
+You must implement this structure explicitly.
+
+3. DATA MODEL (REQUIRED OBJECTS)
+3.1 Product (Roof Truss)
+
+Create or refactor a Product entity with at least:
+
+product_id
+
+product_type = "roof_truss"
+
+revision
+
+status (draft / active / obsolete)
+
+geometric drivers (span, pitch, truss type, timber section, etc.)
+
+treatment / fire spec
+
+linked drawings (PDF / DWG references)
+
+📌 Rule:
+If two products have identical drivers, the system must cost them identically.
+
+3.2 Bill of Materials (BOM)
+
+Refactor existing material logic into explicit BOM lines.
+
+Each BOM line must include:
+
+material_type (timber / plate / consumable)
+
+stock_code
+
+description
+
+quantity
+
+unit
+
+rate
+
+extended_cost
+
+BOM values must be calculated, not hard-coded.
+
+3.3 Routing & Operations
+
+Abstract Machine Timings into reusable Operations.
+
+Each operation must include:
+
+operation_id
+
+operation_name (cutting, assembly, pressing, handling)
+
+machine_type
+
+time_per_unit
+
+labour_rate
+
+optional machine_rate
+
+Operation cost formula:
+
+operation_cost = time_per_unit × labour_rate (+ machine_rate if applicable)
+
+3.4 Cost Aggregation
+
+Create a cost summary that aggregates:
+
+Total material cost (from BOM)
+
+Total direct labour (from operations)
+
+Consumables
+
+Treatment / fire costs
+
+Packaging / handling
+
+Overhead allocation (if already present in system)
+
+Output:
+
+total_unit_cost
+
+cost_version
+
+calculation_date
+
+This is the “should cost” and must be auditable.
+
+3.5 Commercial Overlay (DO NOT MIX WITH COST)
+
+Pricing must be separate from costing.
+
+Create or refactor a Price entity:
+
+product_id
+
+customer_id
+
+current_sell_price
+
+target_margin
+
+required_sell_price (calculated)
+
+margin_gap
+
+Formula:
+
+required_sell_price = total_unit_cost / (1 - target_margin)
+
+4. INTEGRATION RULES (NON-NEGOTIABLE)
+
+Reuse existing costing portal logic wherever it already exists
+
+Refactor into services / modules if currently embedded in UI
+
+Do NOT duplicate calculations
+
+Do NOT change numerical outputs
+
+5. VALIDATION REQUIREMENT (MANDATORY)
+
+Before marking work complete:
+
+Select at least 3 existing roof truss products
+
+Run:
+
+Existing portal costing
+
+New system cost model
+
+Confirm:
+
+Material cost matches
+
+Labour cost matches
+
+Total unit cost matches (± rounding only)
+
+If results do not match:
+
+Fix the model
+
+Do NOT “adjust Excel assumptions”
+
+6. EXTENSIBILITY REQUIREMENT
+
+The resulting structure must allow future product types to reuse:
+
+BOM engine
+
+Routing engine
+
+Cost aggregation
+
+Commercial overlay
+
+Roof trusses are the reference implementation.
+
+7. OUTPUT EXPECTATION
+
+When complete, ensure:
+
+Code compiles
+
+Existing costing screens still function
+
+New structure is clean, readable, and documented
+
+No business logic lives only in the frontend
+
+FINAL CHECK
+
+If any logic is unclear:
+
+Inspect existing code
+
+Mirror current behaviour
+
+Prefer preservation over innovation
+
+This is a systemisation exercise, not a redesign.
+
+✅ END OF PROMPT
