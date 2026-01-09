@@ -2149,7 +2149,13 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(componentTimberProducts)
-      .where(eq(componentTimberProducts.isActive, true))
+      .where(
+        or(
+          eq(componentTimberProducts.isActive, true),
+          isNull(componentTimberProducts.isActive)
+        )
+      )
+
       .orderBy(componentTimberProducts.stockReference);
   }
 
@@ -2166,7 +2172,13 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(componentNailPlates)
-      .where(eq(componentNailPlates.isActive, true))
+      .where(
+        or(
+          eq(componentNailPlates.isActive, true),
+          isNull(componentNailPlates.isActive)
+        )
+      )
+
       .orderBy(componentNailPlates.plateSize);
   }
 
@@ -2183,7 +2195,13 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(componentMachines)
-      .where(eq(componentMachines.isActive, true))
+      .where(
+        or(
+          eq(componentMachines.isActive, true),
+          isNull(componentMachines.isActive)
+        )
+      )
+
       .orderBy(componentMachines.sortOrder);
   }
 
