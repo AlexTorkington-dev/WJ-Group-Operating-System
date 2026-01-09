@@ -151,7 +151,7 @@ import {
   type CostingCustomerPricingWithRelations,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, asc, and, gte, lte, sql } from "drizzle-orm";
+import { eq, desc, asc, and, gte, lte, sql, or, isNull } from "drizzle-orm";
 import { sub } from "date-fns";
 
 export interface IStorage {
